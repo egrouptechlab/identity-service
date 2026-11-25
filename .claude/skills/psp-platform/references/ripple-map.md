@@ -21,7 +21,7 @@ Every spec and every review fills in the **Ripple** table: one row per item belo
 | `src/main/resources/db/migration/` | A new column/table a design needs (numbered after `V3__document_verify_permission.sql`) |
 | `.claude/skills/psp-platform/references/schema.md`, `onboarding-checklist.md` | The schema or a business rule changed |
 | `docs/api-testing/postman/` | A route's request/response shape changed (if/when a collection is restored here) |
-| `README.md`, `docker/stack.*.env`, `src/main/resources/application*.yml` | A new environment variable, a renamed database/app name (the migration off `creaw_merl_platform`/`creaw-merl-backend-service` is itself ripple from brief `00-foundation`) |
+| `README.md`, `docker/stack.*.env`, `src/main/resources/application*.yml` | A new environment variable, or a renamed database or app name |
 | `.github/workflows/ci.yml` | A new test command, a new required check |
 | `ModuleBoundariesTest` (or its successor for the new package) | A new module needs a tier entry, or the rule set changes |
 

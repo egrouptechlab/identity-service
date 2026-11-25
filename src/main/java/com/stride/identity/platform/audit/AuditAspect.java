@@ -1,0 +1,35 @@
+package com.stride.identity.platform.audit;
+
+import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.annotation.Around;
+import org.aspectj.lang.annotation.Aspect;
+import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+
+/**
+ * Binds an {@link AuditContext} around every {@link Auditable} method.
+ *
+ * <p>Ordered first, so it wraps the {@code @Transactional} proxy: a row flushed at commit still
+ * sees the context. A nested {@code @Auditable} call keeps the outer context.</p>
+ */
+@Aspect
+@Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
+public class AuditAspect {
+
+    @Around("@annotation(com.stride.identity.platform.audit.Auditable)")
+    public Object bindContext(final ProceedingJoinPoint call) throws Throwable {
+        if (AuditContext.CURRENT.isBound()) {
+            return call.proceed();
+        }
+        Auditable auditable = ((MethodSignature) call.getSignature()).getMethod().getAnnotation(Auditable.class);
+        Long performedBy = argumentAt(call.getArgs(), auditable.performedByIndex());
+        return ScopedValue.where(AuditContext.CURRENT, new AuditContext(performedBy)).call(call::proceed);
+    }
+
+    private static Long argumentAt(final Object[] args, final int index) {
+        return index >= 0 && index < args.length && args[index] instanceof Long value ? value : null;
+    }
+}

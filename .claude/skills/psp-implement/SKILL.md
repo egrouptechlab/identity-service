@@ -31,9 +31,6 @@ routes.
 
 - Issue with no spec → stop: "No spec for #N. Run `/psp-analyze-issue N` first."
 - Spec says `IMPLEMENTED` → ask whether to continue on the existing branch.
-- **`00-foundation` not done** (no shared envelope/exception-handler/idempotency infrastructure
-  exists under `com.stride.onboarding` yet — the package/app/db rename itself, part 1, is already
-  done) and the work is an ONB feature → stop and offer to do the needed foundation part first.
 - A column or table the feature needs isn't in `identity.sql` (`references/schema.md` → Open
   questions) → draft the Flyway migration and get it confirmed before coding against it.
 
@@ -93,7 +90,7 @@ In this order, running the relevant tests after each:
    route's shape differs from what's written there — the spec is the only contract, there's no
    separate document to catch the drift later.
 
-Keep the diff to the spec. No drive-by refactors or MERL clean-ups; raise them instead.
+Keep the diff to the spec. No drive-by refactors; raise them instead.
 
 ## Step 5: Look at it
 
@@ -120,7 +117,7 @@ unrelated → show it and ask.
 Then read your own diff (`git diff origin/development...HEAD`) once for: a route without its
 permission check, a money field held as `double`/`float`, a computed value another service owns, an
 unmasked field in a response DTO, an idempotency key or `updated_at` check added back, a
-hand-rolled audit insert instead of `@Auditable`, a MERL class imported from new code, dead code.
+hand-rolled audit insert instead of `@Auditable`, a dependency `ArchitectureTest` forbids, dead code.
 
 ## Step 8: Commit, push, draft PR
 

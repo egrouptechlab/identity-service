@@ -27,7 +27,7 @@ Run `! gh auth login` and sign in as `$OWNER`, then ask again."
 2. Classify: **feature** (an `ONB-*` route or part of one), **bug** (the spec says X, the code does
    Y), **change** (the spec itself should change), **migration** (a schema gap in
    `references/schema.md` — a missing column or table a route needs), or **chore** (tooling,
-   refactor, docs, the MERL-removal migration).
+   refactor, docs).
 3. **One issue per independent outcome.** A whole spec feature (`ONB-05`) is usually one issue; a
    whole area (all of *Setup and access*) is several. Propose the split and order, and log each.
 
@@ -36,7 +36,7 @@ Run `! gh auth login` and sign in as `$OWNER`, then ask again."
 - Find the spec feature IDs it touches (`ONB-05`, `X-04` if the cross-cutting conventions apply)
   and quote the rule lines that matter.
 - Find where it lands: grep `src/main/java` for an existing controller/service/entity in the same
-  area (most of the tree is still MERL legacy — say so if nothing onboarding-specific exists yet).
+  area (say so if nothing exists yet).
 - Check `references/schema.md` and `references/onboarding-checklist.md` for the exact columns and
   rules involved; check `references/schema.md` → Open questions for a schema gap the request runs
   into.

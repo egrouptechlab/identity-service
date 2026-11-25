@@ -3,14 +3,13 @@
 Sources: `docs/Merchant Onboarding API — Backend Spec.md` in full; `docs/sql/identity.sql`;
 `references/schema.md`, `references/sql-templates.md`, `references/onboarding-checklist.md`.
 
-**Prerequisite:** brief `00-foundation` (envelope, idempotency, locking, audit, auth; the package
-name `com.stride.onboarding` is already confirmed — part 1 is done).
+**Prerequisite:** brief `00-foundation` (complete: envelope, errors, audit, auth, access control).
 
 ## Status
 
 - **ONB-01 read routes are built: `GET /merchants`, `/merchants/board`, and
-  `/merchants/options`.** `com.stride.onboarding.merchant`: entities (`Organisation`,
-  `OrganisationProduct`, a minimal `KycDocument`; `Country`/`Product` under `shared.model`),
+  `/merchants/options`.** `com.stride.identity.merchant`, with `Organisation`/`OrganisationProduct`
+  in `platform/organisation` and `Country`/`Product` in `platform/reference`;
   `MerchantStatusCalculator` (pure, well-tested `stage`/`effective_status` derivation),
   `OrganisationSpecifications` (dynamic filters), `MerchantListService`, `MerchantOptionsService`, `MerchantController`.
   Covered by `MerchantStatusCalculatorTest`, `MerchantListServiceTest` (mocked repositories), and
@@ -24,19 +23,11 @@ name `com.stride.onboarding` is already confirmed — part 1 is done).
   always `false` (unknowable until ONB-07/08 call out to collection/payout) — every non-`PENDING`
   merchant currently reads and filters as `CONFIGURING`, never `LIVE`, consistently across the row,
   the filter and the totals.
-  **A blocker this surfaced and resolved:** MERL's `RoutePermissionManager` refuses any route it
-  doesn't recognise, so `/merchants/**` was globally 403'd until wired. Fixed with a second,
-  `@Order(1)` `SecurityFilterChain` scoped to `securityMatcher("/merchants/**")` — MERL's own chain
-  has no `@Order` (defaults to `Ordered.LOWEST_PRECEDENCE`, evaluated last), so no MERL file needed
-  editing. That in turn meant `HeaderAuthFilter` couldn't be a bare `@Component`: `@WebMvcTest`
-  auto-registers every component-scanned `Filter` bean into *every* slice regardless of `@Import`,
-  which broke MERL's own slice tests (they don't provide this filter's dependencies). Fixed by
-  building it with a plain `@Bean` method inside `SecurityConfig` instead — a `@Configuration`
-  class that isn't itself a Controller/ControllerAdvice/Filter is excluded from `@WebMvcTest`
-  scanning entirely, so its `@Bean`-produced `Filter` is never reached by an unrelated slice.
-  **Still unresolved: permission enforcement can't actually succeed yet.** `NoAuthorityResolver`
-  always returns no authorities (part 6), so `@PreAuthorize("hasAuthority('psp.merchant.view')")`
-  refuses every caller, signed in or not, until `role_assignment`/`role_permission` querying exists.
+  `/merchants/**` and `/identity/**` each have their own stateless `SecurityFilterChain`;
+  `HeaderAuthFilter` is built by a `@Bean` method in `SecurityConfig` rather than being a
+  `@Component`, so `@WebMvcTest` slices don't pick it up.
+  Permission enforcement is live: `RoleAssignmentAuthorityResolver` resolves each caller's
+  permission codes from `role_assignment`, and the flows were verified end to end on 2026-11-24.
   No real end-to-end HTTP check was possible for the same reason, on top of there being no live
   database to run against.
 

@@ -90,7 +90,7 @@ a reproducible failure scenario drops to INFORMATIONAL.
   dependency the test doesn't yet forbid but the established pattern would.
 - Logic that belongs in the service (a rule) sitting in the controller, or a repository query
   built in the controller.
-- MERL code extended for an onboarding need; a drive-by refactor outside the spec.
+- A dependency `ArchitectureTest` forbids, or a class in the wrong module; a drive-by refactor outside the spec.
 
 ### Performance
 
@@ -125,7 +125,6 @@ a reproducible failure scenario drops to INFORMATIONAL.
 ## Suppressions: don't flag these
 
 - Formatting that matches the surrounding code.
-- MERL legacy code the change doesn't touch.
 - Flyway being disabled, or migrations applied by hand: decided for now (`application.yml`'s own
   comment says so).
 - No repository-layer/`@DataJpaTest` tests existing yet: decided for now (`references/testing.md`);

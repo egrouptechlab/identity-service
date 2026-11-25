@@ -45,9 +45,8 @@ Step 4.
 1. Read the spec sections the issue names, end to end, including the Conventions section and any
    business rules that apply. Read `identity.sql` for the tables behind them (columns, enums,
    unique keys, checks) — `references/schema.md` is the quick version, `identity.sql` is authoritative.
-2. Find the code: is there already a controller/service/repository/entity for this route? Most of
-   `src/main/java` is still MERL legacy — say so plainly if nothing onboarding-specific exists for
-   this area yet, rather than describing MERL code as if it were relevant.
+2. Find the code: is there already a controller/service/repository/entity for this route? Say so
+   plainly if nothing exists for this area yet (layout: `psp-platform/references/architecture.md`).
 3. Describe current behaviour **only from what you read**, citing `path:line` for code or the
    spec/schema section for everything else. A bug needs the spec line and the code line (or the
    schema's absence of a column) that disagree.
@@ -56,8 +55,8 @@ Step 4.
 
 The simplest design that fits the schema and the conventions. Decide and record:
 
-- **Placement:** module/package under `com.stride.onboarding` (per `references/architecture.md`'s
-  tiered-module pattern); entity, repository, service, controller classes to add or change.
+- **Placement:** the module and package under `com.stride.identity` (per `references/architecture.md`'s
+  dependency rule and "where a new class goes"); entity, repository, service, controller classes to add or change.
 - **Routes:** each — method, path, permission code, request fields (type, required, format rule
   from the spec, e.g. `^[A-Z][A-Z0-9]{2,7}$`), response shape (exact JSON keys, matching the
   spec's example), status and error codes. Mark each **exists in the spec** (cite the section) or

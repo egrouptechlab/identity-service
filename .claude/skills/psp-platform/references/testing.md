@@ -4,12 +4,13 @@ JUnit 5 + Mockito + AssertJ (`spring-boot-starter-test`), `spring-security-test`
 (`archunit-junit5`). Mockito runs as a JVM agent (`mockitoAgent`, `build.gradle.kts`), not
 self-attach. CI: `./gradlew --no-daemon test`.
 
-## What the MERL code's tests already establish (reuse the shape, not the MERL classes)
+## Test shapes
 
-- **Controller slice:** `@WebMvcTest(controllers = {...})` + `@MockitoBean` services, with a shared
-  abstract base (see `support.ControllerSliceTest` in the MERL code) that imports the real security
-  config and exception handler, mocks the session store so a fixed token is "signed in", and
-  exposes `get`/`post`/`patch` helpers plus a `postSignedOut` helper for the 401 case. Assertions hit
+- **Architecture:** `ArchitectureTest` (ArchUnit) fails the build if a class breaks the dependency
+  rule in `references/architecture.md`. Don't weaken a rule to make a change pass; move the class.
+- **Controller slice:** `@WebMvcTest(controllers = {...})` + `@MockitoBean` services, importing the
+  real security config and exception handler, with the session store mocked so a fixed token is
+  "signed in" (`SharedWebTest` shows the envelope assertions). Assertions hit
   the envelope path (`jsonPath("$.data...")`, `jsonPath("$.errorCode")`), never the raw body.
   Permission tests set the mocked authority resolver to return (or omit) the code under test and
   assert `status().isForbidden()`.

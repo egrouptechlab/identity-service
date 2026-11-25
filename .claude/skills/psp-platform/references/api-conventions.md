@@ -79,10 +79,8 @@ This means **other services (collection, payout) are now callers of this service
 peers it calls out to — a reversal from treating this repo as "just the identity BFF for
 onboarding." What's still open and must be raised, not assumed:
 
-- Whether another service validates a token by calling back here (introspection) or by reading the
-  same Redis session store directly, and what that endpoint/contract looks like.
-- Whether this expands `references/architecture.md`'s "likely reused MERL auth stack" note into a
-  confirmed, scoped-up component, or whether a new token/introspection surface is built fresh.
+- *Resolved:* other services validate a caller by calling `POST /identity/auth/validate` here and
+  trusting the signed grants it returns (RS256, 60 s, one audience) — never by reading Redis.
 - Scopes/claims an API client's token carries (its `roles` only, per ONB-10, or something broader
   now that other services will trust it).
 

@@ -1,18 +1,10 @@
 # How this backend is built
 
-Spring Boot 3.5, Java 25 (`build.gradle.kts`): JPA/Hibernate (`ddl-auto: validate` — Hibernate never
-changes the schema, only checks entities match it), Flyway (currently `enabled: false`; migrations
-in `db/migration` are kept ready, applied by hand for now), Redis (sessions/opaque tokens — **no
-JWT**), Spring Security, AOP (for `@Auditable`), Actuator + Micrometer/Prometheus. Lombok 1.18.46
-(pinned above Boot's managed version for JDK 25). One runnable jar (`tasks.jar { enabled = false }`;
-`bootJar` excludes Lombok); `docker/Dockerfile` copies it as `app.jar`.
-
-**Everything under `src/main/java/com/egroup/creawmerl` is the old CREAW MERL app** (790 files) —
-an NGO monitoring/evaluation backend this repo is being repurposed from. `build.gradle.kts`'s group
-is `com.stride`; new code lands under `com.stride.onboarding` (confirmed, module brief
-`00-foundation` part 1) — nothing under that package exists yet. **Don't extend a MERL class to fit
-onboarding.** Removing MERL code is its own change, done deliberately (see `psp-implement/modules/
-00-foundation.md`), not a drive-by during a feature.
+Spring Boot 3.5, Java 25 (`build.gradle.kts`): JPA/Hibernate (`ddl-auto: none` — Hibernate never
+touches the schema), Redis (sessions/opaque tokens — **no JWT** for callers), Spring Security, AOP
+(for `@Auditable`), Actuator + Micrometer/Prometheus. Lombok 1.18.46 (pinned above Boot's managed
+version for JDK 25). One runnable jar (`bootJar`, main class `com.stride.identity.StrideIdentityApplication`);
+`docker/Dockerfile` copies it as `app.jar`. Every class lives under `com.stride.identity`.
 
 ## Sources of truth
 
@@ -30,43 +22,62 @@ Open questions); the schema wins for what tables and columns actually exist toda
 needs a column or table that isn't in `identity.sql`, that is a migration to propose and confirm,
 never an assumption to code around.
 
-## The established module pattern (from the MERL code — a pattern to reuse, not code to reuse)
+## Package structure (enforced by `ArchitectureTest`)
 
-The MERL app and its `ModuleBoundariesTest` (ArchUnit, `src/test/java/com/egroup/creawmerl/
-ModuleBoundariesTest.java`) establish a real, enforced convention worth carrying into the new
-package:
+```
+com.stride.identity
+├── auth/        authentication only: sign-in, sessions, lockout, password change, introspection,
+│                signed grants (layered: config, controller, dto, service)
+├── merchant/    the onboarding features: capture, profile, list/board, KYB documents, checks and
+│                decision, merchant users, API clients (layered: controller, dto, exception, mapper,
+│                model, provider, repository, service)
+├── platform/    business capabilities several modules use — small, flat packages:
+│   ├── person/         Person, PersonRepository, PersonService (find-or-create), NewPerson, PersonMapper
+│   ├── organisation/   Organisation and its address, person, user and product rows, their repositories
+│   ├── account/        UserAccount, ApiClient, their repositories, AccountSessionControl
+│   ├── accesscontrol/  Role, Permission, RoleAssignment, ActiveRoleAssignments, the authority resolver, Permissions
+│   ├── reference/      Country, Product, StatusCodes
+│   ├── audit/          AuditLog, AuditWriter, AuditAspect, AuditAction/EntityType/Fields, AuditEntry
+│   ├── notification/   CredentialDelivery and its implementations
+│   └── security/       AccessSession, HeaderAuthFilter, SecurityConfig, RequestAuthorityResolver
+└── shared/      technical plumbing only: web envelope, generic exceptions, Redis, util, validation
+```
 
-- **One package per module**, each with direct role subpackages: `controller`, `dto`, `service`,
-  `repository`, `model`/`entity`, `mapper`, `config`, `event`. No feature sub-folders inside a
-  module beyond that.
-- **Modules sit in tiers**; a module may depend only on a strictly lower tier (or its own tier,
-  with a named exception). ArchUnit fails the build if a new module has no tier entry, or if a
-  dependency crosses tiers the wrong way, or if a `@Entity`/`*repository*` class is used outside
-  its own module.
-- **Audit is AOP, not a hand-written insert.** A service method that changes rows is annotated
-  `@Auditable` (`payloadIndex` points at the argument to record, `performedByIndex` at the acting
-  user when no one is signed in). `AuditAspect` binds a `ScopedValue<AuditContext>` around the call,
-  ordered first so it wraps the `@Transactional` proxy — the actual `audit_log` row is written by an
-  entity listener reading that context, not by the annotated method itself. Follow this shape for
-  the onboarding `audit_log` writes (`references/api-conventions.md` → Audit) rather than inserting
-  a row next to the business write by hand.
+**The dependency rule** — `ArchitectureTest` (ArchUnit) fails the build on a violation:
 
-**Confirmed:** the package root is `com.stride.onboarding`. **Still open — raise, don't decide
-alone:** the module/tier list for the identity domain (`merchants`, `documents`, `kyb`, `access` or
-similar — the spec's own section headings are a reasonable starting point: *Merchants and KYB*,
-*Setup and access*, *Permissions and audit*), and whether `ModuleBoundariesTest` is extended in
-place or a parallel test is added for the new root package.
+- `auth` and `merchant` may use `platform` and `shared`, **never each other**.
+- `platform` may use `shared`, never `auth` or `merchant`; its capabilities have no cycles.
+- `shared` uses nothing in this service.
+
+When a feature module needs something another feature owns, put an interface in `platform` and
+let the owner implement it. Example: merchant user administration must end a user's sessions,
+which `auth` owns — `platform/account/AccountSessionControl` is the interface, `auth`'s
+`AuthAccountSessionControl` implements it, `merchant` calls only the interface.
+
+**Where a new class goes:**
+
+- Used by one feature only → that feature module, in its role package (`controller`, `dto`, ...).
+- A business concept more than one module needs (a person, an organisation, an account) →
+  `platform/<capability>/`. Don't promote something "in case" — move it when a second module needs it
+  (KYB documents and checks stay in `merchant` until another product needs KYC).
+- Technical, with no business meaning → `shared`.
+
+**Naming:** one class per file. A body the app sends in ends in `Request`, what it gets back ends
+in `Response`; internal value records (e.g. `KybRecords`, `AuditActor`) have neither suffix and live
+in `model` or `service`. A mapper is `<Record>Mapper` with `toNew<Entity>(...)` (request → entity)
+and `to<Thing>Response(...)` (entity → response) methods, and no repository calls or rules.
+
+**Audit is AOP, not a hand-written insert.** A service method that changes rows is annotated
+`@Auditable`; it records one `audit_log` row through `AuditWriter` inside the same transaction
+(`AuditEntry.performedBy(actor).action(...).aboutMerchant(id)...`).
 
 ## Auth: this service is the platform's Central Authentication (decided 2026-11-18)
 
-The spec's `Authorization: Bearer <token>` is an **opaque token**, matching the existing MERL auth
-stack: `HeaderAuthFilter` validates the token against a Redis-backed session
-(`RedisUtil`/`RedisKeys`, no JWT), then a `RequestAuthorityResolver` resolves the signed-in user's
-authority codes for the request and populates the security context — which is what makes the
-spec's `@PreAuthorize("hasAuthority('psp.merchant.edit')")` work. Reusing that shape (likely, since
-it's already built and the token shape matches) is still to be confirmed before coupling new code
-to the MERL classes — but the **scope** of what it authenticates is now settled, not hedged: this
-service is the platform's **Central Authentication service** for both principal types in
+The spec's `Authorization: Bearer <token>` is an **opaque token**: `platform/security/HeaderAuthFilter`
+validates it against a Redis-backed session (`RedisUtil`/`RedisKeys`, no JWT), then
+`RequestAuthorityResolver` resolves the signed-in user's permission codes for the request and
+populates the security context — which is what makes `@PreAuthorize(Permissions.CAN_EDIT_MERCHANT)`
+work. This service is the platform's **Central Authentication service** for both principal types in
 `identity.sql` — `user_account` (every `user_type`) and `api_client`. Collection and payout now
 depend on this service to authenticate their own callers; this service no longer just checks
 permissions for its own onboarding routes. See `references/api-conventions.md` → Authentication for
@@ -77,7 +88,7 @@ Secrets: every hash this service produces (`password_hash`, `pin_hash`, `client_
 `client_key_hash`) uses **bcrypt** (decided 2026-11-18) — not argon2id as the spec document still
 says in places. See `references/api-conventions.md` → Secrets and passwords.
 
-## Request flow (once routes exist)
+## Request flow
 
 1. `@RestController` method → `@PreAuthorize` (permission code from `references/api-conventions.md`)
    → `@Valid` request DTO (Jakarta Validation; a failure becomes 422 `VALIDATION` via the shared
@@ -93,14 +104,12 @@ says in places. See `references/api-conventions.md` → Secrets and passwords.
 
 See `references/testing.md`.
 
-## Migrations
+## Schema changes
 
-Flyway is `enabled: false` (`application.yml`); `db/migration` holds scripts kept ready but applied
-by hand "for now." A schema change this work needs (the `role_assignment.organisation_id` and
-`api_client` columns in `references/schema.md` → Open questions) is still a migration script added
-to `db/migration`, numbered after the existing `V3__document_verify_permission.sql` — write it and
-confirm it with the user even while Flyway itself stays off; don't modify `identity.sql` directly or
-assume the column already exists.
+Flyway is `enabled: false`. The live SQL Server `identity` database is changed by hand through
+`database/identity_mssql_patch.sql`, which must stay safe to re-run (`IF COL_LENGTH ... IS NULL`
+guards). A change this work needs is added there and confirmed with the user — never a column
+repurposed or assumed. `src/main/resources/db/migration` holds the earlier MySQL scripts as history.
 
 ## Commands
 

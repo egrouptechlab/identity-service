@@ -24,13 +24,9 @@ log. Collection (`psp_collection`), payout (`psp_payout`) and ledger (`psp_ledge
 services with their own repos**; this service calls out to them (or writes to `outbox_event`) for
 onboarding purposes, and they call back into it for authentication — it never owns their schema.
 
-> **Migration in progress.** The repo started as `creaw-merl-backend-service`, an NGO
-> monitoring/evaluation backend (package `com.egroup.creawmerl`, 790 files, database
-> `creaw_merl_platform`). The app/database rename is done (`stride-onboarding-service` /
-> `stride_onboarding`, module brief `00-foundation` part 1); `build.gradle.kts`'s group is
-> `com.stride`, and new code lands under `com.stride.onboarding` — nothing under it exists yet.
-> **Never extend a MERL class to fit onboarding.** Removing the MERL code itself is a later part of
-> that same brief (`psp-implement/modules/00-foundation.md`), not a drive-by during a feature.
+> **Code layout:** every class is under `com.stride.identity`, split into `auth`, `merchant`,
+> `platform` and `shared` with a one-way dependency rule enforced by `ArchitectureTest` — read
+> `references/architecture.md` before adding a class.
 
 ## Sources of truth
 
@@ -46,7 +42,7 @@ is an open question — stop and ask, quoting both passages.
 | Reusable queries for the rules that recur across routes | `references/sql-templates.md` |
 | A rule-by-rule checklist to implement or review against | `references/onboarding-checklist.md` |
 | Envelope, errors, retries and row locks, audit mechanics | `references/api-conventions.md` |
-| How a module is laid out, the MERL app's enforced patterns worth reusing | `references/architecture.md` |
+| Package structure, the dependency rule, where a new class goes, naming | `references/architecture.md` |
 | Services, roles/permissions, status vocab, derived fields, audit catalogue | `references/domain.md` |
 | What to test and at what layer | `references/testing.md` |
 | What else moves when this service changes | `references/ripple-map.md` |
@@ -138,8 +134,8 @@ Never print the token or write it to a file. `git push` uses SSH and needs no to
 
 Load only what the task needs:
 
-- `references/architecture.md`: module layout, the MERL app's enforced ArchUnit/`@Auditable`
-  patterns worth reusing, migrations, likely-reused auth, commands.
+- `references/architecture.md`: package structure, the dependency rule, naming, audit, auth,
+  schema changes, commands.
 - `references/schema.md`: the identity schema cheat sheet, including what's missing.
 - `references/sql-templates.md`: parameterised queries for the rules that recur across ONB-01…10.
 - `references/onboarding-checklist.md`: every validation/business rule as a checklist row.

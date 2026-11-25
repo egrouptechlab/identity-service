@@ -1,5 +1,3 @@
-import org.springframework.boot.gradle.tasks.bundling.BootJar
-
 /**
  * ------------------------------------------------------------
  * Build Configuration for Spring Boot Application
@@ -95,6 +93,8 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.springframework.security:spring-security-oauth2-jose")
+    // Architecture rules (ArchitectureTest): module dependencies stay one-way
+    testImplementation("com.tngtech.archunit:archunit-junit5:1.4.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     mockitoAgent("org.mockito:mockito-core") {
         isTransitive = false
@@ -114,26 +114,15 @@ tasks.withType<Test> {
     jvmArgs("-javaagent:${mockitoAgent.singleFile.absolutePath}")
 }
 
-// The source tree still holds the legacy MERL entry point too, so name the main class once here:
-// bootRun and bootJar both read it.
+// bootRun and bootJar both read the main class from here.
 springBoot {
-    mainClass.set("com.stride.onboarding.StrideIdentityApplication")
+    mainClass.set("com.stride.identity.StrideIdentityApplication")
 }
 
 tasks.bootJar {
     exclude("org/projectlombok/**")
 }
 
-// Keep the legacy MERL entry point available while its code is retired.
-tasks.register<BootJar>("legacyMerlBootJar") {
-    group = "build"
-    description = "Build the legacy MERL application."
-    mainClass.set("com.egroup.creawmerl.CreawMerlApplication")
-    targetJavaVersion.set(JavaVersion.VERSION_25)
-    archiveClassifier.set("legacy-merl")
-    classpath = sourceSets.main.get().runtimeClasspath
-    exclude("org/projectlombok/**")
-}
 
 // Only the runnable boot jar: docker/Dockerfile copies build/libs/*.jar as the single app.jar.
 tasks.jar {

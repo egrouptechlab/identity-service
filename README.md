@@ -5,10 +5,8 @@ payout setup, consumed by the PSP back-office portal. The contract is
 [`docs/Merchant Onboarding API — Backend Spec.md`](<docs/Merchant Onboarding API — Backend Spec.md>);
 the schema is [`docs/sql/identity.sql`](docs/sql/identity.sql).
 
-This repository is being migrated from the CREAW MERL backend to the onboarding backend
-(module brief `00-foundation`): the code under `com.egroup.creawmerl` below is the old MERL
-service, still present until that migration's removal step runs, not the onboarding backend's
-design.
+It is also the platform's Central Authentication service: every user and API client signs in
+here, and Collection and Payout trust the signed grants it issues.
 
 ## Tech stack
 
@@ -16,38 +14,27 @@ design.
 - SQL Server (`identity`), Redis
 - Gradle (Kotlin DSL) with the wrapper, Lombok
 
-## Package architecture (legacy MERL code, pending removal)
+## Package architecture
 
-Under `com.egroup.creawmerl`:
+Everything is under `com.stride.identity`:
 
 ```text
-shared                         Module-independent DTOs, errors, row state, Redis and utilities
-platform
-  auth, usermanagement         Identity and scoped permission checks
-  security                    Authentication filter/session context and security configuration
-  audit                       Audit read API and independent write/ infrastructure
-  reference, pillar, location  Reference aggregation and independently owned metadata
-  documents, pipeline, projects, people
-  participants, enrolment, referrals, programmes
-  feedback                     Participant feedback from the channels and its portal queue
-  feedback                     Participant feedback from the channels and its portal queue
-pillars
-  vawg                        VAWG services and records
-  wee
-    grants                    Application/award/disbursement models and business-sector enum
-    reporting                 WEE grant-report persistence, services and metrics
-  wros                        Women's Rights Organisations records
-reporting                     Cross-pillar reports, pillar summaries and portal reporting adapters
-channels
-  notification                NotificationService with local/unconfigured adapters
+auth        Authentication only: sign-in, sessions, lockout, password change, introspection,
+            signed grants
+merchant    The onboarding features: capture, profile, list/board, KYB documents, checks and
+            decision, merchant users, API clients
+platform    Business capabilities several modules use, one small package each:
+  person, organisation, account, accesscontrol, reference, audit, notification, security
+shared      Technical plumbing only: web envelope, generic exceptions, Redis, util, validation
 ```
 
-Controllers, including `/field` endpoints, stay with their owning modules. `platform.pillar` owns pillar metadata;
-`platform.reference` only aggregates public service DTOs. `shared` imports no module code.
-Code review enforces logical-module cycles, tiers and repository/entity isolation (no test does),
-including boundaries between modules inside `platform`.
-The audit write boundary can depend only on shared utilities and the security context, never the
-audit read API or user management, so auditing users does not create a module cycle.
+Feature modules (`auth`, `merchant`) are layered (`controller`, `dto`, `mapper`, `model`,
+`repository`, `service`, ...). The dependency rule is one-way and enforced by `ArchitectureTest`:
+`auth` and `merchant` use `platform` and `shared` but never each other; `platform` never uses a
+feature module; `shared` uses nothing. When a feature needs something another feature owns, an
+interface in `platform` bridges them (for example `platform/account/AccountSessionControl`, which
+`auth` implements). See [`.claude/skills/psp-platform/references/architecture.md`](.claude/skills/psp-platform/references/architecture.md)
+for where a new class goes and the naming rules.
 
 ## Configuration
 
@@ -80,11 +67,6 @@ to rerun. Flyway and Hibernate schema migration are disabled. The imported schem
 `decimal(20,0)` for MySQL unsigned IDs, so Hibernate's `Long` type validator cannot validate it.
 The old MySQL scripts
 under `src/main/resources/db/migration` are retained only as historical source material.
-
-The legacy MERL role catalogue and auth rules (`merl.auth.*`) are still in `application.yml` and
-still enforced by the code under `com.egroup.creawmerl`; they are retired along with that code,
-not carried into the onboarding backend's own permission model
-([`.claude/skills/psp-platform/references/api-conventions.md`](.claude/skills/psp-platform/references/api-conventions.md)).
 
 ### Signed peer grants
 
@@ -123,10 +105,9 @@ The Docker health check calls the readiness route. On the `local` profile, `/act
 ```
 
 The tests use Mockito, with no database or Redis: services are tested against mocked repositories
-and `RedisUtil`; `RoutePermissionManagerTest` checks the code each route needs, and `SharedWebTest` the
-error envelope. There are no controller binding or architecture tests. JPQL queries, the metrics repositories' SQL,
-the audit entity listener under Hibernate and transaction rollback are therefore not exercised; run
-against the real database and Redis for those.
+and `RedisUtil`, `SharedWebTest` checks the error envelope, and `ArchitectureTest` the dependency
+rule. JPQL queries, the SQL Server schema and transaction rollback are not exercised; run the app
+against a real database and Redis for those.
 
 ## Docker
 
@@ -135,14 +116,12 @@ against the real database and Redis for those.
 docker build -f docker/Dockerfile -t stride-identity-service .
 ```
 
-The default `bootJar` starts `StrideIdentityApplication`. The legacy MERL runtime can be built
-separately with `./gradlew legacyMerlBootJar` while its code is retired.
+The jar starts `StrideIdentityApplication`.
 
 `docker/docker-compose.yml` serves both stacks. Portainer deploys it from Git, and every value comes
 from the stack's environment variables in Portainer (Stacks → the stack → Environment variables),
-never from a file in the repo: `docker/*.env` is meant to be gitignored (`docker/stack.dev.env` and
-`docker/stack.prod.env` were found tracked in git history despite that rule — see the module brief's
-part 1 notes), and `docker/stack.example.env` lists the variables. A required variable that is
+never from a file in the repo: `docker/*.env` is gitignored, and `docker/stack.example.env` lists
+the variables. A required variable that is
 missing stops the deploy with its name. The app listens on 8080 inside the container; `PORT` is the
 host port mapped to it. The actuator listens on 8081, which isn't published.
 

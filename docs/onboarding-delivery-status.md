@@ -31,5 +31,4 @@ found while implementing the onboarding routes on 2026-11-23.
   notes; V7 seeds product codes; V8 makes check type optional; V9 seeds merchant roles; V10 seeds
   countries and currencies. Their application to a live
   database is not yet verified.
-- The old MERL code is outside this onboarding slice. The foundation brief records the decision
-  to keep that live system until cutover.
+- The legacy MERL code was removed on 2026-11-25; every class now lives under `com.stride.identity`.
