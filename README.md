@@ -1,18 +1,28 @@
 # Stride Identity Service
 
-The backend for merchant onboarding: sign-in, KYB, documents and checks, features, and collection/
-payout setup, consumed by the PSP back-office portal. The contract is
+The backend for merchant onboarding: sign-in, merchant capture, KYB documents/checks and decision,
+merchant users, and API-client credentials for Collection and Payout — consumed by the PSP
+back-office portal. The contract is
 [`docs/Merchant Onboarding API — Backend Spec.md`](<docs/Merchant Onboarding API — Backend Spec.md>);
-the schema is [`docs/sql/identity.sql`](docs/sql/identity.sql).
+the schema cheat sheet is
+[`.claude/skills/psp-platform/references/schema.md`](.claude/skills/psp-platform/references/schema.md),
+applied with [`database/identity_mssql_patch.sql`](database/identity_mssql_patch.sql) (see
+*Schema* below).
 
 It is also the platform's Central Authentication service: every user and API client signs in
 here, and Collection and Payout trust the signed grants it issues.
+
+Feature enablement/suspension and the Collection/Payout setup screens are owned by those services'
+own dashboards, not this one — see `docs/onboarding-delivery-status.md` for what's in and out of
+scope.
 
 ## Tech stack
 
 - Java 25, Spring Boot 3.5 (Web, Security, Validation, Data JPA, Data Redis, AOP, Actuator)
 - SQL Server (`identity`), Redis
+- Spring Cloud Config Client (dev/prod settings), Micrometer + Prometheus (metrics)
 - Gradle (Kotlin DSL) with the wrapper, Lombok
+- JUnit 5, Mockito, AssertJ, ArchUnit (`ArchitectureTest` enforces the package dependency rule)
 
 ## Package architecture
 
@@ -60,24 +70,29 @@ export LOCAL_DB_PASSWORD='<local SQL Server password>'
 ./gradlew bootRun
 ```
 
-The schema is managed manually. The existing SQL Server `identity` database is loaded from the
-converted identity schema. Apply [`database/identity_mssql_patch.sql`](database/identity_mssql_patch.sql)
-once to bring it up to the columns and reference rows required by this service; the script is safe
-to rerun. Flyway and Hibernate schema migration are disabled. The imported schema uses
-`decimal(20,0)` for MySQL unsigned IDs, so Hibernate's `Long` type validator cannot validate it.
-The old MySQL scripts
-under `src/main/resources/db/migration` are retained only as historical source material.
+### Schema
+
+The schema is managed manually, not by Flyway or Hibernate. The existing SQL Server `identity`
+database is loaded from the converted identity schema. Apply
+[`database/identity_mssql_patch.sql`](database/identity_mssql_patch.sql) once to bring it up to
+the columns and reference rows required by this service; the script is safe to rerun. The imported
+schema uses `decimal(20,0)` for MySQL unsigned IDs, so Hibernate's `Long` type validator cannot
+validate it — schema checks run through the manual patch and integration checks instead. The old
+MySQL migration scripts under `src/main/resources/db/migration` are retained only as historical
+source material; Flyway itself is disabled (`spring.flyway.enabled: false`) and isn't even a
+build dependency.
 
 ### Signed peer grants
 
 `POST /identity/auth/validate?audience=psp.collection` (or `psp.payout`) returns
 `X-User-Grants-Signed`, an RS256 JWT valid for 60 seconds. The reverse proxy must select the
 audience for the destination service and overwrite every incoming `X-User-*` header. Set
-`SIGNED_GRANTS_PRIVATE_KEY` to a base64-encoded PKCS#8 RSA private key of at least 2048 bits;
-without it, validation fails closed. Configure each peer's existing `SIGNED_CLAIMS_PUBLIC_KEY`
-with the matching base64-encoded X.509 public key and enable its
-`app.auth.headers.require-signed-grants` setting after the proxy forwards the signed header.
-Private keys stay outside the repository. The peer services are not modified by this change.
+`SIGNED_GRANTS_PRIVATE_KEY` to a PKCS#8 PEM-encoded RSA private key of at least 2048 bits (real
+newlines or literal `\n` both work); without it, validation fails closed with 503. Configure each
+peer's existing `SIGNED_CLAIMS_PUBLIC_KEY` with the matching base64-encoded X.509 public key and
+enable its `app.auth.headers.require-signed-grants` setting after the proxy forwards the signed
+header. Private keys stay outside the repository. The peer services are not modified by this
+change.
 
 ## Run locally
 
@@ -98,6 +113,19 @@ The API is served under `/api/v1` on port 8080. The actuator has its own port, 8
 
 The Docker health check calls the readiness route. On the `local` profile, `/actuator/health` also shows component details.
 
+## Testing the API
+
+A Postman collection covering every route — `/identity/auth/**` and `/merchants/**` (ONB-01
+through 05, 09 and 10) plus the three health routes above — lives at
+[`postman/stride-identity-service.postman_collection.json`](postman/stride-identity-service.postman_collection.json).
+Import it, set the `username`/`password` collection variables to a seeded account, and run
+**Auth → Login** first: its test script stores `access_token`/`refresh_token` automatically, and
+every other request inherits the collection's bearer auth. Requests that create a merchant,
+person, document, merchant user or API client store the resulting id (`merchant_id`, `link_id`,
+`document_id`, `client_id`) the same way, so the rest of the flow can be run top to bottom without
+copying ids by hand. ONB-06, 07 and 08 have no routes here (see the scope note above) and so no
+requests in the collection.
+
 ## Tests
 
 ```bash
@@ -107,7 +135,7 @@ The Docker health check calls the readiness route. On the `local` profile, `/act
 The tests use Mockito, with no database or Redis: services are tested against mocked repositories
 and `RedisUtil`, `SharedWebTest` checks the error envelope, and `ArchitectureTest` the dependency
 rule. JPQL queries, the SQL Server schema and transaction rollback are not exercised; run the app
-against a real database and Redis for those.
+against a real database and Redis for those, or exercise it through the Postman collection above.
 
 ## Docker
 
