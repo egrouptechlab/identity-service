@@ -1,0 +1,85 @@
+name: Deploy
+run-name: Deploy ${{ inputs.stage }} ${{ inputs.version }}
+
+# Points a stage's image tag at a version CI has already built; Portainer's polling then pulls it.
+# An older commit is a rollback. Actions → Deploy → Run workflow is the button; CI starts this for
+# development. No rebuild, so a rollback runs exactly the image that ran before.
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: 'Where to deploy'
+        type: choice
+        options:
+          - dev
+          - prod
+        required: true
+      version:
+        description: 'Full commit sha to deploy; an earlier one rolls back'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: egrouptechlab/apps:stride-identity-service
+  STAGE: ${{ inputs.stage }}
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  # Runs before the approval, so an approver is never asked to pass a deploy that can't work.
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 'Check the stage, branch and version'
+        run: |
+          case "$STAGE" in
+            prod) [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Deploy prod from main."; exit 1; } ;;
+            dev) case "$GITHUB_REF" in
+                   refs/heads/main|refs/heads/development) ;;
+                   *) echo "::error::Deploy dev from main or development."; exit 1 ;;
+                 esac ;;
+            *) echo "::error::Unknown stage."; exit 1 ;;
+          esac
+          [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::version must be a full 40-character commit sha."; exit 1; }
+
+      - name: 'Set up Docker Buildx'
+        uses: docker/setup-buildx-action@v4
+
+      - name: 'Log in to Docker Hub'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_TOKEN }}
+
+      - name: 'Check the image exists'
+        run: |
+          docker buildx imagetools inspect "$IMAGE-$STAGE-$VERSION" > /dev/null \
+            || { echo "::error::No $STAGE image for $VERSION. CI builds one for each push to its branch."; exit 1; }
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    # production can require an approver (Settings → Environments).
+    environment: ${{ inputs.stage == 'prod' && 'production' || 'development' }}
+    concurrency:
+      group: deploy-${{ inputs.stage }}
+      cancel-in-progress: false
+
+    steps:
+      - name: 'Set up Docker Buildx'
+        uses: docker/setup-buildx-action@v4
+
+      - name: 'Log in to Docker Hub'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_TOKEN }}
+
+      - name: 'Point the stage tag at this version'
+        run: docker buildx imagetools create --tag "$IMAGE-$STAGE" "$IMAGE-$STAGE-$VERSION"
+
+      - name: 'Record the deploy'
+        run: echo "Released \`$VERSION\` to **$STAGE**, by $GITHUB_ACTOR. Portainer pulls it at its next poll." >> "$GITHUB_STEP_SUMMARY"

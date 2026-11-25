@@ -1,0 +1,77 @@
+package com.stride.onboarding.merchant.model;
+
+import com.stride.onboarding.shared.model.Country;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.Instant;
+
+/**
+ * A merchant: `identity.sql`'s `organisation` table. `stage` and `effective_status` are never
+ * columns here — {@link com.stride.onboarding.merchant.service.MerchantStatusCalculator} derives
+ * them on every read from this row plus its KYB/feature/document state.
+ */
+@Entity
+@Table(name = "organisation")
+@Getter
+@Setter
+@NoArgsConstructor
+public class Organisation {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "legal_name", nullable = false)
+    private String legalName;
+
+    @Column(name = "trading_name", nullable = false)
+    private String tradingName;
+
+    @Column(name = "organisation_type", nullable = false)
+    private String organisationType;
+
+    @Column(name = "registration_number")
+    private String registrationNumber;
+
+    @Column(name = "tax_number")
+    private String taxNumber;
+
+    @Column(name = "email")
+    private String email;
+
+    @Column(name = "phone_number")
+    private String phoneNumber;
+
+    @Column(name = "website")
+    private String website;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "country_id", nullable = false)
+    private Country country;
+
+    @Column(name = "status", nullable = false)
+    private String status;
+
+    @Column(name = "status_description")
+    private String statusDescription;
+
+    @Column(name = "is_deleted", nullable = false)
+    private boolean deleted;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+}

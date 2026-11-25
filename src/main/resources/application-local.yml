@@ -1,0 +1,12 @@
+# Local SQL Server identity database used by the Stride onboarding runtime.
+spring:
+  datasource:
+    url: ${LOCAL_DB_URL:jdbc:sqlserver://localhost:1433;databaseName=identity;encrypt=true;trustServerCertificate=true}
+    username: ${LOCAL_DB_USER:sa}
+    password: ${LOCAL_DB_PASSWORD:}
+  data:
+    redis:
+      host: ${LOCAL_REDIS_HOST:localhost}
+      port: ${LOCAL_REDIS_PORT:6379}
+      username: ${LOCAL_REDIS_USERNAME:}
+      password: ${LOCAL_REDIS_PASSWORD:}

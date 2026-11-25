@@ -1,0 +1,312 @@
+# Shared identity defaults for the local profile.
+# application-local.yml supplies local database and Redis connections.
+
+server:
+  port: 8080  # inside the container; the host port is PORT in the stack file
+  # The contracts' base URL includes it: https://api.creaw.org/api/v1
+  servlet:
+    context-path: /api/v1
+  shutdown: graceful
+
+# Spring Boot persistence, Redis, and JSON settings.
+spring:
+  # Name used to select this service directory in Config Server.
+  application:
+    name: stride-identity-service
+
+  # Graceful shutdown timeout.
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  # The datasource URL must name the SQL Server identity database.
+  datasource:
+    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+    hikari:
+      connection-init-sql: "SET ANSI_NULLS ON; SET ANSI_PADDING ON; SET ANSI_WARNINGS ON; SET ARITHABORT ON; SET CONCAT_NULL_YIELDS_NULL ON; SET QUOTED_IDENTIFIER ON; SET NUMERIC_ROUNDABORT OFF"
+      pool-name: stride-identity-hikari
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      minimum-idle: 5
+      idle-timeout: 300000      # 5 min
+      max-lifetime: 1200000     # 20 min, below the database's connection timeout
+      connection-timeout: 30000 # 30 s
+
+  # The imported SQL Server schema stores unsigned MySQL BIGINT columns as decimal(20,0).
+  # Hibernate's validator expects BIGINT for Java Long, so schema checks run through the manual
+  # patch and integration checks instead. Hibernate never changes the schema.
+  jpa:
+    database-platform: org.hibernate.dialect.SQLServerDialect
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    show-sql: false
+    properties:
+      # DATETIME columns hold UTC; entities use Instant.
+      hibernate.jdbc.time_zone: UTC
+
+  # Redis settings for sessions or cached reference data.
+  data:
+    redis:
+      # Redis holds sessions, challenges and reset codes through RedisTemplate; no repositories.
+      repositories:
+        enabled: false
+      timeout: 2s
+
+  # Strict JSON (contract: an unknown field is a 422): unknown fields, trailing content, duplicate
+  # keys and null primitives fail, and "5" is not a number nor "true" a boolean.
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+      fail-on-null-for-primitives: true
+      fail-on-numbers-for-enums: true
+      fail-on-trailing-tokens: true
+      fail-on-reading-dup-tree-key: true
+      accept-float-as-int: false
+    mapper:
+      allow-coercion-of-scalars: false
+
+  # SQL Server schema changes are applied manually; old MySQL migration scripts are archival.
+  flyway:
+    enabled: false
+
+# Private key that signs the grants sent to Collection and Payout (PKCS#8 PEM).
+stride:
+  auth:
+    signed-grants:
+      private-key: ${SIGNED_GRANTS_PRIVATE_KEY:}
+
+# Auth rules (AuthProperties). These are Task 01's values and the code's defaults; listed so an
+# environment can see what it may override.
+# Every line carries the request and the signed-in user (RequestLogContextFilter, HeaderAuthFilter).
+logging:
+  pattern:
+    level: "%5p [req=%X{requestId:-} user=%X{userId:-}]"
+
+# Legacy authentication settings retained during migration.
+merl:
+  logging:
+    slow-request-ms: 2000  # requests slower than this are logged as [API][Slow]
+  # Legacy sign-in and session limits.
+  auth:
+    access-token-ttl: 30m
+    refresh-token-ttl: 7d
+    rotation-grace: 10s
+    challenge-ttl: 10m
+    max-wrong-codes: 5
+    resend-cooldown: 30s
+    max-resends: 5
+    lockout-threshold: 5
+    lockout-duration: 15m
+    reset-code-ttl: 30m
+    reset-max-attempts: 5
+    reset-request-cooldown: 60s
+    max-reset-requests: 5
+    reset-request-window: 1h
+    client-token-max-per-minute: 10  # POST /auth/client-token calls per client key per minute, then 429 (no lockout)
+  # Participant feedback (platform.feedback): the codes a channel may send, checked on every
+  # submission, and the longest comment per channel. Keys in brackets so Spring keeps them as written.
+  feedback:
+    problem-categories: [TOO_FAR, WAITED_TOO_LONG, ASKED_TO_PAY, TREATED_BADLY, SERVICE_NOT_AVAILABLE, NO_SUPPLIES, TURNED_AWAY_FOR_AGE, OTHER]
+    contact-reasons: [MY_PROGRAMME, NEED_HELP, UPDATE_DETAILS, OTHER]
+    callback-times: [MORNING, AFTERNOON, EVENING]
+    languages: [en, sw]
+    answers:
+      # Quoted: YAML reads a bare YES or NO as a boolean.
+      "[HELPING]": ["YES", "A_LITTLE", "NO"]
+      "[USEFUL]": ["YES", "SOMEWHAT", "NO"]
+      "[WHERE]": ["FACILITY", "CREAW_STAFF", "OTHER"]
+      "[WHEN]": ["THIS_WEEK", "THIS_MONTH", "EARLIER"]
+      "[GOT_SERVICE]": ["YES", "PARTLY", "NO"]
+      "[RESPECTED]": ["YES", "NO"]
+      "[PRIVACY_RESPECTED]": ["YES", "NO"]
+    comment-max:
+      ussd: 120
+      whatsapp: 500
+    # The channel API (#5). Callers under minimum-age, or whose age isn't known, are never identified.
+    # Labels are the neutral menu text per label code: VAWG items always show VAWG_SUPPORT or VAWG_PROGRAMME,
+    # never a service name. Every *_PROGRAMME/_GROUP/_SESSION fallback, VAWG_SUPPORT and WEE_TRAINING needs
+    # en and sw text or the service won't start. GROUP_<type code> labels are optional.
+    # TODO before go-live: the sw texts below repeat the English until the safeguarding and SRHR leads supply
+    # and sign off the Kiswahili wording (decisions D4, D15).
+    channel:
+      minimum-age: 18
+      context-days: 60
+      context-max-items: 20
+      caller-token-ttl: 24h
+      excluded-institution-types: []
+      labels:
+        "[VAWG_PROGRAMME]": { en: Support, sw: Support }
+        "[VAWG_SUPPORT]": { en: Support session, sw: Support session }
+        "[WEE_PROGRAMME]": { en: Business support, sw: Business support }
+        "[WEE_GROUP]": { en: Business group, sw: Business group }
+        "[WEE_SESSION]": { en: Business training, sw: Business training }
+        "[WEE_TRAINING]": { en: Skills training, sw: Skills training }
+        "[SRHR_PROGRAMME]": { en: Health talks, sw: Health talks }
+        "[SRHR_GROUP]": { en: Health club, sw: Health club }
+        "[SRHR_SESSION]": { en: Health club, sw: Health club }
+        "[GROUP_YSLA]": { en: Savings group, sw: Savings group }
+        "[GROUP_MENTORSHIP]": { en: Mentorship group, sw: Mentorship group }
+        "[GROUP_MALE_ENGAGEMENT]": { en: Men's group, sw: Men's group }
+        "[LEADERSHIP_PROGRAMME]": { en: Leadership, sw: Leadership }
+        "[LEADERSHIP_GROUP]": { en: Leadership group, sw: Leadership group }
+        "[LEADERSHIP_SESSION]": { en: Leadership session, sw: Leadership session }
+  # Fixed option lists served in GET /references, for values with no reference table (mobile
+  # contract, Reference data). Keys are list codes in brackets, so Spring keeps them as written.
+  # Items: { code, label, order, active (default true), parent-code }. Seeded from the field app's
+  # reference.json; editing a list here changes the /references version.
+  reference:
+    lists:
+      "[PROFESSION_SERVICE]":
+        - { code: PSYCHOSOCIAL, label: Psychosocial, order: 1 }
+        - { code: LEGAL, label: Legal, order: 2 }
+        - { code: MEDIATION, label: Mediation, order: 3 }
+        - { code: BUSINESS_TRAINING, label: Business training, order: 4 }
+        - { code: YOUTH_FACILITATION, label: Youth facilitation, order: 5 }
+        - { code: HEALTH, label: Health, order: 6 }
+      "[DOCUMENT_TYPE]":
+        - { code: P3_FORM, label: P3 form, order: 1 }
+        - { code: PRC_FORM, label: PRC form, order: 2 }
+        - { code: CONSENT_FORM, label: Consent form, order: 3 }
+        - { code: REGISTRATION_FORM, label: Registration form, order: 4 }
+        - { code: BUSINESS_PLAN, label: Business plan, order: 5 }
+        - { code: BUDGET, label: Budget, order: 6 }
+        - { code: ID_COPY, label: ID copy, order: 7 }
+        - { code: GUARDIAN_CONSENT, label: Guardian consent, order: 8 }
+        - { code: PARTICIPANT_ASSENT, label: Participant assent, order: 9 }
+        - { code: ADMISSION_LETTER, label: Admission letter, order: 10 }
+        - { code: TRADE_TEST, label: Trade test, order: 11 }
+        - { code: SIGNED_AGREEMENT, label: Signed agreement, order: 12 }
+        - { code: GRADUATION_CERTIFICATE, label: Graduation certificate, order: 13 }
+        - { code: CEREMONY_PHOTO, label: Ceremony photo, order: 14 }
+        - { code: SESSION_FILES, label: "Session photos & files", order: 15 }
+        - { code: ATTENDANCE_SHEET, label: Attendance sheet, order: 16 }
+      "[SENSITIVE_FIELD]":
+        - { code: PHONE, label: Phone, order: 1 }
+        - { code: ID_NUMBER, label: ID number, order: 2 }
+        - { code: CASE_NOTES, label: Case notes, order: 3 }
+        - { code: MPESA_NUMBER, label: M-Pesa number, order: 4 }
+        - { code: MONTHLY_INCOME, label: Monthly income, order: 5 }
+        - { code: MONTHLY_SALARY, label: Monthly salary, order: 6 }
+        - { code: GUARDIAN_PHONE, label: Guardian phone, order: 7 }
+      "[REFERRAL_SOURCE]":
+        - { code: SELF, label: Self, order: 1 }
+        - { code: POLICE, label: Police, order: 2 }
+        - { code: HEALTH_FACILITY, label: Health facility, order: 3 }
+        - { code: COMMUNITY, label: Community, order: 4 }
+      "[ENROLMENT_STATUS]":
+        - { code: OPEN, label: Open, order: 1, parent-code: VAWG }
+        - { code: CLOSED, label: Closed, order: 2, parent-code: VAWG }
+        - { code: PENDING, label: Pending, order: 1, parent-code: WEE }
+        - { code: APPROVED, label: Approved, order: 2, parent-code: WEE }
+        - { code: ACTIVE, label: Active, order: 1, parent-code: SRHR }
+      "[DASHBOARD_METRIC]":
+        - { code: OPEN_CASES, label: Open cases, order: 1 }
+        - { code: HIGH_RISK_CASES, label: High risk, order: 2 }
+        - { code: IN_PIPELINE, label: In pipeline, order: 3 }
+        - { code: GRANTS_PENDING, label: Grants pending, order: 4 }
+        - { code: REACHED_THIS_QUARTER, label: Reached / qtr, order: 5 }
+        - { code: SESSIONS_TODAY, label: Sessions today, order: 6 }
+        - { code: IN_TRAINING, label: In training, order: 7 }
+      "[PROGRESS_METRIC]":
+        - { code: COUNSELLING_SESSIONS, label: Counselling sessions, order: 1 }
+        - { code: TRAINING_MODULES, label: Training modules, order: 2 }
+        - { code: CURRICULUM_SESSIONS, label: Curriculum sessions, order: 3 }
+      "[STAGE_CLOSE_OUTCOME]":
+        - { code: GOALS_MET, label: Goals met, order: 1 }
+        - { code: REFERRED_TO_ANOTHER_SERVICE, label: Referred to another service, order: 2 }
+        - { code: SURVIVOR_WITHDREW, label: Survivor withdrew, order: 3 }
+        - { code: LOST_TO_FOLLOW_UP, label: Lost to follow-up, order: 4 }
+      "[VAWG_VIOLENCE_TYPE]":
+        - { code: PHYSICAL, label: Physical, order: 1 }
+        - { code: SEXUAL, label: Sexual, order: 2 }
+        - { code: EMOTIONAL, label: Emotional, order: 3 }
+        - { code: ECONOMIC, label: Economic, order: 4 }
+        - { code: FGM, label: FGM, order: 5 }
+      "[WEE_BUSINESS_STAGE]":
+        - { code: IDEA, label: Idea, order: 1 }
+        - { code: STARTUP, label: Startup, order: 2 }
+        - { code: GROWING, label: Growing, order: 3 }
+      "[WEE_TRAINING_TRACK]":
+        - { code: FINANCIAL_LITERACY, label: Financial literacy, order: 1 }
+        - { code: BUSINESS_SKILLS, label: Business skills, order: 2 }
+        - { code: DIGITAL_MARKETING, label: Digital marketing, order: 3 }
+        - { code: SAVINGS_GROUP, label: Savings group, order: 4 }
+      "[WEE_TRAINING_MODULE]":
+        - { code: FINANCIAL_LITERACY, label: Financial literacy, order: 1 }
+        - { code: BUSINESS_SKILLS, label: Business skills, order: 2 }
+        - { code: DIGITAL_MARKETING, label: Digital marketing, order: 3 }
+        - { code: SAVINGS_CREDIT, label: "Savings & credit", order: 4 }
+      "[WEE_TRAINING_TOPIC]":
+        - { code: BUDGETING, label: Budgeting, order: 1, parent-code: FINANCIAL_LITERACY }
+        - { code: RECORD_KEEPING, label: Record keeping, order: 2, parent-code: FINANCIAL_LITERACY }
+        - { code: SEPARATING_MONEY, label: "Separating business & household money", order: 3, parent-code: FINANCIAL_LITERACY }
+        - { code: PRICING_PROFIT, label: "Pricing & profit", order: 4, parent-code: FINANCIAL_LITERACY }
+        - { code: BUSINESS_PLANNING, label: Business planning, order: 1, parent-code: BUSINESS_SKILLS }
+        - { code: CUSTOMER_SERVICE, label: Customer service, order: 2, parent-code: BUSINESS_SKILLS }
+        - { code: SOURCING_STOCK, label: "Sourcing & stock", order: 3, parent-code: BUSINESS_SKILLS }
+        - { code: GROWTH_HIRING, label: "Growth & hiring", order: 4, parent-code: BUSINESS_SKILLS }
+        - { code: SELLING_ON_WHATSAPP, label: Selling on WhatsApp, order: 1, parent-code: DIGITAL_MARKETING }
+        - { code: SOCIAL_MEDIA_BASICS, label: Social media basics, order: 2, parent-code: DIGITAL_MARKETING }
+        - { code: MPESA_FOR_BUSINESS, label: M-Pesa for business, order: 3, parent-code: DIGITAL_MARKETING }
+        - { code: CHAMA_TABLE_BANKING, label: "Chama & table banking", order: 1, parent-code: SAVINGS_CREDIT }
+        - { code: LOANS_INTEREST, label: "Loans & interest", order: 2, parent-code: SAVINGS_CREDIT }
+        - { code: SAVINGS_HABIT, label: Building a savings habit, order: 3, parent-code: SAVINGS_CREDIT }
+      "[SESSION_DURATION]":
+        - { code: ONE_HOUR, label: 1 hr, order: 1 }
+        - { code: TWO_HOURS, label: 2 hrs, order: 2 }
+        - { code: HALF_DAY, label: Half day, order: 3 }
+        - { code: FULL_DAY, label: Full day, order: 4 }
+      "[SRHR_SCHOOL_STATUS]":
+        - { code: IN_SCHOOL, label: In school, order: 1 }
+        - { code: OUT_OF_SCHOOL, label: Out of school, order: 2 }
+      "[SRHR_GROUP_TYPE]":
+        - { code: YSLA, label: YSLA, order: 1 }
+        - { code: MENTORSHIP, label: Mentorship, order: 2 }
+        - { code: MALE_ENGAGEMENT, label: Male engagement, order: 3 }
+        - { code: HEALTH_CLUB, label: Health club, order: 4 }
+      "[SKILLING_COURSE]":
+        - { code: TAILORING, label: Tailoring, order: 1 }
+        - { code: HAIRDRESSING, label: Hairdressing, order: 2 }
+        - { code: ELECTRICAL, label: Electrical, order: 3 }
+        - { code: ICT, label: ICT, order: 4 }
+      "[EDUCATION_LEVEL]":
+        - { code: PRIMARY, label: Primary, order: 1 }
+        - { code: SECONDARY, label: Secondary, order: 2 }
+        - { code: TERTIARY, label: Tertiary, order: 3 }
+      "[SKILLING_PATHWAY]":
+        - { code: TVET, label: TVET, order: 1 }
+        - { code: APPRENTICESHIP, label: Apprenticeship, order: 2 }
+        - { code: SHORT_COURSE, label: Short course, order: 3 }
+        - { code: COMMUNITY_CENTER, label: Community centre, order: 4 }
+        - { code: LIFE_SKILLS, label: Life skills, order: 5 }
+      "[ATTENDANCE_DAYS]":
+        - { code: DAYS_0_2, label: 0–2, order: 1 }
+        - { code: DAYS_3_4, label: 3–4, order: 2 }
+        - { code: DAYS_5, label: 5, order: 3 }
+      "[PRACTICAL_ASSESSMENT]":
+        - { code: NOT_YET, label: Not yet, order: 1 }
+        - { code: COMPETENT, label: Competent, order: 2 }
+        - { code: DISTINCTION, label: Distinction, order: 3 }
+
+# The actuator listens on its own port, which the stack doesn't publish: only containers on the
+# service's Docker network (the Prometheus scraper, the health check) reach it, at
+# http://<container>:8081/actuator/... (no /api/v1). Health shows no details, so database and Redis
+# names never leak. Liveness only says the app is running; readiness also needs the database and
+# Redis, as sign-in and every request's session do.
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db,redis
+  metrics:
+    tags:
+      application: ${spring.application.name}

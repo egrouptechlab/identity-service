@@ -1,0 +1,60 @@
+package com.stride.onboarding.merchant.mapper;
+
+import com.stride.onboarding.merchant.dto.DocumentUploadRequest;
+import com.stride.onboarding.merchant.dto.MerchantProfileDto;
+import com.stride.onboarding.merchant.model.KycDocument;
+import com.stride.onboarding.merchant.model.MerchantCodes;
+import com.stride.onboarding.shared.model.StatusCodes;
+import java.time.Instant;
+import org.springframework.stereotype.Component;
+
+/**
+ * Converts KYB documents: an upload request (which carries the file's URL, never its bytes) into a
+ * new {@code kyc_document} row, and a row into the profile DTO.
+ */
+@Component
+public class KybDocumentMapper {
+
+    /** A new document, {@code UPLOADED} until it is reviewed. */
+    public KycDocument toNewDocument(final long merchantId, final DocumentUploadRequest request, final Instant now) {
+        boolean isOrganisationDocument = MerchantCodes.ORGANISATION.equals(request.ownerType());
+        KycDocument document = new KycDocument();
+        document.setOrganisationId(isOrganisationDocument ? merchantId : null);
+        document.setPersonId(request.personId());
+        document.setDocumentType(request.documentType());
+        document.setDocumentNumber(request.documentNumber());
+        document.setFileUrl(request.file().url().trim());
+        document.setMimeType(request.file().mimeType());
+        document.setFileSizeBytes(request.file().sizeBytes());
+        document.setStatus(StatusCodes.UPLOADED);
+        document.setCreatedAt(now);
+        document.setUpdatedAt(now);
+        return document;
+    }
+
+    /**
+     * @param ownerName  the merchant's trading name, or the linked person's name
+     * @param uploadedBy name of whoever uploaded it, from the audit log
+     * @param reviewedBy name of whoever reviewed it, from the audit log
+     */
+    public MerchantProfileDto.Document toDocumentDto(final KycDocument document, final String ownerName,
+                                                     final String uploadedBy, final String reviewedBy) {
+        return MerchantProfileDto.Document.builder()
+                .id(document.getId())
+                .ownerType(document.getOrganisationId() == null ? MerchantCodes.PERSON : MerchantCodes.ORGANISATION)
+                .personId(document.getPersonId())
+                .ownerName(ownerName)
+                .documentType(document.getDocumentType())
+                .documentNumber(document.getDocumentNumber())
+                .mimeType(document.getMimeType())
+                .fileSizeBytes(document.getFileSizeBytes())
+                .status(document.getStatus())
+                .statusDescription(document.getStatusDescription())
+                .uploadedBy(uploadedBy)
+                .reviewedBy(reviewedBy)
+                .reviewedAt(document.getReviewedAt())
+                .createdAt(document.getCreatedAt())
+                .updatedAt(document.getUpdatedAt())
+                .build();
+    }
+}

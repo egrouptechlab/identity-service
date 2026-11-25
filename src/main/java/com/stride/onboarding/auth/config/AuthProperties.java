@@ -1,0 +1,20 @@
+package com.stride.onboarding.auth.config;
+
+import java.time.Duration;
+import lombok.Getter;
+import lombok.Setter;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.context.annotation.Configuration;
+
+/** Token lifetimes and sign-in lockout settings under {@code stride.auth}. */
+@Configuration
+@Getter
+@Setter
+@ConfigurationProperties(prefix = "stride.auth")
+public class AuthProperties {
+    private Duration accessTokenTtl = Duration.ofMinutes(30);
+    private Duration refreshTokenTtl = Duration.ofDays(7);
+    private Duration rotationGrace = Duration.ofSeconds(10);
+    private int lockoutThreshold = 5;
+    private Duration lockoutDuration = Duration.ofMinutes(15);
+}

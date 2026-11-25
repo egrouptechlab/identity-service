@@ -1,0 +1,27 @@
+# The service, included by docker-compose.yml with the stack's env file (stack.dev.env or
+# stack.prod.env), which fills in ${ENV} and ${PORT} here and is loaded into the container.
+services:
+  stride-identity-service:
+    image: egrouptechlab/apps:stride-identity-service-${ENV:-dev}  # Defaults to dev if ENV not set
+    container_name: stride-identity-service-${ENV:-dev}  # Defaults to dev if ENV not set
+    ports:
+      - "${PORT:-8080}:8080"  # host PORT from the stack file; the app listens on 8080
+    # The profile, database and Redis settings; startup fails if one is missing.
+    env_file: stack.${ENV:-dev}.env
+    environment:
+      JAVA_OPTS: ${JAVA_OPTS:--Xmx512m -Xms256m}
+    stdin_open: true
+    tty: true
+    restart: unless-stopped  # Better than 'no' for production
+    networks:
+      - stride-identity-service-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health/readiness"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+networks:
+  stride-identity-service-network:
+    driver: bridge

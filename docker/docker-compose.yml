@@ -1,0 +1,6 @@
+# Portainer deploys this file from Git. ENV (dev or prod, a Portainer stack variable, dev when unset)
+# picks the stack file: stack.dev.env or stack.prod.env. Including service.yml with that file as its
+# env_file lets the file's PORT set the host port; compose doesn't read env_file for that otherwise.
+include:
+  - path: service.yml
+    env_file: stack.${ENV:-dev}.env
