@@ -1,0 +1,545 @@
+# Process flows
+
+How requests actually move through this service, end to end. Each section names the real classes
+involved, so a diagram and the source never drift apart — if one looks wrong, `grep` the class
+name mentioned next to it. Scope and route numbering (ONB-01…10) follow
+[`Merchant Onboarding API — Backend Spec.md`](<Merchant Onboarding API — Backend Spec.md>); what
+this service deliberately does *not* do is in [`onboarding-delivery-status.md`](onboarding-delivery-status.md).
+
+## Contents
+
+1. [Request lifecycle](#1-request-lifecycle)
+2. [Authentication & sessions](#2-authentication--sessions)
+3. [Authorization: permissions and scoping](#3-authorization-permissions-and-scoping)
+4. [Peer trust: signed grants](#4-peer-trust-signed-grants)
+5. [Merchant onboarding lifecycle](#5-merchant-onboarding-lifecycle)
+6. [Merchant users](#6-merchant-users-onb-09)
+7. [API clients](#7-api-clients-onb-10)
+8. [Audit logging](#8-audit-logging)
+9. [Errors and the response envelope](#9-errors-and-the-response-envelope)
+
+---
+
+## 1. Request lifecycle
+
+Every request to `/merchants/**` or `/identity/**` goes through the same stack before it reaches a
+controller method: one `HeaderAuthFilter` (there are two security filter chains, `SecurityConfig`,
+but they share the same filter and the same logic), then Spring Security's method-security advice
+evaluating the controller method's `@PreAuthorize`, then the controller/service/repository call
+itself.
+
+```mermaid
+flowchart TD
+    A[Request arrives] --> B{"Authorization: Bearer &lt;token&gt; present?"}
+    B -- no --> C{Route is public?<br/>login, refresh}
+    C -- yes --> H[Controller runs, anonymous]
+    C -- no --> D["401 via SecurityConfig's<br/>authenticationEntryPoint"]
+    B -- yes --> E["HeaderAuthFilter looks up<br/>sha256(token) in Redis"]
+    E -- "not found / expired / family revoked" --> C
+    E -- found --> F["AccessSession set as the<br/>Spring Security principal"]
+    F --> G["@PreAuthorize(Permissions.CAN_X)<br/>evaluated against resolved authorities"]
+    G -- missing permission --> I["403 via SecurityConfig's<br/>accessDeniedHandler"]
+    G -- granted --> H
+    H --> J[Service method runs,<br/>@Auditable + @Transactional]
+    J --> K["ApiResponse envelope written<br/>(success or GlobalExceptionHandler failure)"]
+```
+
+Two things worth noticing:
+
+- **401 and 403 here never reach `GlobalExceptionHandler`.** Both are written directly by
+  `ApiExceptionWriter` from inside the filter chain / Spring Security's exception handling, because
+  they happen *before* a controller method — and therefore before Spring MVC's exception
+  machinery — runs at all. Everything thrown **inside** a controller or service (`NotFoundException`,
+  `ValidationException`, business-rule exceptions) goes through `GlobalExceptionHandler` instead.
+- **Permissions are per method, not a route table.** There is no central map from URL to required
+  permission; each controller method carries its own `@PreAuthorize(Permissions.CAN_...)`, and the
+  codes come from the spec's Notes column. `RoleAssignmentAuthorityResolver` (below) is what
+  resolves which permission codes the caller actually holds for *this* request.
+
+---
+
+## 2. Authentication & sessions
+
+Sessions are **opaque bearer tokens**, not JWTs — a session token is a random 32-byte value; what
+make it meaningful live in Redis, keyed by the token's SHA-256 hash, never by the raw token. Both
+an access token and a refresh token are issued together as a *family* (`SessionService`); logging
+out or detecting a reused refresh token kills the whole family at once.
+
+### 2.1 Login
+
+`POST /identity/auth/login` → `AuthController.login` → `SignInService.login`.
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant AuthController
+    participant SignInService
+    participant SignInLockout
+    participant UserAccountRepository
+    participant SessionService
+    participant Redis
+
+    Client->>AuthController: POST /identity/auth/login {username, password}
+    AuthController->>SignInService: login(username, password)
+    SignInService->>UserAccountRepository: findByUsername(username)
+    SignInService->>SignInLockout: subjectFor(accountId?, username)
+    SignInService->>SignInLockout: requireNotLocked(subject)
+    alt already locked
+        SignInLockout-->>Client: 423 LockedException
+    end
+    SignInService->>SignInService: passwordEncoder.matches(password, hash or DUMMY_HASH)
+    alt unknown user, wrong password, or account can't sign in
+        SignInService->>SignInLockout: recordFailure(subject)
+        alt threshold reached this attempt
+            SignInLockout-->>Client: 423 LockedException (locked now)
+        else below threshold
+            SignInLockout-->>Client: 403 ForbiddenException
+        end
+    else credentials correct
+        SignInService->>SignInLockout: clearFailures(subject)
+        SignInService->>SessionService: openSession(accountId)
+        SessionService->>Redis: SET access/refresh/family keys (hashed tokens)
+        SessionService-->>SignInService: TokenPairResponse
+        SignInService-->>Client: 200 {access_token, refresh_token, password_change_required}
+    end
+```
+
+Two deliberate anti-enumeration details in `SignInService`: an **unknown username** is still run
+through `passwordEncoder.matches()` against a fixed dummy bcrypt hash (`DUMMY_PASSWORD_HASH`), so
+the response takes the same time whether or not the username exists; and an unknown username, a
+wrong password, and a real account that simply can't sign in *all* count against the same
+`SignInLockout` failure streak and return the same 403 — none of the three ever reveals which case
+happened.
+
+### 2.2 Sign-in lockout
+
+Lockout state lives only in Redis and expires on its own — there is no lockout table.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Clear
+    Clear --> Clear: successful login\n(clearFailures)
+    Clear --> Counting: failed attempt #1..N-1\n(recordFailure, ForbiddenException)
+    Counting --> Counting: another failed attempt
+    Counting --> Clear: successful login\n(clearFailures)
+    Counting --> Locked: Nth failed attempt reaches\nAuthProperties.lockoutThreshold\n(LockedException)
+    Counting --> Clear: failure counter's own TTL expires\n(lockoutDuration, no action taken)
+    Locked --> Clear: lock key's TTL expires\n(lockoutDuration)
+    Locked --> Clear: staff calls unlock\n(MerchantUserService.unlock →\nAccountSessionControl.clearSignInLockout)
+```
+
+The counting subject (`SignInLockout.subjectFor`) is a hash of the **account id** once the account
+is known — so `Admin`, `ADMIN` and `aDmIn` all share one counter — and only falls back to a hash of
+the lower-cased username when the account doesn't exist at all.
+
+### 2.3 Token refresh and rotation
+
+`POST /identity/auth/refresh` → `AuthController.refresh` → `SessionService.refreshSession`. This is
+the most involved flow in the service, because it has to handle concurrent refreshes from the same
+client (e.g. two browser tabs) safely, without either tab getting signed out.
+
+```mermaid
+sequenceDiagram
+    participant ClientA as Client (tab A)
+    participant ClientB as Client (tab B, same refresh token)
+    participant SessionService
+    participant Redis
+
+    ClientA->>SessionService: refreshSession(token)
+    SessionService->>Redis: SETNX refresh-lock (acquired by A)
+    ClientB->>SessionService: refreshSession(same token), concurrently
+    SessionService->>Redis: SETNX refresh-lock (fails — B waits/polls)
+    SessionService->>Redis: spend refresh token, issue new pair
+    SessionService->>Redis: seal new pair under rotated-key, TTL = rotation grace
+    SessionService-->>ClientA: 200 new {access_token, refresh_token}
+    Redis-->>SessionService: B finds the sealed rotated pair within grace
+    SessionService-->>ClientB: 200 same new pair A received
+```
+
+Rules that fall out of `SessionService`:
+
+- **Rotation is one-shot.** `spendRefreshToken` reads-and-deletes the refresh session atomically; a
+  second presentation of the same token after it's gone finds nothing live.
+- **A short grace window covers races, not reuse.** For `AuthProperties.rotationGrace`, the just-issued
+  pair is kept, encrypted with the *old* refresh token as the key (`RotatedPairCipher`), so a
+  concurrent caller holding the same old token — and only that caller — can still decrypt and receive
+  it. `requireLiveSuccessor` double-checks the successor session is still live before handing it back,
+  so a pair handed out this way can never outlive a logout/revocation that happened in between.
+- **Reuse past the grace window means theft, not a race.** Once the rotated/sealed entry has expired,
+  presenting the old token again calls `revokeIfReused`, which ends **every session of that user** —
+  the assumption being that the legitimate holder would already have the successor pair, so whoever
+  is presenting the stale one is not them.
+- **Rotation preserves the original refresh expiry.** A family's absolute lifetime is set once, at
+  `openSession`, and every rotation keeps the same `refreshExpireAt` — rotating never extends a
+  session past its original login.
+
+### 2.4 Logout and change-password
+
+`POST /identity/auth/logout` (optionally `?allDevices=true`) ends the current session's family, and
+the refresh token's family too if it belongs to the same user; `allDevices=true` instead calls
+`revokeAllSessions`, deleting every family the user has. Unknown/expired/already-revoked tokens are
+accepted silently — logout always succeeds.
+
+`POST /identity/auth/change-password` (`PasswordChangeService`) re-checks the current password,
+enforces length (12–128 chars) and that the new password differs from the old one, then calls
+`revokeAllSessions` on success — **changing your password signs out every device**, including the
+one that just changed it; the caller must log in again.
+
+---
+
+## 3. Authorization: permissions and scoping
+
+Two different resolvers read the same underlying data (`ActiveRoleAssignments` →
+`role_assignment → role → role_permission → permission`) for two different purposes:
+
+| Resolver | Used for | Reports |
+|---|---|---|
+| `RoleAssignmentAuthorityResolver` | `@PreAuthorize` on every `/merchants/**` and `/identity/**` route | permission **codes** (`psp.merchant.edit`, …) as Spring Security authorities |
+| `IntrospectionService` | `/identity/auth/validate` | role **codes** and role **grants** (`{role, organisation_id}`), for the caller to introspect itself |
+
+```mermaid
+flowchart LR
+    RA["role_assignment\n(user_account_id, role_id, organisation_id?)"] --> R[role]
+    R --> RP[role_permission]
+    RP --> P[permission]
+    RA -. read by .-> ARA[ActiveRoleAssignments]
+    ARA --> RAR[RoleAssignmentAuthorityResolver]
+    ARA --> IS[IntrospectionService]
+    RAR -->|permission codes| PA["@PreAuthorize check"]
+    IS -->|role codes + grants| VA["/identity/auth/validate response headers"]
+```
+
+The scoping rule is the same in both resolvers: a **global** role assignment
+(`organisation_id IS NULL`) always counts, anywhere. A **merchant-scoped** assignment only counts
+on that merchant's own routes — `RoleAssignmentAuthorityResolver` pulls the merchant id straight out
+of the request path (`/merchants/{id}/...`) with `MERCHANT_ID_IN_PATH` — and only while the user is
+still an **active member** of that merchant (`ActiveRoleAssignments.isActiveMemberOf`). A role
+assignment scoped to merchant 12 never authorizes anything on merchant 99's routes, no matter what
+the permission code is.
+
+API clients hold **no permissions** on these routes at all — `resolveAuthorityCodesForRequest`
+returns an empty set immediately when `session.isUser()` is false, and `IntrospectionService`
+returns the fixed `NOTHING_GRANTED` snapshot the same way. (API clients get their own roles for a
+different purpose — see [§7](#7-api-clients-onb-10).)
+
+---
+
+## 4. Peer trust: signed grants
+
+Collection and Payout don't call back into this service on every request. Instead, the gateway/BFF
+calls `POST /identity/auth/validate?audience=psp.collection` (or `psp.payout`) once per inbound
+request to those services, and forwards the result as headers.
+
+```mermaid
+sequenceDiagram
+    participant Gateway as Reverse proxy / gateway
+    participant AuthController
+    participant IntrospectionService
+    participant SignedGrantsSigner
+    participant Peer as Collection or Payout service
+
+    Gateway->>AuthController: POST /identity/auth/validate?audience=psp.collection<br/>(Bearer: caller's own session token)
+    AuthController->>IntrospectionService: snapshotFor(session)
+    IntrospectionService-->>AuthController: roles + role grants
+    AuthController->>SignedGrantsSigner: sign(session, "psp.collection", snapshot)
+    alt audience not psp.collection or psp.payout
+        SignedGrantsSigner-->>Gateway: 422 ValidationException
+    else no SIGNED_GRANTS_PRIVATE_KEY configured
+        SignedGrantsSigner-->>Gateway: 503 ServiceUnavailableException (fails closed)
+    else signing succeeds
+        SignedGrantsSigner-->>AuthController: RS256 JWT, 60s TTL
+        AuthController-->>Gateway: 200, headers:<br/>X-User-Id, X-User-Roles,<br/>X-User-Grants, X-User-Grants-Signed
+        Gateway->>Peer: forwards request with those headers<br/>(overwriting any incoming X-User-* first)
+        Peer->>Peer: SignedGrantsVerifier checks signature,<br/>audience and expiry
+    end
+```
+
+Why this shape, specifically:
+
+- **The JWT is audience-locked.** A token signed for `psp.collection` is rejected by Payout's
+  verifier and vice versa — `aud` is checked on both sides.
+- **60 seconds, not a session-length TTL.** `SignedGrantsSigner.TOKEN_LIFETIME` is intentionally
+  short: it only needs to survive the single request it's forwarded with, so a leaked token is
+  useless almost immediately.
+- **Fails closed, never open.** With no private key configured, `requireSigningKey()` throws 503
+  rather than returning a request the peer would otherwise be unable to verify — there is no
+  fallback to "send it unsigned."
+- **The gateway is a trust boundary this service assumes, not one it enforces.** This endpoint
+  trusts whatever `Authorization: Bearer` session the *caller* already has; it's the reverse proxy's
+  job to pick the right `audience` per destination and to strip/overwrite any `X-User-*` header a
+  client tried to forge before this call ever happens. This service only ever authenticates the
+  session token — see [§1](#1-request-lifecycle) — and signs what that session is entitled to.
+
+---
+
+## 5. Merchant onboarding lifecycle
+
+A merchant ("organisation") moves through a small number of states, each driven by one of the
+flows below. `MerchantStatusCalculator` (covered last in this section) never stores these as
+columns — `stage` and `effective_status` are computed fresh on every read.
+
+```mermaid
+stateDiagram-v2
+    [*] --> CAPTURED: MerchantCaptureService.create\n(ONB-02)
+    CAPTURED --> KYB_IN_REVIEW: first document uploaded\n(MerchantDocumentService.upload, ONB-04)
+    KYB_IN_REVIEW --> KYB_IN_REVIEW: more documents / checks recorded
+    KYB_IN_REVIEW --> ACTIVE: KybDecisionService.decide(APPROVE)\n(ONB-05) — all docs reviewed,\nall latest checks PASS
+    KYB_IN_REVIEW --> REJECTED: KybDecisionService.decide(REJECT)\n(ONB-05)
+    ACTIVE --> CONFIGURING: KYB active, no feature live yet
+    CONFIGURING --> LIVE: a feature is ACTIVE, synced,\nand confirmed live by its owning service
+    ACTIVE --> CLOSED: organisation soft-deleted
+    REJECTED --> CLOSED: organisation soft-deleted
+    LIVE --> CLOSED: organisation soft-deleted
+```
+
+### 5.1 Capture — `POST /merchants` (ONB-02)
+
+`MerchantCaptureService.create`, one transaction:
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant MerchantCaptureService
+    participant OrganisationRepository
+    participant AuditWriter
+
+    Client->>MerchantCaptureService: create(request, actor)
+    MerchantCaptureService->>MerchantCaptureService: validate organisation_type, address types,\nperson codes (MerchantInputValidator)
+    MerchantCaptureService->>MerchantCaptureService: require known country_code
+    MerchantCaptureService->>OrganisationRepository: findFirstByCountry_IdAndRegistrationNumber...
+    alt registration number already used in that country
+        OrganisationRepository-->>Client: DuplicateMerchantException (includes existing merchant id)
+    else unique
+        MerchantCaptureService->>OrganisationRepository: save new Organisation (status PENDING)
+        MerchantCaptureService->>MerchantCaptureService: start KYB row (organisation_product, PENDING)
+        MerchantCaptureService->>MerchantCaptureService: save addresses
+        MerchantCaptureService->>MerchantCaptureService: save/link people (findOrCreate by person)
+        MerchantCaptureService->>AuditWriter: record(MERCHANT_CREATED)
+        MerchantCaptureService-->>Client: 200 full merchant profile
+    end
+```
+
+The actor who performs this call is the one `KybDecisionService` will later block from approving
+this same merchant's KYB — see §5.3.
+
+### 5.2 Documents and checks — `/merchants/{id}/...` (ONB-04)
+
+`MerchantDocumentService` never stores a file — the portal uploads to document storage itself and
+registers only the resulting URL and metadata here (`upload`). A document is owned either by the
+merchant itself (`ORGANISATION`) or by one of its already-linked people (`PERSON`); the service
+checks person-linkage and allowed MIME types before saving. `review` moves a document from
+`UPLOADED` to `ACCEPTED` or `REJECTED` exactly once — reviewing an already-reviewed document is a
+validation error, not a silent overwrite. KYB checks (`KybCheckRequest`, manual or run) attach to a
+subject (`ORGANISATION`, `PERSON` or `DOCUMENT`) the same way.
+
+### 5.3 KYB decision — `POST /merchants/{id}/kyb` (ONB-05)
+
+The highest-stakes single call in the service, and the one with the most rules stacked on it.
+
+```mermaid
+flowchart TD
+    Start([decide request]) --> Maker{"Caller wrote this merchant's\nMERCHANT_CREATED audit row?"}
+    Maker -- yes --> MakerBlock["403 KYB_MAKER_CHECKER\n(requireCheckerIsNotMaker)"]
+    Maker -- no --> Pending{KYB status is still PENDING?}
+    Pending -- no --> AlreadyDecided["422 'KYB has already been decided'"]
+    Pending -- yes --> Decision{request.decision}
+    Decision -- REJECT --> Reason{"reason provided?"}
+    Reason -- no --> ReasonErr["422 ReasonValidator"]
+    Reason -- yes --> DoReject["KYB -> REJECTED\n(merchant stays as-is)"]
+    Decision -- APPROVE --> Blockers{"Every document reviewed?\nEvery subject's latest check PASS?"}
+    Blockers -- no --> Blocked["422 KYB_BLOCKED\nwith one field error per blocker"]
+    Blockers -- yes --> DoApprove["KYB -> ACTIVE\nmerchant -> ACTIVE"]
+    DoReject --> Audit[AuditWriter.record\nKYB_REJECTED]
+    DoApprove --> Audit2[AuditWriter.record\nKYB_APPROVED]
+    Audit --> Done([return refreshed profile])
+    Audit2 --> Done
+```
+
+Implementation notes that matter if you touch this method:
+
+- **Maker≠checker is checked first**, before even loading the KYB row — a maker gets the same 403
+  whether or not the KYB would otherwise be approvable.
+- **"Latest check" is positional, not timestamp-compared.** `KybRecordLoader` returns checks newest
+  first, so `subjectsWhoseLatestCheckDidNotPass` just takes the first check seen per
+  `subjectType:subjectId` pair as authoritative and ignores any earlier ones for that subject.
+- **Rows are locked for the transaction** (`lockActiveById`, `lockKyb`) so two concurrent decisions
+  on the same merchant can't both succeed — this is the one place a row lock substitutes for the
+  optimistic-locking/idempotency-key machinery the project deliberately doesn't have elsewhere.
+- Approving does **two** writes in the same transaction: the KYB product row and the merchant
+  (`Organisation`) row both flip to `ACTIVE`.
+
+### 5.4 Derived status — `MerchantStatusCalculator`
+
+`stage` and `effective_status` shown on every merchant read are pure functions over already-stored
+facts (KYB status, document count, feature states) — there is no stored "stage" column to drift out
+of sync.
+
+```mermaid
+flowchart TD
+    S0([inputs: kyb status, document count,\nfeature states]) --> S1{kyb == PENDING?}
+    S1 -- yes --> S2{any document uploaded?}
+    S2 -- no --> CAPTURED
+    S2 -- yes --> KYB_IN_REVIEW
+    S1 -- no, ACTIVE --> S3{any feature LIVE\nin its owning service?}
+    S3 -- yes --> LIVE
+    S3 -- no --> CONFIGURING
+    S1 -- no, REJECTED/other --> CONFIGURING
+
+    E0([inputs: deleted, organisation status,\nkyb status, feature states]) --> E1{deleted?}
+    E1 -- yes --> CLOSED
+    E1 -- no --> E2{organisation.status != ACTIVE?}
+    E2 -- yes --> E3[pass organisation.status through]
+    E2 -- no --> E4{kyb.status != ACTIVE?}
+    E4 -- yes --> KYB_PENDING
+    E4 -- no --> E5{any feature not SUSPENDED?\n(no features yet counts as "not suspended")}
+    E5 -- yes --> ACTIVE
+    E5 -- no, all suspended --> SUSPENDED
+```
+
+A subtlety the tests (`MerchantStatusCalculatorTest`) pin down deliberately: a merchant with KYB
+`ACTIVE` but **zero features configured yet** reads `effective_status = ACTIVE` (an empty set is not
+"every feature suspended") but `stage = CONFIGURING` (there's no named stage for "nothing exists
+yet" — it falls into the same bucket as "a feature exists but isn't live").
+
+---
+
+## 6. Merchant users (ONB-09)
+
+A "merchant user" is a staff/portal login **scoped to one merchant** — technically an
+`organisation_user` link between a `user_account` and an `Organisation`, carrying its own
+`role_assignment` rows for that merchant. One real person (and one `user_account`, matched by email
+then phone) can be linked to several merchants independently.
+
+```mermaid
+sequenceDiagram
+    participant Staff as Staff caller (psp.merchant.edit)
+    participant MerchantUserService
+    participant CredentialDelivery
+    participant AccountSessionControl
+
+    Staff->>MerchantUserService: create(merchantId, request, actor)
+    MerchantUserService->>MerchantUserService: findOrCreatePerson (by email, then phone)
+    MerchantUserService->>MerchantUserService: findOrCreateAccount
+    alt account already linked to this merchant
+        MerchantUserService-->>Staff: 422 duplicate
+    else new account needed
+        MerchantUserService->>MerchantUserService: generate random initial password
+        MerchantUserService->>CredentialDelivery: deliver(email, email, initialPassword)
+        Note over CredentialDelivery: account.password_change_required = true —<br/>the user must change it at first login
+    end
+    MerchantUserService->>MerchantUserService: create organisation_user link + role_assignment rows
+    MerchantUserService-->>Staff: 200 merchant user
+```
+
+Every access-affecting change — `changeStatus` (suspend/reactivate), `remove`, and
+`requirePasswordChange` — calls `AccountSessionControl.endAllSessions` (backed by
+`SessionService.revokeAllSessions`) in the same transaction as the change, so a suspended or removed
+user's existing bearer tokens stop working immediately rather than drifting until they expire on
+their own. `unlock` clears a sign-in lockout (§2.2) without touching sessions, since a locked-out
+user has no session to revoke yet.
+
+---
+
+## 7. API clients (ONB-10)
+
+A merchant's machine credentials for calling Collection/Payout — not a human login. Only a bcrypt
+hash of the client secret is ever stored (`ApiClient.clientSecretHash`); the plaintext secret
+exists only in the single `create`/`rotate` response that generates it (`ApiClientSecretResponse`).
+
+```mermaid
+sequenceDiagram
+    participant Staff
+    participant MerchantApiClientService
+    participant ApiClientRepository
+
+    Staff->>MerchantApiClientService: create(merchantId, request, actor)
+    MerchantApiClientService->>MerchantApiClientService: validate environment (SANDBOX or LIVE)
+    alt environment == LIVE
+        MerchantApiClientService->>MerchantApiClientService: requireActiveFeature(merchantId)
+        Note over MerchantApiClientService: at least one Collection/Payout feature<br/>must already be ACTIVE — a live client is\nuseless before that
+    end
+    MerchantApiClientService->>MerchantApiClientService: generate 32-byte secret, bcrypt-hash it
+    MerchantApiClientService->>ApiClientRepository: save (client_id = env_mMerchantId_hex, hash only)
+    MerchantApiClientService->>MerchantApiClientService: assign requested roles (MERCHANT_VIEWER / MERCHANT_MAKER)
+    MerchantApiClientService-->>Staff: 200 {client, secret}  — secret shown once, never again
+```
+
+**Rotation keeps the old secret alive for `PREVIOUS_SECRET_GRACE` (24h)** after a new one is issued
+— the previous hash and its own expiry move to `previousSecretHash`/`previousSecretExpiresAt`
+rather than being discarded outright, so an in-flight caller using the old secret has a day to pick
+up the new one before it's cut off. `changeStatus` enforces one extra rule in the reverse direction:
+reactivating a client in the `LIVE` environment re-checks `requireActiveFeature`, in case the
+merchant's only live feature was suspended while the client itself was suspended.
+
+> **What this service does not (yet) do:** issue the client its own access token from that secret.
+> `AccessSession.PrincipalType.API_CLIENT` and its doc comment ("written by sign-in and credential
+> exchange") model an API client authenticating the same way a user does, but there is no
+> `client_credentials`-style token endpoint implemented in this controller layer today — only the
+> credential (`create`/`rotate`) side exists here. Confirm with the spec/ripple-map before assuming
+> such a route exists elsewhere.
+
+---
+
+## 8. Audit logging
+
+Every `@Auditable` service method (merchant capture, documents, KYB decisions, merchant users, API
+clients) writes exactly one `audit_log` row per successful call, in the *same* transaction as the
+change it describes — a failed call writes nothing, and a row can never commit without its change
+or vice versa.
+
+```mermaid
+sequenceDiagram
+    participant Controller
+    participant AuditAspect
+    participant Service as "@Auditable @Transactional service method"
+    participant AuditWriter
+    participant DB as audit_log table
+
+    Controller->>AuditAspect: call service.method(...)
+    AuditAspect->>AuditAspect: bind AuditContext(performedBy)\nvia ScopedValue, outermost call only
+    AuditAspect->>Service: proceed()
+    Service->>Service: business logic + entity writes
+    Service->>AuditWriter: record(AuditEntry...)
+    AuditWriter->>AuditWriter: resolve user_account_id:\nentry's own value, else AuditContext, else null (system)
+    AuditWriter->>DB: saveAndFlush (same transaction, MANDATORY propagation)
+    alt write fails
+        AuditWriter-->>Service: exception propagates — the whole transaction rolls back
+    else write succeeds
+        DB-->>Controller: change and audit row commit together
+    end
+```
+
+Two mechanical details that are easy to get wrong when adding a new audited action:
+
+- **`AuditAspect` is ordered `HIGHEST_PRECEDENCE`** specifically so it wraps the `@Transactional`
+  proxy, not the other way around — the context has to exist before the transaction starts, so a row
+  flushed at commit time still has an actor to read.
+- **`AuditWriter.record` requires `Propagation.MANDATORY`** — calling it outside an existing
+  transaction is a bug (`IllegalTransactionStateException`), not a silently-skipped write, because
+  the whole point is that the audit row and the business change live or die together.
+
+---
+
+## 9. Errors and the response envelope
+
+Every response, success or failure, is one shape (`ApiResponse<T>`):
+
+```json
+{ "resultCode": 200, "success": true,  "message": "OK", "data": { /* ... */ } }
+{ "resultCode": 422, "success": false, "message": "...", "data": null,
+  "errorCode": "KYB_BLOCKED", "errors": [ { "field": "checks.17", "code": "INVALID", "message": "Resolve this check." } ] }
+```
+
+`errorCode` and `errors` are only ever present on a failure (`@JsonInclude(NON_NULL)`); `errors` is
+further only populated for field-level validation problems (422), never for a 403/404/503 that has
+no field to point at. Two different mechanisms write this same shape depending on *where* the
+failure happens — see [§1](#1-request-lifecycle):
+
+| Failure happens... | Written by |
+|---|---|
+| In the security filter chain (no/bad token, missing permission) | `ApiExceptionWriter`, called directly from `SecurityConfig`'s `authenticationEntryPoint` / `accessDeniedHandler` |
+| Inside a controller or service method | `GlobalExceptionHandler`, via Spring MVC's normal exception resolution |
+
+`message` is always safe to show a caller — it is never a stack trace, a SQL error, or anything
+containing a secret; business methods construct it explicitly (e.g. `ValidationException.field(...)`)
+rather than ever passing a lower-level exception's own message through.

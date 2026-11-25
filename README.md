@@ -14,7 +14,9 @@ here, and Collection and Payout trust the signed grants it issues.
 
 Feature enablement/suspension and the Collection/Payout setup screens are owned by those services'
 own dashboards, not this one — see `docs/onboarding-delivery-status.md` for what's in and out of
-scope.
+scope. For how a request actually moves end to end — login, token rotation, signed peer grants,
+the KYB maker/checker decision, audit logging, and more, each with a diagram — see
+[`docs/process-flows.md`](docs/process-flows.md).
 
 ## Tech stack
 
