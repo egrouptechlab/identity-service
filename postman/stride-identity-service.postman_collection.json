@@ -605,7 +605,7 @@
               "host": ["{{base_url}}"],
               "path": ["merchants", "{{merchant_id}}", "api-clients"]
             },
-            "description": "`environment` is SANDBOX or LIVE. The client secret is returned in this response only and never shown again — copy it immediately. Requires psp.merchant.edit. On 201 the test script stores `client_id` (the numeric id, not the string client_id business identifier)."
+            "description": "`environment` is SANDBOX or LIVE (LIVE needs an already-ACTIVE Collection/Payout feature). `roles` is MERCHANT_VIEWER and/or MERCHANT_MAKER only — unlike merchant users, an API client can't hold MERCHANT_CHECKER or MERCHANT_ADMIN. The client secret is returned in this response only and never shown again — copy it immediately. Requires psp.merchant.edit. On 201 the test script stores `client_id` (the numeric id, not the string client_id business identifier)."
           },
           "event": [
             {
@@ -633,7 +633,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Acme Traders sandbox integration (v2)\",\n  \"allowed_ips\": [\"203.0.113.10/32\", \"203.0.113.11/32\"],\n  \"access_token_ttl_seconds\": 1800,\n  \"roles\": [\"MERCHANT_MAKER\", \"MERCHANT_CHECKER\"]\n}",
+              "raw": "{\n  \"name\": \"Acme Traders sandbox integration (v2)\",\n  \"allowed_ips\": [\"203.0.113.10/32\", \"203.0.113.11/32\"],\n  \"access_token_ttl_seconds\": 1800,\n  \"roles\": [\"MERCHANT_VIEWER\", \"MERCHANT_MAKER\"]\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": {
@@ -641,7 +641,7 @@
               "host": ["{{base_url}}"],
               "path": ["merchants", "{{merchant_id}}", "api-clients", "{{client_id}}"]
             },
-            "description": "Only the fields sent change. Requires psp.merchant.edit."
+            "description": "Only the fields sent change. Requires psp.merchant.edit. roles is MERCHANT_VIEWER and/or MERCHANT_MAKER only — an API client can't hold MERCHANT_CHECKER or MERCHANT_ADMIN (422 MERCHANT_ROLE_ONLY)."
           }
         },
         {
