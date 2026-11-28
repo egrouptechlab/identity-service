@@ -59,8 +59,9 @@ Pick the profile with `SPRING_PROFILES_ACTIVE` (`local` when unset).
 
 **No credential is ever committed to this repository.** The committed config files hold only
 `${VARIABLE}` references and safe local defaults; real values come from your environment locally,
-and from Portainer's stack variables and Config Server in dev and prod. `docker/stack.example.env`
-lists every variable a stack sets; `docker/*.env` and `.env` files are gitignored.
+and in dev and prod from GitHub Environment secrets (sent to Portainer by the deploy) and Config
+Server. `docker/service.yml` lists every variable a stack sets; `docker/stack.*.env` hold only
+non-secret values, and `docker/*.secrets.env` and `.env` files are gitignored.
 
 `local` connects to the local SQL Server `identity` database and a local Redis. Set
 `LOCAL_DB_PASSWORD` in your environment; `LOCAL_DB_URL` and `LOCAL_DB_USER` default to localhost
@@ -148,26 +149,39 @@ docker build -f docker/Dockerfile -t stride-identity-service .
 
 The jar starts `StrideIdentityApplication`.
 
-`docker/docker-compose.yml` serves both stacks. Portainer deploys it from Git, and every value comes
-from the stack's environment variables in Portainer (Stacks → the stack → Environment variables),
-never from a file in the repo: `docker/*.env` is gitignored, and `docker/stack.example.env` lists
-the variables. A required variable that is
-missing stops the deploy with its name. The app listens on 8080 inside the container; `PORT` is the
-host port mapped to it. The actuator listens on 8081, which isn't published.
+`docker/docker-compose.yml` serves both stacks. Portainer deploys it from Git; `docker/service.yml`
+lists every setting the container gets, with no defaults, so a missing one stops the deploy with its
+name. Values come from two places:
 
-| Stack | `ENV` | `PORT` | Profile | Image tag |
-|---|---|---|---|---|
-| development | `dev` | `8194` | `dev` | `stride-identity-service-dev` |
-| production | `prod` | `8195` | `prod` | `stride-identity-service-prod` |
+- **Non-secret** (hosts, ports, URLs, profile): `docker/stack.dev.env` / `docker/stack.prod.env`,
+  committed. CI fails if one sets a credential-looking name or a name `service.yml` doesn't read.
+- **Secret** (usernames, passwords, keys): GitHub → Settings → Environments → `development` /
+  `production` → Environment secrets, named exactly as in `service.yml`.
 
-Locally: copy `docker/stack.example.env` to `docker/stack.dev.env`, fill it in, and run
-`docker compose --env-file docker/stack.dev.env -f docker/docker-compose.yml up` (port 8194).
+The app listens on 8080 inside the container; `PORT` is the host port mapped to it. The actuator
+listens on 8081, which isn't published.
+
+| Stack | `ENV` | `PORT` | Profile | Image tag | GitHub Environment |
+|---|---|---|---|---|---|
+| development | `dev` | `8194` | `dev` | `stride-identity-service-dev` | `development` |
+| production | `prod` | `8195` | `prod` | `stride-identity-service-prod` | `production` |
+
+Locally: put the secrets in `docker/dev.secrets.env` (git-ignored), then from `docker/` run
+`ENV=dev docker compose --env-file dev.secrets.env up` (port 8194).
 
 ## Deploying and rolling back
 
 A push to `development` deploys to dev automatically. A push to `main` deploys nothing: prod changes
 only when someone runs Actions → **Deploy** → **Run workflow**, which also rolls back by deploying an
 earlier commit.
+
+Deploy points the stage's image tag at that commit's image, then calls Portainer's Git-stack
+redeploy with the stack's environment set to that commit's `docker/stack.<stage>.env` plus the
+GitHub Environment's secrets (replacing what the stack had), and waits until the new container
+reports healthy. Each GitHub Environment also needs the deploy plumbing secrets: `DOCKER_USERNAME`,
+`DOCKER_TOKEN`, `PORTAINER_URL_DEVELOPMENT`/`_PRODUCTION` and
+`PORTAINER_API_TOKEN_DEVELOPMENT`/`_PRODUCTION`. The Portainer stack must be a Git stack named
+`stride-identity-service-<stage>` (or set a `PORTAINER_STACK_NAME` variable).
 
 
 ## Central configuration (dev and prod)

@@ -49,9 +49,8 @@ out/
 *.keystore
 .claude/settings.local.json
 
-### Docker stack environment files: real values live in Portainer's stack variables ###
-docker/*.env
-!docker/stack.example.env
+### Secrets for a manual docker compose run (docker/stack.*.env are committed and secret-free) ###
+docker/*.secrets.env
 
 ### Local git worktrees (superpowers subagent-driven-development scratch space) ###
 .worktrees/
