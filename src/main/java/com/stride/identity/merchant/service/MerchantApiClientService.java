@@ -190,7 +190,7 @@ public class MerchantApiClientService {
 
     /** A live client is only useful once the merchant has at least one feature (Collection, Payout) active. */
     private void requireActiveFeature(final long merchantId) {
-        boolean hasActiveFeature = organisationProductRepository.findActiveByOrganisationIdIn(List.of(merchantId)).stream()
+        boolean hasActiveFeature = organisationProductRepository.findByOrganisationIdInAndDeletedFalse(List.of(merchantId)).stream()
                 .anyMatch(product -> MerchantFeature.fromProductCode(product.getProduct().getCode()).isPresent()
                         && StatusCodes.ACTIVE.equals(product.getStatus()));
         if (!hasActiveFeature) {
@@ -229,7 +229,7 @@ public class MerchantApiClientService {
 
     /** Soft-deletes the client's current role assignments and adds one per new role. */
     private void replaceRoles(final ApiClient client, final List<Role> roles) {
-        List<RoleAssignment> current = roleAssignmentRepository.findByApiClientIdAndOrganisationId(client.getId(), client.getOrganisationId());
+        List<RoleAssignment> current = roleAssignmentRepository.findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(client.getId(), client.getOrganisationId());
         current.forEach(assignment -> assignment.setDeleted(true));
         roleAssignmentRepository.saveAll(current);
         roles.forEach(role -> roleAssignmentRepository.save(apiClientMapper.toNewRoleAssignment(client, role)));
@@ -242,7 +242,7 @@ public class MerchantApiClientService {
     }
 
     private ApiClientResponse toResponse(final ApiClient client) {
-        List<String> roleCodes = roleAssignmentRepository.findByApiClientIdAndOrganisationId(client.getId(), client.getOrganisationId())
+        List<String> roleCodes = roleAssignmentRepository.findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(client.getId(), client.getOrganisationId())
                 .stream().map(assignment -> assignment.getRole().getCode()).toList();
         return apiClientMapper.toClientResponse(client, roleCodes);
     }

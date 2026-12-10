@@ -82,8 +82,8 @@ In this order, running the relevant tests after each:
 2. **Entity/DTO:** JPA entity matching `identity.sql` exactly (column names, nullability); request
    and response DTOs matching the spec's JSON example exactly (field names, types, optionality).
 3. **Repository:** Spring Data JPA, excluding `is_deleted = 1` at the query, never after.
-4. **Service:** the rule logic and `@Auditable` where it writes. No idempotency or version check
-   (`psp-platform` rule 5); lock the row (`lockActiveById`) only where two writes could clash.
+4. **Service:** the rule logic and `@Auditable` where it writes. No idempotency key or client-supplied version (`psp-platform` rule 5); use
+   `@Version` on rows with competing writes.
 5. **Controller:** `@PreAuthorize` with the exact permission code, `@Valid` on the request DTO,
    mapping to the response DTO.
 6. **Spec:** update `docs/Merchant Onboarding API — Backend Spec.md` in the same change if the

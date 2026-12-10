@@ -134,7 +134,7 @@ public class MerchantUserService {
         OrganisationUser link = requireLink(merchantId, linkId);
         link.setDeleted(true);
         markUpdatedAndSave(link);
-        roleAssignmentRepository.findByUserAccountIdAndOrganisationId(link.getUserAccountId(), merchantId)
+        roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(link.getUserAccountId(), merchantId)
                 .forEach(assignment -> assignment.setDeleted(true));
         accountSessions.endAllSessions(link.getUserAccountId());
         recordAudit(AuditAction.MERCHANT_USER_REMOVED, merchantId, linkId, actor,
@@ -236,7 +236,7 @@ public class MerchantUserService {
 
     /** Soft-deletes the user's current roles at this merchant and adds one assignment per new role. */
     private void replaceRoles(final long merchantId, final long userAccountId, final List<Role> roles) {
-        roleAssignmentRepository.findByUserAccountIdAndOrganisationId(userAccountId, merchantId)
+        roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(userAccountId, merchantId)
                 .forEach(assignment -> assignment.setDeleted(true));
         roles.forEach(role -> roleAssignmentRepository.save(merchantUserMapper.toNewRoleAssignment(merchantId, userAccountId, role)));
     }
@@ -252,7 +252,7 @@ public class MerchantUserService {
         UserAccount account = requireAccount(link.getUserAccountId());
         Person person = personRepository.findByIdAndDeletedFalse(account.getPersonId())
                 .orElseThrow(() -> new NotFoundException("Person not found."));
-        List<String> roleCodes = roleAssignmentRepository.findByUserAccountIdAndOrganisationId(account.getId(), merchantId).stream()
+        List<String> roleCodes = roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(account.getId(), merchantId).stream()
                 .map(assignment -> assignment.getRole().getCode())
                 .sorted()
                 .toList();
@@ -260,7 +260,7 @@ public class MerchantUserService {
     }
 
     private boolean isBeneficialOwner(final long merchantId, final long personId) {
-        return organisationPersonRepository.findActiveForMerchant(merchantId).stream()
+        return organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(merchantId).stream()
                 .anyMatch(link -> link.getPerson().getId().equals(personId)
                         && MerchantReferenceCodes.BENEFICIAL_OWNER.equals(link.getRelationship()));
     }

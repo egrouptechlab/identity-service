@@ -47,10 +47,9 @@ a reproducible failure scenario drops to INFORMATIONAL.
 
 ### Writes
 
-- An `Idempotency-Key`, an `updated_at` request field or a version check (409 `STALE_VERSION`)
-  added back: they were removed on purpose (`psp-platform` rule 5) — flag it.
-- Two writes that can genuinely clash on one row (a KYB decision, a document review) without a
-  row lock (`lockActiveById`, `lockKyb`).
+- An `Idempotency-Key` or client-supplied `updated_at` version added to a route without a contract change.
+- Two writes that can clash on one row without a JPA `@Version` check inside a transaction, or
+  an explicit row lock where the versioned pattern should be used.
 - A required reason field accepted blank or unvalidated after trimming.
 - A hand-rolled `audit_log` insert instead of the `@Auditable`/`AuditAspect` pattern (or its
   confirmed replacement), especially one written in a separate transaction from the business write.

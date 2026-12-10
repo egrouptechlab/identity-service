@@ -53,14 +53,14 @@ class AccountInvitationServiceTest {
         UserAccount account = new UserAccount();
         account.setUserType("MERCHANT");
         account.setStatus("PENDING");
-        when(invitations.lockByTokenHash(Hashing.hashSha256("code"))).thenReturn(Optional.of(invitation));
+        when(invitations.findByTokenHash(Hashing.hashSha256("code"))).thenReturn(Optional.of(invitation));
         when(accounts.findById(42L)).thenReturn(Optional.of(account));
         when(passwords.encode("chosen-password-123")).thenReturn("hash");
-        service.complete("code", "chosen-password-123");
+        service.completeInvitation("code", "chosen-password-123");
         assertThat(account.getStatus()).isEqualTo("ACTIVE");
         assertThat(account.getPasswordHash()).isEqualTo("hash");
         assertThat(invitation.getConsumedAt()).isNotNull();
-        assertThatThrownBy(() -> service.complete("code", "chosen-password-123"))
+        assertThatThrownBy(() -> service.completeInvitation("code", "chosen-password-123"))
                 .isInstanceOf(ValidationException.class);
     }
 
@@ -73,7 +73,7 @@ class AccountInvitationServiceTest {
         invitation.setUserAccountId(42L);
         invitation.setTokenHash("old-hash");
         invitation.setLastIssuedAt(LocalDateTime.parse("2026-12-10T07:54:00"));
-        when(invitations.lockByAccountId(42L)).thenReturn(Optional.of(invitation));
+        when(invitations.findByUserAccountId(42L)).thenReturn(Optional.of(invitation));
         assertThat(service.resend(account, "ann@example.com")).isTrue();
         assertThat(invitation.getTokenHash()).isNotEqualTo("old-hash");
         verify(communication).requestEmail(startsWith("merchant-invitation:42:"), eq("ann@example.com"), any());

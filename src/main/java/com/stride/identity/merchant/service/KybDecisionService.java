@@ -7,7 +7,6 @@ import com.stride.identity.merchant.dto.KybDecisionRequest;
 import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.model.KybCheckCodes;
 import com.stride.identity.merchant.model.KycCheck;
-import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.organisation.OrganisationProduct;
 import com.stride.identity.platform.organisation.OrganisationProductRepository;
@@ -64,9 +63,9 @@ public class KybDecisionService {
     public MerchantProfileResponse decide(final long merchantId, final KybDecisionRequest request, final AccessSession actor) {
         requireCheckerIsNotMaker(merchantId, actor);
 
-        Organisation merchant = organisationRepository.lockActiveById(merchantId)
+        Organisation merchant = organisationRepository.findByIdAndDeletedFalse(merchantId)
                 .orElseThrow(() -> new NotFoundException(MerchantLookup.MERCHANT_NOT_FOUND));
-        OrganisationProduct kyb = organisationProductRepository.lockKyb(merchantId)
+        OrganisationProduct kyb = organisationProductRepository.findByOrganisationIdAndProduct_CodeAndProductRoleAndDeletedFalse(merchantId, "psp", "MERCHANT")
                 .orElseThrow(() -> new NotFoundException("Merchant KYB record not found."));
         requirePending(kyb);
 

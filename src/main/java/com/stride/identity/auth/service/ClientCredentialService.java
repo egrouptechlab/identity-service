@@ -98,7 +98,7 @@ public class ClientCredentialService {
         if (!"LIVE".equals(client.getEnvironment()) || !StatusCodes.ACTIVE.equals(merchant.get().getStatus())) {
             return false;
         }
-        var merchantProducts = products.findActiveByOrganisationIdIn(List.of(client.getOrganisationId()));
+        var merchantProducts = products.findByOrganisationIdInAndDeletedFalse(List.of(client.getOrganisationId()));
         boolean kybApproved = merchantProducts.stream().anyMatch(product -> "psp".equals(product.getProduct().getCode())
                 && StatusCodes.ACTIVE.equals(product.getStatus()));
         boolean featureActive = merchantProducts.stream().anyMatch(product -> FEATURE_CODES.contains(product.getProduct().getCode())
@@ -107,7 +107,7 @@ public class ClientCredentialService {
     }
 
     private List<String> activeRoles(final ApiClient client) {
-        return assignments.findByApiClientIdAndOrganisationId(client.getId(), client.getOrganisationId()).stream()
+        return assignments.findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(client.getId(), client.getOrganisationId()).stream()
                 .map(assignment -> assignment.getRole().getCode())
                 .filter(CLIENT_ROLES::contains)
                 .distinct()

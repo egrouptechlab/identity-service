@@ -80,7 +80,7 @@ public class MerchantContactService {
         Organisation merchant = merchantLookup.require(merchantId);
         OrganisationPerson link = organisationPersonRepository.findByIdAndOrganisationIdAndDeletedFalse(linkId, merchantId)
                 .orElseThrow(() -> new NotFoundException("Merchant person link not found."));
-        if (organisationPersonRepository.findActiveForMerchant(merchantId).size() <= 1) {
+        if (organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(merchantId).size() <= 1) {
             throw ValidationException.field("person", "A merchant needs at least one linked person.");
         }
         link.setDeleted(true);
@@ -96,7 +96,7 @@ public class MerchantContactService {
     }
 
     private void requireNewRelationship(final long merchantId, final long personId, final String relationship) {
-        boolean alreadyLinked = organisationPersonRepository.findActiveForMerchant(merchantId).stream()
+        boolean alreadyLinked = organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(merchantId).stream()
                 .anyMatch(link -> link.getPerson().getId().equals(personId) && link.getRelationship().equals(relationship));
         if (alreadyLinked) {
             throw ValidationException.duplicate("person", "This person already has that relationship at the merchant.");

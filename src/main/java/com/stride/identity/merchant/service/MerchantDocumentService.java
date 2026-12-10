@@ -8,7 +8,6 @@ import com.stride.identity.merchant.dto.DocumentUploadRequest;
 import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.mapper.KybDocumentMapper;
 import com.stride.identity.merchant.model.KycDocument;
-import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.merchant.repository.KycDocumentRepository;
 import com.stride.identity.platform.organisation.OrganisationPersonRepository;
 import com.stride.identity.platform.audit.AuditAction;
@@ -72,7 +71,7 @@ public class MerchantDocumentService {
     @Transactional
     public MerchantProfileResponse review(final long merchantId, final long documentId, final DocumentReviewRequest request,
                                      final AccessSession actor) {
-        KycDocument document = requireMerchantDocument(merchantId, documentId, true);
+        KycDocument document = requireMerchantDocument(merchantId, documentId);
         if (!StatusCodes.UPLOADED.equals(document.getStatus())) {
             throw ValidationException.field("decision", "This document has already been reviewed.");
         }
@@ -93,7 +92,7 @@ public class MerchantDocumentService {
 
     @Transactional(readOnly = true)
     public DocumentFileLinkResponse fileLink(final long merchantId, final long documentId) {
-        return new DocumentFileLinkResponse(requireMerchantDocument(merchantId, documentId, false).getFileUrl());
+        return new DocumentFileLinkResponse(requireMerchantDocument(merchantId, documentId).getFileUrl());
     }
 
     /** {@code ORGANISATION} documents have no person; {@code PERSON} documents need a person linked to the merchant. */
@@ -121,11 +120,9 @@ public class MerchantDocumentService {
 
 
     /** The document, if it belongs to this merchant or one of its linked people; 404 otherwise. */
-    private KycDocument requireMerchantDocument(final long merchantId, final long documentId, final boolean lockForUpdate) {
+    private KycDocument requireMerchantDocument(final long merchantId, final long documentId) {
         merchantLookup.require(merchantId);
-        KycDocument document = (lockForUpdate
-                ? kycDocumentRepository.lockActiveById(documentId)
-                : kycDocumentRepository.findByIdAndDeletedFalse(documentId))
+        KycDocument document = kycDocumentRepository.findByIdAndDeletedFalse(documentId)
                 .orElseThrow(() -> new NotFoundException(DOCUMENT_NOT_FOUND));
         boolean ownedByMerchant = Objects.equals(document.getOrganisationId(), merchantId);
         boolean ownedByLinkedPerson = document.getPersonId() != null && isLinkedPerson(merchantId, document.getPersonId());

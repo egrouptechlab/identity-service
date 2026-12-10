@@ -1,7 +1,7 @@
 # Reusable queries for the onboarding domain
 
-Parameterised SQL for the rules that recur across ONB-01…10. Port each to JPQL/Criteria or a
-`@Query` on the matching repository; keep the parameter names. Every query excludes `is_deleted = 1`
+Parameterised SQL for the rules that recur across ONB-01…10. Use derived Spring Data methods for simple predicates and JPQL/Criteria for joins, grouping,
+and cross-entity rules; keep the parameter names when porting a query. Every query excludes `is_deleted = 1`
 rows (never add this at the entity level in a way that silently drops rows during a count/total
 query, which must also exclude them).
 
@@ -120,7 +120,7 @@ ORDER BY :sortColumn :sortDirection LIMIT :pageSize OFFSET :offset;
 **never build `ORDER BY` from an unvalidated client string**; bind it from an enum/switch, not raw
 concatenation.
 
-## Audit row (every successful write)
+## Audit row (audited merchant write)
 
 ```sql
 INSERT INTO audit_log (user_account_id, api_client_id, organisation_id, action, entity_type,

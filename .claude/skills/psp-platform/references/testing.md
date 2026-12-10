@@ -17,10 +17,8 @@ self-attach. CI: `./gradlew --no-daemon test`.
 - **Service layer:** plain Mockito unit tests — mock the repository, assert the rule the service
   enforces (a reused-person lookup, a blocked KYB approval, a refused maker) without a
   database.
-- **Module boundaries:** `ModuleBoundariesTest` (ArchUnit) — tiered module dependencies, entities
-  and repositories used only inside their own module. Extend it (or add a parallel test) for the
-  new package once it's decided (`references/architecture.md`), rather than letting new code sit
-  outside any tier.
+- **Module boundaries:** `ArchitectureTest` (ArchUnit) enforces one-way dependencies among auth,
+  merchant, platform and shared packages.
 - **No repository-layer or `@DataJpaTest` tests exist today, and no Testcontainers/H2 dependency is
   declared.** Don't assume one when writing a test — if a rule genuinely needs a real database to
   prove (a unique-constraint violation, a `ck_kyc_document_owner` check), raise the gap rather than
@@ -47,8 +45,8 @@ self-attach. CI: `./gradlew --no-daemon test`.
 
 - That the real portal frontend's expectations match the response shape — only a live call from
   that repo (or a saved fixture compared byte-for-byte against the spec's JSON examples) shows it.
-- Behaviour against a real MySQL (uniqueness, cascades, the `ck_kyc_document_owner`/
+- Behaviour against a real SQL Server (uniqueness, cascades, the `ck_kyc_document_owner`/
   `ck_kyc_check_subject` checks) — these are schema-level guarantees untested by a Mockito-backed
   service test. Say so in the PR when a rule depends on one.
-- Flyway migration correctness — Flyway is disabled; a migration script is reviewed by reading it,
+- Manual SQL Server patch correctness — Flyway is disabled; the patch is reviewed by reading it,
   not by a test run, until it's turned on.

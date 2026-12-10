@@ -24,8 +24,8 @@ rule: `psp-platform/references/architecture.md`.
 - **bcrypt** for every hash (2026-11-18), not the spec's "argon2id".
 - **Flyway stays off** (2026-11-19): no baseline exists for the live database; schema changes go
   through the manual patch.
-- **No idempotency keys and no optimistic locking** (2026-11-24): kept simple on purpose; row locks
-  only where two writes genuinely clash.
+- **Transactional writes with JPA versions:** no idempotency keys or client-supplied versions;
+  versioned mutable rows fail stale concurrent writes with 409.
 - **Documents by URL only** (2026-11-24): the portal uploads files; this service stores the URL.
 - **The legacy MERL code is removed** (2026-11-25), with its docs and configuration.
 

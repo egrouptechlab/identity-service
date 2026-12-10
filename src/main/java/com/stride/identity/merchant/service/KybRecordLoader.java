@@ -21,7 +21,7 @@ public class KybRecordLoader {
     private final KycCheckRepository kycCheckRepository;
 
     public KybRecords load(final long merchantId) {
-        List<OrganisationPerson> personLinks = organisationPersonRepository.findActiveForMerchant(merchantId);
+        List<OrganisationPerson> personLinks = organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(merchantId);
         List<Long> personIds = IdLists.orNoMatch(personLinks.stream().map(link -> link.getPerson().getId()).toList());
         List<KycDocument> documents = kycDocumentRepository.findForMerchant(merchantId, personIds);
         List<Long> documentIds = IdLists.orNoMatch(documents.stream().map(KycDocument::getId).toList());

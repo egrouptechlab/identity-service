@@ -60,7 +60,7 @@ public class AuthController {
 
     @PostMapping("/complete-invitation")
     public ResponseEntity<Void> completeInvitation(@RequestBody @Valid final CompleteInvitationRequest body) {
-        invitations.complete(body.token(), body.password());
+        invitations.completeInvitation(body.token(), body.password());
         return ResponseEntity.noContent().build();
     }
 

@@ -1,9 +1,8 @@
 # ONB-01…10 validation and business-rule checklist
 
-One row per rule in the spec (`docs/Merchant Onboarding API — Backend Spec.md`). Use this to review
-a route's implementation or to drive its tests — each row is one test at minimum. `psp-implement`
-writes the failing test from this row before the code; `psp-review-pr` checks the row has a test;
-`psp-analyze-issue` cites a row number when scoping a change.
+Historical onboarding checklist. The original detailed spec was removed; verify each item against
+the current controller, service and `docs/onboarding-delivery-status.md` before using it as a test
+requirement. Collection and Payout setup belong to their own services.
 
 ## Conventions (every route)
 
@@ -14,7 +13,7 @@ writes the failing test from this row before the code; `psp-review-pr` checks th
 - [ ] List `sort` only accepts the route's named fields; anything else → 422
 - [ ] `totals` in a paged list is a separate query over the whole filtered set, never summed from one page
 - [ ] `from`/`to` are UTC instants, `from` inclusive, `to` exclusive
-- [ ] Every successful write inserts one `audit_log` row in the same transaction; a failed call writes none
+- [ ] An audited merchant write inserts an `audit_log` row in the same transaction; a failed call writes none
 - [ ] `@PreAuthorize` matches the Notes-column permission exactly (never a broader or narrower code)
 
 ## ONB-03 capture

@@ -27,6 +27,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -152,6 +153,13 @@ class SharedWebTest {
         @DisplayName("422 DUPLICATE for a unique value already in use")
         void duplicate() throws Exception {
             expectError("duplicate", 422, ErrorCode.DUPLICATE);
+        }
+
+        @Test
+        @DisplayName("409 for a concurrent update, with a retryable message")
+        void concurrentUpdate() throws Exception {
+            expectError("concurrent-update", 409, null)
+                    .andExpect(jsonPath("$.message").value("This record changed. Reload it and try again."));
         }
 
         @Test
@@ -312,6 +320,7 @@ class SharedWebTest {
                 case "not-found" -> new NotFoundException("Not found.");
                 case "validation" -> ValidationException.field("name", "Required.");
                 case "duplicate" -> ValidationException.duplicate("registration_number", "A record with these values already exists.");
+                case "concurrent-update" -> new ObjectOptimisticLockingFailureException("Organisation", 1L);
                 case "kyb-blocked" -> new ValidationException(com.stride.identity.shared.exception.ErrorCode.KYB_BLOCKED,
                         "KYB is blocked.", List.of());
                 default -> new IllegalStateException("leaked detail " + SECRET);

@@ -24,10 +24,17 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Shared identity registration; product-specific enrollment and KYC follow separately. */
+/**
+ * Creates a shared customer account and verifies its email address. Product enrollment and KYC
+ * are separate workflows. Each write and its communication request share one transaction.
+ */
 @Service
 @RequiredArgsConstructor
 public class CustomerRegistrationService {
+    private static final String CUSTOMER = "CUSTOMER";
+    private static final int RESEND_COOLDOWN_MINUTES = 5;
+    private static final int VERIFICATION_LIFETIME_HOURS = 24;
+
     private final PersonRepository people;
     private final UserAccountRepository accounts;
     private final CustomerEmailVerificationRepository verifications;
@@ -36,6 +43,7 @@ public class CustomerRegistrationService {
     private final PasswordEncoder passwords;
     private final Clock clock;
 
+    /** Registers a new person and pending account, then queues one verification email. */
     @Transactional
     public CustomerRegistrationResponse register(CustomerRegistrationRequest request) {
         String email = TextValues.lowerCaseOrNull(request.email());
@@ -50,7 +58,7 @@ public class CustomerRegistrationService {
         person = people.saveAndFlush(person);
 
         UserAccount account = new UserAccount();
-        account.setUserType("CUSTOMER");
+        account.setUserType(CUSTOMER);
         account.setPersonId(person.getId());
         account.setUsername(email);
         account.setPasswordHash(passwords.encode(request.password()));
@@ -64,15 +72,17 @@ public class CustomerRegistrationService {
 
         CustomerEmailVerification verification = new CustomerEmailVerification();
         verification.setUserAccountId(account.getId());
-        issue(verification, email);
+        issueVerificationCode(verification, email);
         verifications.save(verification);
         return new CustomerRegistrationResponse(account.getId(), account.getStatus());
     }
 
-    /** An existing signed-in merchant or ops user opts into the shared customer identity. */
+    /** Adds a customer profile to an existing signed-in merchant or operations account. */
     @Transactional
     public CustomerRegistrationResponse enroll(AccessSession actor) {
-        if (!actor.isUser()) throw new ForbiddenException("User sign-in required.");
+        if (!actor.isUser()) {
+            throw new ForbiddenException("User sign-in required.");
+        }
         UserAccount account = accounts.findById(actor.principalId())
                 .filter(UserAccount::canUseRoles)
                 .orElseThrow(() -> new UnauthorizedException("Active user account required."));
@@ -85,45 +95,66 @@ public class CustomerRegistrationService {
         return new CustomerRegistrationResponse(account.getId(), account.getStatus());
     }
 
-    /** Deliberately gives the same response for unknown, active and pending accounts. */
+    /**
+     * Queues another code only for an eligible pending customer. Callers get the same response
+     * whether the email exists or not, so this method must not reveal account existence.
+     */
     @Transactional
     public void resendVerification(String requestedEmail) {
         String email = TextValues.lowerCaseOrNull(requestedEmail);
-        accounts.findByUsername(email)
-                .filter(account -> "CUSTOMER".equals(account.getUserType()) && StatusCodes.PENDING.equals(account.getStatus()))
-                .flatMap(account -> verifications.lockByAccountId(account.getId()))
-                .filter(verification -> verification.getConsumedAt() == null)
-                .filter(this::mayReissue)
-                .ifPresent(verification -> issue(verification, email));
+        UserAccount account = accounts.findByUsername(email).orElse(null);
+        if (account == null || !isPendingCustomer(account)) {
+            return;
+        }
+
+        CustomerEmailVerification verification = verifications.findByUserAccountId(account.getId()).orElse(null);
+        if (verification == null || verification.getConsumedAt() != null || !mayReissue(verification)) {
+            return;
+        }
+        issueVerificationCode(verification, email);
     }
 
+    /** Redeems a one-time code and activates its pending customer account. */
     @Transactional
-    public void verify(String token) {
-        CustomerEmailVerification verification = verifications.lockByTokenHash(Hashing.hashSha256(token))
-                .orElseThrow(() -> ValidationException.field("token", "Verification code is invalid or expired."));
+    public void verifyEmail(String token) {
+        CustomerEmailVerification verification = verifications.findByTokenHash(Hashing.hashSha256(token))
+                .orElseThrow(CustomerRegistrationService::invalidVerificationCode);
         if (verification.getConsumedAt() != null || !verification.getExpiresAt().isAfter(now())) {
-            throw ValidationException.field("token", "Verification code is invalid or expired.");
+            throw invalidVerificationCode();
         }
-        UserAccount account = accounts.findById(verification.getUserAccountId()).orElseThrow();
-        if (!"CUSTOMER".equals(account.getUserType()) || !StatusCodes.PENDING.equals(account.getStatus())) {
-            throw ValidationException.field("token", "Verification code is invalid or expired.");
+        UserAccount account = accounts.findById(verification.getUserAccountId())
+                .orElseThrow(CustomerRegistrationService::invalidVerificationCode);
+        if (!isPendingCustomer(account)) {
+            throw invalidVerificationCode();
         }
         account.setStatus(StatusCodes.ACTIVE);
         verification.setConsumedAt(now());
     }
 
     private boolean mayReissue(CustomerEmailVerification verification) {
-        return verification.getLastIssuedAt() == null || !verification.getLastIssuedAt().plusMinutes(5).isAfter(now());
+        return verification.getLastIssuedAt() == null
+                || !verification.getLastIssuedAt().plusMinutes(RESEND_COOLDOWN_MINUTES).isAfter(now());
     }
 
-    private void issue(CustomerEmailVerification verification, String email) {
+    private static boolean isPendingCustomer(UserAccount account) {
+        return CUSTOMER.equals(account.getUserType()) && StatusCodes.PENDING.equals(account.getStatus());
+    }
+
+    private void issueVerificationCode(CustomerEmailVerification verification, String email) {
+        LocalDateTime issuedAt = now();
         String token = RandomTokens.urlSafe(32);
         verification.setTokenHash(Hashing.hashSha256(token));
-        verification.setLastIssuedAt(now());
-        verification.setExpiresAt(now().plusHours(24));
+        verification.setLastIssuedAt(issuedAt);
+        verification.setExpiresAt(issuedAt.plusHours(VERIFICATION_LIFETIME_HOURS));
         communication.requestEmail("customer-registration:" + verification.getUserAccountId() + ":" + UUID.randomUUID(), email,
                 "Your Stride verification code is: " + token + ". It expires in 24 hours.");
     }
 
-    private LocalDateTime now() { return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC); }
+    private LocalDateTime now() {
+        return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+    }
+
+    private static ValidationException invalidVerificationCode() {
+        return ValidationException.field("token", "Verification code is invalid or expired.");
+    }
 }

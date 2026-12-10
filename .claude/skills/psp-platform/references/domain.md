@@ -1,15 +1,15 @@
 # The PSP platform, and where this service sits
 
-A map, not a replacement: `docs/Merchant Onboarding API — Backend Spec.md` holds every rule for
-this service's own routes.
+A map of service ownership. Current identity routes are defined by controllers; see
+`docs/onboarding-delivery-status.md` and `docs/customer-registration.md` for scope and customer flows.
 
 ## Services
 
 | Service | Database | This repo's relationship |
 |---|---|---|
-| **identity** (this repo) | `identity` (`docs/sql/identity.sql`) | Owns organisations (merchants), people, KYB/KYC documents and checks, user accounts, API clients, roles, the audit log. This repo **is** the Portal BFF for onboarding — it serves `/merchants/*` directly, not through another BFF. It is also the platform's **Central Authentication service** (decided 2026-11-18): every user (staff, merchant users) and every API client authenticates here, not just against this repo's own routes |
-| collection | `psp_collection` | Separate service/repo. Owns merchant services, fee plans, paybill links, payment requests. This repo's ONB-07 routes call out to it (or read from it once synced); its schema is not in this repo. It is also now a **caller of this repo's auth** — it trusts tokens/credentials this service issues or validates, direction reversed from the onboarding-only view |
-| payout | `psp_payout` | Separate service/repo. Owns limits, approvals, fee plans, settlement accounts. ONB-08 routes call out to it; its schema is not in this repo. Also a **caller of this repo's auth**, same as collection |
+| **identity** (this repo) | `identity` | Owns organisations, people, KYB/KYC documents and checks, accounts, customer profiles, API clients, roles, audit and the communication outbox. It serves `/merchants/*` and `/identity/*` and is Central Authentication for users and API clients. |
+| collection | `psp_collection` | Separate service/repo. Owns collection setup, paybill links and payment requests. Its dashboard calls its own API; it uses identity's signed grants to authorize callers. |
+| payout | `psp_payout` | Separate service/repo. Owns payout setup, limits, approvals and settlement accounts. Its dashboard calls its own API; it uses identity's signed grants. |
 | ledger | `psp_ledger` | Separate service/repo. Not touched by any ONB-01…10 route |
 | portal (frontend) | — | The Next.js back-office app. It calls this service's routes directly for onboarding (per the spec's opening line) and never sees the database |
 
@@ -43,7 +43,7 @@ moving a code between roles, raise it rather than deciding it.
 | Feature (`organisation_product`, `PSP_COLLECTION`/`PSP_PAYOUT`) | `ACTIVE`, `SUSPENDED` |
 | `kyc_document.status` | `UPLOADED`, `ACCEPTED`, `REJECTED` |
 | `kyc_check.result` | `PASS`, `FAIL`, `REVIEW`, `ERROR` |
-| `organisation_user.status` | `INVITED`, `ACTIVE`, `SUSPENDED` (and whatever the user-removal flow uses — confirm against `is_deleted` vs. a status value before coding the removal route) |
+| `organisation_user.status` | `ACTIVE`, `SUSPENDED`; removal sets `is_deleted` |
 | `api_client.status` | `ACTIVE`, `SUSPENDED`, `REVOKED` |
 
 These are stored as `VARCHAR`, not SQL `ENUM` (`identity.sql`) — the application layer is the only

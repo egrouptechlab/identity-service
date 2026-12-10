@@ -65,9 +65,12 @@ public class CommunicationOutboxPublisher {
             rabbit.send(exchange, routingKey, new Message(json.writeValueAsBytes(envelope), properties), correlation);
             if (!correlation.getFuture().get(5, TimeUnit.SECONDS).isAck() || correlation.getReturned() != null) {
                 state.failed(row.getId(), "broker did not confirm a routed message");
+                log.warn("Communication request was not confirmed by broker: eventId={}, eventType={}",
+                        row.getEventId(), row.getEventType());
                 return;
             }
             state.confirmed(row.getId());
+            log.debug("Communication request published: eventId={}, eventType={}", row.getEventId(), row.getEventType());
         } catch (Exception error) {
             state.failed(row.getId(), error.getClass().getSimpleName());
             log.error("Communication outbox delivery failed: eventId={}, errorType={}",

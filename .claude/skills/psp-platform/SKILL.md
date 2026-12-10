@@ -5,8 +5,8 @@ description: Use when changing, designing, reviewing, debugging, testing or answ
 
 # Merchant onboarding backend (identity / Central Authentication service / Portal BFF)
 
-Spring Boot service that onboards PSP merchants: capture, KYB documents and decision, feature
-enablement, and the collection/payout/user/API-key setup once a feature is live (ONB-01…10). Java
+Spring Boot service for shared customer registration, authentication, merchant capture, KYB,
+merchant users and API-client management. Collection and Payout own their setup flows. Java
 25, Spring Boot 3.5, JPA/Hibernate, MSSQL (decided 2026-11-18, was MySQL), Redis, Flyway (currently
 off). Staff use the PSP
 back-office portal (a separate Next.js repo) to drive these screens; **that repo calls this
@@ -18,11 +18,11 @@ callers of this repo's own onboarding routes. Collection and payout now depend o
 their own callers' authentication — see `references/api-conventions.md` → Authentication and
 `references/architecture.md` → Auth before touching anything token- or credential-related.
 
-**This repo is the backend only.** It owns `identity` (`docs/sql/identity.sql`): organisations
+**This repo is the backend only.** It owns the `identity` database: organisations
 (merchants), people, KYB/KYC documents and checks, user accounts, API clients, roles, the audit
 log. Collection (`psp_collection`), payout (`psp_payout`) and ledger (`psp_ledger`) are **separate
-services with their own repos**; this service calls out to them (or writes to `outbox_event`) for
-onboarding purposes, and they call back into it for authentication — it never owns their schema.
+services with their own repos**. Identity writes `communication.requested` to its own transactional
+outbox for Communication Service, and Collection and Payout call identity for authentication.
 
 > **Code layout:** every class is under `com.stride.identity`, split into `auth`, `merchant`,
 > `platform` and `shared` with a one-way dependency rule enforced by `ArchitectureTest` — read
@@ -30,24 +30,25 @@ onboarding purposes, and they call back into it for authentication — it never 
 
 ## Sources of truth
 
-Read the section you need before acting. **The spec's implementation rules beat its feature text;
-the spec beats the schema for names only where the spec says so explicitly; the schema wins for
-what actually exists today.** When a design needs a column, table or rule that isn't in either, it
-is an open question — stop and ask, quoting both passages.
+Read the section you need before acting. The old onboarding spec and imported baseline SQL were
+removed from this repository. Check the current controllers, DTOs and entities against the manual
+SQL Server patch. Product-specific KYC rules remain open.
 
 | Need | Read |
 |---|---|
-| Every onboarding route (ONB-01…10), conventions, business rules, permissions, audit events | `docs/Merchant Onboarding API — Backend Spec.md` |
-| `identity` tables and columns, including the ones the spec needs that don't exist yet | `docs/sql/identity.sql`; cheat sheet at `references/schema.md` |
+| Implemented routes, permissions and DTOs | `src/main/java/com/stride/identity`; runnable requests in `postman/stride-identity-service.postman_collection.json` |
+| Customer registration and Communication Service contract | `docs/customer-registration.md` |
+| Current scope and remaining integrations | `docs/onboarding-delivery-status.md` |
+| `identity` schema changes | `database/identity_mssql_patch.sql`; cheat sheet at `references/schema.md` |
 | Reusable queries for the rules that recur across routes | `references/sql-templates.md` |
 | A rule-by-rule checklist to implement or review against | `references/onboarding-checklist.md` |
-| Envelope, errors, retries and row locks, audit mechanics | `references/api-conventions.md` |
+| Envelope, errors, retries and concurrency, audit mechanics | `references/api-conventions.md` |
 | Package structure, the dependency rule, where a new class goes, naming | `references/architecture.md` |
 | Services, roles/permissions, status vocab, derived fields, audit catalogue | `references/domain.md` |
 | What to test and at what layer | `references/testing.md` |
 | What else moves when this service changes | `references/ripple-map.md` |
 
-Column and status names in `identity.sql` are the vocabulary: use them in entities, DTOs, queries
+Column and status names in the mapped schema are the vocabulary: use them in entities, DTOs, queries
 and permission checks. This service **is** the one thing in the whole platform that may touch the
 `identity` database directly.
 
@@ -61,21 +62,21 @@ and permission checks. This service **is** the one thing in the whole platform t
    audit payload carries `*_hash`, `*_enc`, a password, or a client secret outside the one-time
    creation/rotation response (ONB-10). Phone/account numbers in `kyc_document`/`person` are
    returned in full only where the spec says so (staff with `psp.merchant.view`) — never logged.
-   Every hash this service produces uses **bcrypt** (decided 2026-11-18, not the spec's "argon2id"
-   wording) — `references/api-conventions.md` → Secrets and passwords.
+   Password and API-client secret hashes use bcrypt; lookup hashes for opaque tokens and one-time
+   verification/invitation codes use SHA-256 — `references/api-conventions.md` → Secrets and passwords.
 3. **Permission on every route, every time.** `@PreAuthorize` (or the resolved-authority mechanism
-   it depends on) matches the spec's Notes-column code exactly; a missing or wrong code is a
+   it depends on) matches the controller's required permission code; a missing or wrong code is a
    CRITICAL review finding, not a UI concern to fix later — there is no UI here.
 4. **Maker ≠ checker.** The caller who wrote `MERCHANT_CREATED` for a merchant can never approve its
    KYB, even holding `psp.kyb.approve` (403 `KYB_MAKER_CHECKER`). Check this before running the
    approval's business-rule checks, not after.
-5. **No idempotency keys or optimistic locking** (decided 2026-11-24, for simplicity). Writes
-   take no `Idempotency-Key` and no `updated_at` version; there is no 409 `STALE_VERSION`. Don't
-   add them back. A row lock (`lockActiveById`, `lockKyb`) is still used where two writes could clash.
+5. **Transactional writes with version checks.** Writes take no `Idempotency-Key` or client-supplied
+   `updated_at` version. Mutable rows that can receive concurrent writes use JPA `@Version`; a stale
+   write returns 409 and rolls back its audit and outbox rows. Do not add explicit row locks.
 6. **Never invent a value the schema or another service owns.** A status, a fee, a limit or a route
    this service doesn't compute is read from where it's computed — never calculated here as a
    convenience.
-7. **Audit is one row per successful write, same transaction, exact action name.** Use the
+7. **Audited merchant writes record an audit row in the same transaction with an exact action name.** Use the
    `@Auditable`/`AuditAspect` pattern already in the codebase (`references/architecture.md`) rather
    than a hand-rolled insert beside the write; a failed call writes nothing.
 8. **A schema gap is a migration to propose, never a column to repurpose.** `references/schema.md`
@@ -139,7 +140,7 @@ Load only what the task needs:
 - `references/schema.md`: the identity schema cheat sheet, including what's missing.
 - `references/sql-templates.md`: parameterised queries for the rules that recur across ONB-01…10.
 - `references/onboarding-checklist.md`: every validation/business rule as a checklist row.
-- `references/api-conventions.md`: envelope, errors, retries and row locks, audit.
+- `references/api-conventions.md`: envelope, errors, retries and concurrency, audit.
 - `references/domain.md`: services, roles/permissions, status vocab, derived fields, audit events.
 - `references/testing.md`: what to test, at what layer, what the suite can't prove.
 - `references/ripple-map.md`: what else moves when this service changes.

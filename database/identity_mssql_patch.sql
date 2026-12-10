@@ -52,6 +52,8 @@ BEGIN TRY
     END
     IF COL_LENGTH(N'dbo.customer_email_verification', N'last_issued_at') IS NULL
         ALTER TABLE dbo.customer_email_verification ADD last_issued_at datetime2(3) NULL;
+    IF COL_LENGTH(N'dbo.customer_email_verification', N'version_number') IS NULL
+        ALTER TABLE dbo.customer_email_verification ADD version_number bigint NOT NULL CONSTRAINT df_customer_email_verification_version DEFAULT 0;
     IF OBJECT_ID(N'dbo.merchant_account_invitation', N'U') IS NULL
     BEGIN
         CREATE TABLE dbo.merchant_account_invitation (
@@ -65,6 +67,14 @@ BEGIN TRY
     END
     IF COL_LENGTH(N'dbo.merchant_account_invitation', N'last_issued_at') IS NULL
         ALTER TABLE dbo.merchant_account_invitation ADD last_issued_at datetime2(3) NULL;
+    IF COL_LENGTH(N'dbo.merchant_account_invitation', N'version_number') IS NULL
+        ALTER TABLE dbo.merchant_account_invitation ADD version_number bigint NOT NULL CONSTRAINT df_merchant_account_invitation_version DEFAULT 0;
+    IF COL_LENGTH(N'dbo.organisation', N'version_number') IS NULL
+        ALTER TABLE dbo.organisation ADD version_number bigint NOT NULL CONSTRAINT df_organisation_version DEFAULT 0;
+    IF COL_LENGTH(N'dbo.organisation_product', N'version_number') IS NULL
+        ALTER TABLE dbo.organisation_product ADD version_number bigint NOT NULL CONSTRAINT df_organisation_product_version DEFAULT 0;
+    IF COL_LENGTH(N'dbo.kyc_document', N'version_number') IS NULL
+        ALTER TABLE dbo.kyc_document ADD version_number bigint NOT NULL CONSTRAINT df_kyc_document_version DEFAULT 0;
     IF OBJECT_ID(N'dbo.customer_profile', N'U') IS NULL
     BEGIN
         CREATE TABLE dbo.customer_profile (

@@ -84,7 +84,7 @@ public class MerchantUpdateService {
     @Transactional
     public MerchantProfileResponse update(final long merchantId, final ObjectNode body, final AccessSession actor) {
         requireOnlyEditableFields(body);
-        Organisation merchant = merchantLookup.requireForUpdate(merchantId);
+        Organisation merchant = merchantLookup.require(merchantId);
 
         Map<String, Object> oldValues = new LinkedHashMap<>();
         Map<String, Object> newValues = new LinkedHashMap<>();

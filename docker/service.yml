@@ -78,8 +78,8 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:?RABBITMQ_USERNAME must be set}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD must be set}
-      # Auth: the fixed 6-digit sign-in/reset code (dev only, until a message provider exists),
-      # and the base64 PKCS#8 RSA key /identity/auth/validate signs grants with.
+      # Legacy AUTH_FIXED_CODE is retained for config compatibility; current login uses passwords.
+      # The base64 PKCS#8 RSA key signs grants returned by /identity/auth/validate.
       AUTH_FIXED_CODE: ${AUTH_FIXED_CODE:-}
       SIGNED_GRANTS_PRIVATE_KEY: ${SIGNED_GRANTS_PRIVATE_KEY:-}
       # Monitoring

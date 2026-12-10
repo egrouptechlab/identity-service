@@ -95,7 +95,7 @@ public class MerchantListService {
         }
         List<Long> organisationIds = organisations.stream().map(Organisation::getId).toList();
         Map<Long, List<OrganisationProduct>> productsByOrganisation = organisationProductRepository
-                .findActiveByOrganisationIdIn(organisationIds).stream()
+                .findByOrganisationIdInAndDeletedFalse(organisationIds).stream()
                 .collect(groupingBy(OrganisationProduct::getOrganisationId));
         Map<Long, Long> documentCounts = documentCounts(organisationIds);
         return organisations.stream()

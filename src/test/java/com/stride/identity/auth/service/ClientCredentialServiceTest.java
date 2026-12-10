@@ -75,7 +75,7 @@ class ClientCredentialServiceTest {
         when(role.getCode()).thenReturn("MERCHANT_MAKER");
         var assignment = new RoleAssignment();
         assignment.setRole(role);
-        when(assignments.findByApiClientIdAndOrganisationId(9L, 12L)).thenReturn(List.of(assignment));
+        when(assignments.findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(9L, 12L)).thenReturn(List.of(assignment));
         var token = new ClientAccessTokenResponse("opaque", NOW.plusSeconds(3600), "Bearer");
         when(sessions.openClientSession(9L, Duration.ofHours(1))).thenReturn(token);
 
@@ -107,7 +107,7 @@ class ClientCredentialServiceTest {
         when(role.getCode()).thenReturn("MERCHANT_MAKER");
         var assignment = new RoleAssignment();
         assignment.setRole(role);
-        when(assignments.findByApiClientIdAndOrganisationId(9L, 12L)).thenReturn(List.of(assignment));
+        when(assignments.findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(9L, 12L)).thenReturn(List.of(assignment));
 
         var snapshot = service.snapshotFor(9L);
         assertThat(snapshot.roles()).containsExactly("MERCHANT_MAKER");
@@ -145,7 +145,7 @@ class ClientCredentialServiceTest {
         when(role.getCode()).thenReturn("MERCHANT_ADMIN");
         var assignment = new RoleAssignment();
         assignment.setRole(role);
-        when(assignments.findByApiClientIdAndOrganisationId(9L, 12L)).thenReturn(List.of(assignment));
+        when(assignments.findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(9L, 12L)).thenReturn(List.of(assignment));
 
         assertThatThrownBy(() -> service.snapshotFor(9L)).isInstanceOf(UnauthorizedException.class);
     }

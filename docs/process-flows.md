@@ -2,9 +2,9 @@
 
 How requests actually move through this service, end to end. Each section names the real classes
 involved, so a diagram and the source never drift apart — if one looks wrong, `grep` the class
-name mentioned next to it. Scope and route numbering (ONB-01…10) follow
-[`Merchant Onboarding API — Backend Spec.md`](<Merchant Onboarding API — Backend Spec.md>); what
-this service deliberately does *not* do is in [`onboarding-delivery-status.md`](onboarding-delivery-status.md).
+name mentioned next to it. The ONB labels refer to the merchant onboarding routes. Current
+scope and remaining integrations are in [`onboarding-delivery-status.md`](onboarding-delivery-status.md),
+and customer registration is in [`customer-registration.md`](customer-registration.md).
 
 ## Contents
 
@@ -31,7 +31,7 @@ itself.
 ```mermaid
 flowchart TD
     A[Request arrives] --> B{"Authorization: Bearer &lt;token&gt; present?"}
-    B -- no --> C{Route is public?<br/>login, refresh}
+    B -- no --> C{Route is public?<br/>login, refresh, client-token,<br/>registration, verification, resend,<br/>invitation completion}
     C -- yes --> H[Controller runs, anonymous]
     C -- no --> D["401 via SecurityConfig's<br/>authenticationEntryPoint"]
     B -- yes --> E["HeaderAuthFilter looks up<br/>sha256(token) in Redis"]
@@ -53,17 +53,17 @@ Two things worth noticing:
   `ValidationException`, business-rule exceptions) goes through `GlobalExceptionHandler` instead.
 - **Permissions are per method, not a route table.** There is no central map from URL to required
   permission; each controller method carries its own `@PreAuthorize(Permissions.CAN_...)`, and the
-  codes come from the spec's Notes column. `RoleAssignmentAuthorityResolver` (below) is what
+  codes come from `Permissions` and the current controller annotations. `RoleAssignmentAuthorityResolver` (below) is what
   resolves which permission codes the caller actually holds for *this* request.
 
 ---
 
 ## 2. Authentication & sessions
 
-Sessions are **opaque bearer tokens**, not JWTs — a session token is a random 32-byte value; what
-make it meaningful live in Redis, keyed by the token's SHA-256 hash, never by the raw token. Both
-an access token and a refresh token are issued together as a *family* (`SessionService`); logging
-out or detecting a reused refresh token kills the whole family at once.
+Sessions are **opaque bearer tokens**, not JWTs — a session token is a random 32-byte value; its
+state lives in Redis, keyed by the token's SHA-256 hash, never by the raw token. Human logins receive
+an access and refresh token as a *family* (`SessionService`); API clients receive access tokens only.
+Logging out or detecting a reused user refresh token kills the relevant family.
 
 ### 2.1 Login
 
@@ -364,9 +364,9 @@ Implementation notes that matter if you touch this method:
 - **"Latest check" is positional, not timestamp-compared.** `KybRecordLoader` returns checks newest
   first, so `subjectsWhoseLatestCheckDidNotPass` just takes the first check seen per
   `subjectType:subjectId` pair as authoritative and ignores any earlier ones for that subject.
-- **Rows are locked for the transaction** (`lockActiveById`, `lockKyb`) so two concurrent decisions
-  on the same merchant can't both succeed — this is the one place a row lock substitutes for the
-  optimistic-locking/idempotency-key machinery the project deliberately doesn't have elsewhere.
+- **Concurrent writes use JPA versions.** The KYB and merchant rows have `@Version` fields;
+  if another transaction changes one after this decision loads it, this transaction rolls back
+  and the API returns 409. There are no explicit repository row locks.
 - Approving does **two** writes in the same transaction: the KYB product row and the merchant
   (`Organisation`) row both flip to `ACTIVE`.
 
@@ -409,8 +409,8 @@ yet" — it falls into the same bucket as "a feature exists but isn't live").
 
 A "merchant user" is a staff/portal login **scoped to one merchant** — technically an
 `organisation_user` link between a `user_account` and an `Organisation`, carrying its own
-`role_assignment` rows for that merchant. One real person (and one `user_account`, matched by email
-then phone) can be linked to several merchants independently.
+`role_assignment` rows for that merchant. An existing person and merchant account are matched by
+email; a conflicting phone match is rejected. One person may be linked to several merchants.
 
 ```mermaid
 sequenceDiagram
@@ -430,7 +430,7 @@ sequenceDiagram
         Note over AccountInvitationService: account remains PENDING until token redemption<br/>and the user sets a password
     end
     MerchantUserService->>MerchantUserService: create organisation_user link + role_assignment rows
-    MerchantUserService-->>Staff: 200 merchant user
+    MerchantUserService-->>Staff: 201 merchant user
 ```
 
 Every access-affecting change — `changeStatus` (suspend/reactivate), `remove`, and
@@ -463,7 +463,7 @@ sequenceDiagram
     MerchantApiClientService->>MerchantApiClientService: generate 32-byte secret, bcrypt-hash it
     MerchantApiClientService->>ApiClientRepository: save (client_id = env_mMerchantId_hex, hash only)
     MerchantApiClientService->>MerchantApiClientService: assign requested roles (MERCHANT_VIEWER / MERCHANT_MAKER)
-    MerchantApiClientService-->>Staff: 200 {client, secret}  — secret shown once, never again
+    MerchantApiClientService-->>Staff: 201 {client, secret}  — secret shown once, never again
 ```
 
 **Rotation keeps the old secret alive for `PREVIOUS_SECRET_GRACE` (24h)** after a new one is issued
@@ -484,8 +484,8 @@ suspension and revocation revoke all of that client's access-token families.
 
 ## 8. Audit logging
 
-Every `@Auditable` service method (merchant capture, documents, KYB decisions, merchant users, API
-clients) writes exactly one `audit_log` row per successful call, in the *same* transaction as the
+Audited merchant writes (capture, documents, KYB decisions, merchant users and API clients) write
+an `audit_log` row in the *same* transaction as the
 change it describes — a failed call writes nothing, and a row can never commit without its change
 or vice versa.
 

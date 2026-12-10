@@ -2,9 +2,9 @@
 
 The backend for shared customer registration and merchant onboarding: sign-in, merchant capture,
 KYB documents/checks and decision, merchant users, and API-client credentials for Collection and
-Payout. The onboarding contract is
-[`docs/Merchant Onboarding API — Backend Spec.md`](<docs/Merchant Onboarding API — Backend Spec.md>);
-the schema cheat sheet is
+Payout. The current customer and communication contract is
+[`docs/customer-registration.md`](docs/customer-registration.md); onboarding delivery status is
+[`docs/onboarding-delivery-status.md`](docs/onboarding-delivery-status.md). The schema cheat sheet is
 [`.claude/skills/psp-platform/references/schema.md`](.claude/skills/psp-platform/references/schema.md),
 applied with [`database/identity_mssql_patch.sql`](database/identity_mssql_patch.sql) (see
 *Schema* below).
@@ -64,6 +64,21 @@ interface in `platform` bridges them (for example `platform/account/AccountSessi
 `auth` implements). See [`.claude/skills/psp-platform/references/architecture.md`](.claude/skills/psp-platform/references/architecture.md)
 for where a new class goes and the naming rules.
 
+## Code conventions
+
+- Keep each service method focused on one user action. Use clear verbs such as `verify`, `resend`,
+  `review`, and `approve`; extract a helper when it gives a business rule a useful name.
+- Keep controllers thin, business rules in services, and persistence in repositories. Put
+  `@Transactional` on the service method that owns the complete write, including audit and outbox
+  records. Use JPA `@Version` for rows that can receive concurrent updates.
+- Prefer Spring Data derived methods for simple predicates. Use `@Query` when joins, grouping, or
+  several alternatives make a derived method harder to understand.
+- Write JavaDocs for non-obvious behavior, especially authorization, retry, and transaction rules.
+  Comments should explain why a rule exists, not repeat what the next line does.
+- Log outcomes with stable identifiers and useful error types. Never log passwords, access tokens,
+  verification codes, invitation codes, or communication payloads.
+- Add tests for behavior and failure cases. Run `./gradlew build` before handing over a change.
+
 ## Configuration
 
 Pick the profile with `SPRING_PROFILES_ACTIVE` (`local` when unset).
@@ -100,7 +115,8 @@ The schema is managed manually, not by Flyway or Hibernate. The existing SQL Ser
 database is loaded from the converted identity schema. Apply
 [`database/identity_mssql_patch.sql`](database/identity_mssql_patch.sql) to bring it up to
 the columns and reference rows required by this service; the script is safe to rerun and drops
-the old `api_client.allowed_ips` column. The imported
+the old `api_client.allowed_ips` column. It also adds JPA version columns to mutable identity
+rows; apply it before deploying this code. The imported
 schema uses `decimal(20,0)` for MySQL unsigned IDs, so Hibernate's `Long` type validator cannot
 validate it — schema checks run through the manual patch and integration checks instead. The old
 MySQL migration scripts under `src/main/resources/db/migration` are retained only as historical
@@ -140,12 +156,13 @@ The Docker health check calls the readiness route. On the `local` profile, `/act
 
 ## Testing the API
 
-A Postman collection covering every route — `/identity/auth/**` and `/merchants/**` (ONB-01
-through 05, 09 and 10) plus the three health routes above — lives at
+A Postman collection covering the implemented `/identity/auth/**`,
+`/identity/customers/**`, and `/merchants/**` routes plus the three health routes above lives at
 [`postman/stride-identity-service.postman_collection.json`](postman/stride-identity-service.postman_collection.json).
 Import it, set the `username`/`password` collection variables to a seeded account, and run
-**Auth → Login** first: its test script stores `access_token`/`refresh_token` automatically, and
-every other request inherits the collection's bearer auth. Requests that create a merchant,
+**Auth → Login** first for protected requests: its test script stores `access_token`/`refresh_token`
+automatically. Registration, verification, resend, client-token, and invitation completion are
+public requests; customer enrollment requires a user session. Requests that create a merchant,
 person, document, merchant user or API client store the resulting id (`merchant_id`, `link_id`,
 `document_id`, `client_id`) the same way, so the rest of the flow can be run top to bottom without
 copying ids by hand. ONB-06, 07 and 08 have no routes here (see the scope note above) and so no

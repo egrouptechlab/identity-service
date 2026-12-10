@@ -109,7 +109,7 @@ class MerchantListServiceTest {
         Organisation organisation = organisation(1L);
         when(organisationRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(organisation), PageRequest.of(0, 25), 1));
-        when(organisationProductRepository.findActiveByOrganisationIdIn(List.of(1L)))
+        when(organisationProductRepository.findByOrganisationIdInAndDeletedFalse(List.of(1L)))
                 .thenReturn(List.of(organisationProduct(1L, "psp", "MERCHANT", "ACTIVE"), organisationProduct(1L, "PSP_COLLECTION", null, "ACTIVE"),
                         organisationProduct(1L, "lms", "LEGACY", "ACTIVE")));
         when(kycDocumentRepository.countByOrganisationIdIn(List.of(1L))).thenReturn(List.of(documentCount(1L, 3)));
@@ -136,7 +136,7 @@ class MerchantListServiceTest {
         Organisation organisation = organisation(2L);
         when(organisationRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(organisation), PageRequest.of(0, 25), 1));
-        when(organisationProductRepository.findActiveByOrganisationIdIn(List.of(2L))).thenReturn(List.of());
+        when(organisationProductRepository.findByOrganisationIdInAndDeletedFalse(List.of(2L))).thenReturn(List.of());
         when(kycDocumentRepository.countByOrganisationIdIn(List.of(2L))).thenReturn(List.of());
 
         MerchantRowResponse row = service.list(filter("created_at", true)).items().get(0);
@@ -155,7 +155,7 @@ class MerchantListServiceTest {
         PagedResponse<MerchantRowResponse> result = service.list(filter("created_at", true));
 
         assertThat(result.items()).isEmpty();
-        verify(organisationProductRepository, org.mockito.Mockito.never()).findActiveByOrganisationIdIn(anyList());
+        verify(organisationProductRepository, org.mockito.Mockito.never()).findByOrganisationIdInAndDeletedFalse(anyList());
         verify(kycDocumentRepository, org.mockito.Mockito.never()).countByOrganisationIdIn(anyList());
     }
 

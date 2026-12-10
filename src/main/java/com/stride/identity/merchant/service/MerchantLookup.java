@@ -20,9 +20,4 @@ public class MerchantLookup {
                 .orElseThrow(() -> new NotFoundException(MERCHANT_NOT_FOUND));
     }
 
-    /** Loads the merchant with a row lock, so two writes to it run one after the other. */
-    public Organisation requireForUpdate(final long merchantId) {
-        return organisationRepository.lockActiveById(merchantId)
-                .orElseThrow(() -> new NotFoundException(MERCHANT_NOT_FOUND));
-    }
 }

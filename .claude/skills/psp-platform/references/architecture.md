@@ -1,7 +1,8 @@
 # How this backend is built
 
 Spring Boot 3.5, Java 25 (`build.gradle.kts`): JPA/Hibernate (`ddl-auto: none` — Hibernate never
-touches the schema), Redis (sessions/opaque tokens — **no JWT** for callers), Spring Security, AOP
+touches the schema), Redis (opaque sessions; short-lived signed peer grants are JWTs), RabbitMQ,
+Spring Security, AOP
 (for `@Auditable`), Actuator + Micrometer/Prometheus. Lombok 1.18.46 (pinned above Boot's managed
 version for JDK 25). One runnable jar (`bootJar`, main class `com.stride.identity.StrideIdentityApplication`);
 `docker/Dockerfile` copies it as `app.jar`. Every class lives under `com.stride.identity`.
@@ -10,17 +11,17 @@ version for JDK 25). One runnable jar (`bootJar`, main class `com.stride.identit
 
 | Need | Read |
 |---|---|
-| Every onboarding route (ONB-01…10), the envelope, business rules, permissions, audit events | `docs/Merchant Onboarding API — Backend Spec.md` |
-| `identity` tables and columns | `docs/sql/identity.sql`, cheat sheet at `references/schema.md` |
+| Implemented routes and payloads | Controller and DTO source, plus `postman/stride-identity-service.postman_collection.json` |
+| Customer registration and communication contract | `docs/customer-registration.md` |
+| Scope and remaining integrations | `docs/onboarding-delivery-status.md` |
+| `identity` schema changes | `database/identity_mssql_patch.sql`; cheat sheet at `references/schema.md` |
 | Common queries for the rules above | `references/sql-templates.md` |
 | A rule-by-rule checklist to implement or review against | `references/onboarding-checklist.md` |
-| Envelope, errors, retries and row locks, audit mechanics | `references/api-conventions.md` |
+| Envelope, errors, retries and concurrency, audit mechanics | `references/api-conventions.md` |
 
-The spec's implementation rules beat its feature text; the spec beats the schema for *names* only
-where they disagree (the spec is explicit about every such gap — see `references/schema.md` →
-Open questions); the schema wins for what tables and columns actually exist today. When a design
-needs a column or table that isn't in `identity.sql`, that is a migration to propose and confirm,
-never an assumption to code around.
+The old onboarding spec and imported baseline SQL are no longer in this repository. Check current
+controllers, entities and the manual SQL Server patch before changing a route or table. The
+reference notes below retain some historical design context.
 
 ## Package structure (enforced by `ArchitectureTest`)
 
@@ -34,11 +35,11 @@ com.stride.identity
 ├── platform/    business capabilities several modules use — small, flat packages:
 │   ├── person/         Person, PersonRepository, PersonService (find-or-create), NewPerson, PersonMapper
 │   ├── organisation/   Organisation and its address, person, user and product rows, their repositories
-│   ├── account/        UserAccount, ApiClient, their repositories, AccountSessionControl
+│   ├── account/        UserAccount, ApiClient, invitations, their repositories, session control
 │   ├── accesscontrol/  Role, Permission, RoleAssignment, ActiveRoleAssignments, the authority resolver, Permissions
 │   ├── reference/      Country, Product, StatusCodes
 │   ├── audit/          AuditLog, AuditWriter, AuditAspect, AuditAction/EntityType/Fields, AuditEntry
-│   ├── notification/   CredentialDelivery and its implementations
+│   ├── notification/   Communication Service payload and transactional RabbitMQ outbox
 │   └── security/       AccessSession, HeaderAuthFilter, SecurityConfig, RequestAuthorityResolver
 └── shared/      technical plumbing only: web envelope, generic exceptions, Redis, util, validation
 ```
@@ -94,10 +95,10 @@ says in places. See `references/api-conventions.md` → Secrets and passwords.
    → `@Valid` request DTO (Jakarta Validation; a failure becomes 422 `VALIDATION` via the shared
    `@RestControllerAdvice`) → service method (`@Auditable` where it writes) → repository
    (Spring Data JPA) → response DTO, mapped to the spec's exact JSON shape.
-2. No idempotency or optimistic-locking checks (decided 2026-11-24); where two writes could clash on
-   one row, the service loads it with a row lock — see `references/api-conventions.md`.
+2. No idempotency keys or client-supplied versions; concurrent writes to versioned entities use
+   JPA `@Version` within `@Transactional` service methods — see `references/api-conventions.md`.
 3. A route that needs data from another service (collection, payout) calls out directly or, for
-   anything that shouldn't block the response, writes to `outbox_event` for that service to pick up
+   asynchronous communication requests, writes to `identity_outbox_event` for RabbitMQ publishing
    — never invents a local table standing in for the other service's schema.
 
 ## Testing shape
@@ -140,6 +141,6 @@ GH_TOKEN=$(gh auth token --user "$OWNER") gh api user --jq .login   # must print
   that don't exist yet.
 - `references/sql-templates.md`: parameterised queries for the rules that recur across ONB-01…10.
 - `references/onboarding-checklist.md`: every validation/business rule as a checklist row.
-- `references/api-conventions.md`: envelope, errors, retries and row locks, audit.
+- `references/api-conventions.md`: envelope, errors, retries and concurrency, audit.
 - `references/testing.md`: what to test and at what layer.
 - `references/ripple-map.md`: what else moves when this service changes.

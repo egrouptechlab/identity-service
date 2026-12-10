@@ -80,9 +80,9 @@ class KybDecisionServiceTest {
         KycDocument document = new KycDocument();
         document.setId(44L);
         document.setStatus("UPLOADED");
-        when(organisations.lockActiveById(12L)).thenReturn(Optional.of(merchant));
-        when(products.lockKyb(12L)).thenReturn(Optional.of(kyb));
-        when(people.findActiveForMerchant(12L)).thenReturn(List.of());
+        when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(merchant));
+        when(products.findByOrganisationIdAndProduct_CodeAndProductRoleAndDeletedFalse(12L, "psp", "MERCHANT")).thenReturn(Optional.of(kyb));
+        when(people.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L)).thenReturn(List.of());
         when(documents.findForMerchant(12L, List.of(-1L))).thenReturn(List.of(document));
         when(checks.findForMerchant(12L, List.of(-1L), List.of(44L))).thenReturn(List.of());
 

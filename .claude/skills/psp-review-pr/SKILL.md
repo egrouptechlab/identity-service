@@ -46,7 +46,7 @@ Read `references/checklist.md`. If it can't be read, stop: a review without it i
 ## Step 3: Two passes, two lenses
 
 - **Pass 1, CRITICAL:** money, permissions and separation of duties, protected data, writes
-  (transaction boundaries, row locks where two writes clash), schema and contract fidelity.
+  (transaction boundaries, version checks where two writes clash), schema and contract fidelity.
 - **Pass 2, INFORMATIONAL:** conventions, module boundaries, performance, tests, docs.
 
 | Lens | Asks |

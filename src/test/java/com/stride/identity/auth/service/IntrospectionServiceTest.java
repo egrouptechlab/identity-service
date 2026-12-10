@@ -74,7 +74,7 @@ class IntrospectionServiceTest {
     @Test
     void rolesForAUserWithTwoAssignmentsReturnsBothRoleCodesNotPermissionCodes() throws Exception {
         var session = userSession(7L);
-        when(roleAssignmentRepository.findByUserAccountId(7L))
+        when(roleAssignmentRepository.findByUserAccountIdAndDeletedFalseAndRole_DeletedFalse(7L))
                 .thenReturn(List.of(assignmentFor(roleWith("ROLE_MERCHANT")), assignmentFor(roleWith("ROLE_ADMIN"))));
 
         assertThat(introspectionService.snapshotFor(session).roles()).containsExactlyInAnyOrder("ROLE_MERCHANT", "ROLE_ADMIN");
@@ -90,7 +90,7 @@ class IntrospectionServiceTest {
     @Test
     void grantsForAUserWithNoRoleAssignmentsIsEmptyNotNull() {
         var session = userSession(7L);
-        when(roleAssignmentRepository.findByUserAccountId(7L)).thenReturn(List.of());
+        when(roleAssignmentRepository.findByUserAccountIdAndDeletedFalseAndRole_DeletedFalse(7L)).thenReturn(List.of());
 
         var grants = introspectionService.snapshotFor(session).grants();
 

@@ -5,15 +5,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import java.util.List;
 import java.util.Optional;
-import jakarta.persistence.LockModeType;
-import org.springframework.data.jpa.repository.Lock;
 
 public interface KycDocumentRepository extends JpaRepository<KycDocument, Long> {
     Optional<KycDocument> findByIdAndDeletedFalse(Long id);
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select kd from KycDocument kd where kd.id = :id and kd.deleted = false")
-    Optional<KycDocument> lockActiveById(Long id);
 
     @Query("""
             select kd from KycDocument kd where kd.deleted = false and

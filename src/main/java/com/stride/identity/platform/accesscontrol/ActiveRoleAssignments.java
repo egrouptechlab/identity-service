@@ -31,7 +31,7 @@ public class ActiveRoleAssignments {
         boolean accountMayUseRoles = userAccountRepository.findById(userAccountId)
                 .map(UserAccount::canUseRoles)
                 .orElse(false);
-        return accountMayUseRoles ? roleAssignmentRepository.findByUserAccountId(userAccountId) : List.of();
+        return accountMayUseRoles ? roleAssignmentRepository.findByUserAccountIdAndDeletedFalseAndRole_DeletedFalse(userAccountId) : List.of();
     }
 
     /** {@code true} while the user's link to the merchant exists and is {@code ACTIVE}. */

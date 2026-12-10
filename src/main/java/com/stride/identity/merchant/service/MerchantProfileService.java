@@ -62,7 +62,7 @@ public class MerchantProfileService {
     @Transactional(readOnly = true)
     public MerchantProfileResponse get(final long merchantId) {
         Organisation merchant = merchantLookup.require(merchantId);
-        List<OrganisationProduct> products = organisationProductRepository.findActiveByOrganisationIdIn(List.of(merchantId));
+        List<OrganisationProduct> products = organisationProductRepository.findByOrganisationIdInAndDeletedFalse(List.of(merchantId));
         KybRecords records = kybRecordLoader.load(merchantId);
         Actors actors = readActors(merchantId);
         Map<Long, String> personNames = personNames(records.personLinks());

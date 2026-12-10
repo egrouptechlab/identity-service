@@ -56,7 +56,7 @@ class MerchantApiClientServiceTest {
     @Test
     void liveClientRequiresAnActiveFeatureBeforeCreatingSecret() {
         when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(new Organisation()));
-        when(organisationProducts.findActiveByOrganisationIdIn(List.of(12L))).thenReturn(List.of());
+        when(organisationProducts.findByOrganisationIdInAndDeletedFalse(List.of(12L))).thenReturn(List.of());
         var request = new ApiClientCreateRequest("ERP", "LIVE", 3600, List.of("MERCHANT_MAKER"));
 
         assertThatThrownBy(() -> service.create(12, request, actor))
@@ -88,7 +88,7 @@ class MerchantApiClientServiceTest {
         client.setStatus("ACTIVE");
         when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(new Organisation()));
         when(clients.findByIdAndOrganisationIdAndDeletedFalse(4L, 12L)).thenReturn(Optional.of(client));
-        when(assignments.findByApiClientIdAndOrganisationId(4L, 12L)).thenReturn(List.of());
+        when(assignments.findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(4L, 12L)).thenReturn(List.of());
 
         service.changeStatus(12, 4, new ApiClientStatusRequest("SUSPEND", "Merchant requested suspension."), actor);
 

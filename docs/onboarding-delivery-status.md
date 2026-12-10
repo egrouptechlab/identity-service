@@ -1,8 +1,8 @@
 # Onboarding delivery status
 
-The API contract is `Merchant Onboarding API — Backend Spec.md`; the implementation order is
-`.claude/skills/psp-implement/modules/01-onboarding.md`. This note records integration facts
-found while implementing the onboarding routes on 2026-11-23.
+This note records the current identity-service scope and remaining integration work. The
+customer and communication contract is in `customer-registration.md`; runnable requests are in
+`postman/stride-identity-service.postman_collection.json`.
 
 | Area | Current state | Next work |
 | --- | --- | --- |

@@ -31,7 +31,7 @@ public class CustomerRegistrationController {
 
     @PostMapping("/verify")
     public ResponseEntity<Void> verify(@RequestBody @Valid CustomerVerificationRequest request) {
-        registration.verify(request.token());
+        registration.verifyEmail(request.token());
         return ResponseEntity.noContent().build();
     }
 

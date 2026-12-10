@@ -81,12 +81,12 @@ class CustomerRegistrationServiceTest {
         UserAccount account = new UserAccount();
         account.setUserType("CUSTOMER");
         account.setStatus("PENDING");
-        when(verifications.lockByTokenHash(Hashing.hashSha256("code"))).thenReturn(Optional.of(code));
+        when(verifications.findByTokenHash(Hashing.hashSha256("code"))).thenReturn(Optional.of(code));
         when(accounts.findById(42L)).thenReturn(Optional.of(account));
-        service.verify("code");
+        service.verifyEmail("code");
         assertThat(account.getStatus()).isEqualTo("ACTIVE");
         assertThat(code.getConsumedAt()).isNotNull();
-        assertThatThrownBy(() -> service.verify("code")).isInstanceOf(ValidationException.class);
+        assertThatThrownBy(() -> service.verifyEmail("code")).isInstanceOf(ValidationException.class);
     }
 
     @Test void existingMerchantUserEnrollsWithoutAnotherLoginOrPerson() {
@@ -111,7 +111,7 @@ class CustomerRegistrationServiceTest {
         code.setUserAccountId(42L);
         code.setLastIssuedAt(LocalDateTime.parse("2026-12-10T07:54:00"));
         when(accounts.findByUsername("ann@example.com")).thenReturn(Optional.of(account));
-        when(verifications.lockByAccountId(42L)).thenReturn(Optional.of(code));
+        when(verifications.findByUserAccountId(42L)).thenReturn(Optional.of(code));
         service.resendVerification("Ann@Example.com");
         assertThat(code.getLastIssuedAt()).isEqualTo("2026-12-10T08:00:00");
         verify(communication).requestEmail(startsWith("customer-registration:42:"), eq("ann@example.com"), any());
