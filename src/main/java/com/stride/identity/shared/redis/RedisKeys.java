@@ -51,6 +51,10 @@ public final class RedisKeys {
         return "central-auth:user-families:" + userAccountId;
     }
 
+    public static String clientFamilies(final long apiClientId) {
+        return "central-auth:client-families:" + apiClientId;
+    }
+
     public static String signInFailures(final String subject) {
         return "central-auth:signin-failures:" + subject;
     }

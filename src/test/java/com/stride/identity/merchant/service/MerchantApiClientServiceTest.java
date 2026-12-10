@@ -2,12 +2,14 @@ package com.stride.identity.merchant.service;
 
 import com.stride.identity.merchant.dto.ApiClientCreateRequest;
 import com.stride.identity.merchant.dto.ApiClientResponse;
+import com.stride.identity.merchant.dto.ApiClientStatusRequest;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stride.identity.merchant.mapper.ApiClientMapper;
 import com.stride.identity.platform.account.ApiClient;
 import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
 import com.stride.identity.platform.account.ApiClientRepository;
+import com.stride.identity.platform.account.ApiClientSessionControl;
 import com.stride.identity.platform.accesscontrol.RoleRepository;
 import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.organisation.OrganisationRepository;
@@ -41,20 +43,21 @@ class MerchantApiClientServiceTest {
     @Mock OrganisationProductRepository organisationProducts;
     @Mock PasswordEncoder encoder;
     @Mock AuditWriter audit;
+    @Mock ApiClientSessionControl clientSessions;
     MerchantApiClientService service;
     AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7, "family");
 
     @BeforeEach
     void setUp() {
         service = new MerchantApiClientService(clients, roles, assignments, new MerchantLookup(organisations), organisationProducts,
-                encoder, new ApiClientMapper(), audit, Clock.systemUTC());
+                encoder, new ApiClientMapper(), audit, Clock.systemUTC(), clientSessions);
     }
 
     @Test
     void liveClientRequiresAnActiveFeatureBeforeCreatingSecret() {
         when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(new Organisation()));
         when(organisationProducts.findActiveByOrganisationIdIn(List.of(12L))).thenReturn(List.of());
-        var request = new ApiClientCreateRequest("ERP", "LIVE", List.of(), 3600, List.of("MERCHANT_MAKER"));
+        var request = new ApiClientCreateRequest("ERP", "LIVE", 3600, List.of("MERCHANT_MAKER"));
 
         assertThatThrownBy(() -> service.create(12, request, actor))
                 .isInstanceOf(ValidationException.class)
@@ -78,14 +81,31 @@ class MerchantApiClientServiceTest {
     }
 
     @Test
+    void suspendingAClientRevokesItsExistingAccessTokens() {
+        ApiClient client = new ApiClient();
+        client.setId(4L);
+        client.setOrganisationId(12L);
+        client.setStatus("ACTIVE");
+        when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(new Organisation()));
+        when(clients.findByIdAndOrganisationIdAndDeletedFalse(4L, 12L)).thenReturn(Optional.of(client));
+        when(assignments.findByApiClientIdAndOrganisationId(4L, 12L)).thenReturn(List.of());
+
+        service.changeStatus(12, 4, new ApiClientStatusRequest("SUSPEND", "Merchant requested suspension."), actor);
+
+        verify(clientSessions).endAllSessions(4L);
+        assertThat(client.getStatus()).isEqualTo("SUSPENDED");
+    }
+
+    @Test
     void clientResponseKeepsSnakeCaseAfterUsingBuilder() throws Exception {
         var client = ApiClientResponse.builder()
                 .clientId("sandbox_m12_abcd").accessTokenTtlSeconds(3600)
-                .allowedIps(List.of()).roles(List.of("MERCHANT_VIEWER")).build();
+                .roles(List.of("MERCHANT_VIEWER")).build();
 
         String body = new ObjectMapper().findAndRegisterModules().writeValueAsString(client);
 
         assertThat(body).contains("\"client_id\":\"sandbox_m12_abcd\"",
                 "\"access_token_ttl_seconds\":3600");
+        assertThat(body).doesNotContain("allowed_ips");
     }
 }

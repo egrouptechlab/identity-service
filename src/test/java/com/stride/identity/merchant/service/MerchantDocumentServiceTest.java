@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
 class MerchantDocumentServiceTest {
@@ -46,7 +47,7 @@ class MerchantDocumentServiceTest {
         service = new MerchantDocumentService(new MerchantLookup(organisations), people, documents, options, profiles,
                 new KybDocumentMapper(), audit, Clock.systemUTC());
         when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(new Organisation()));
-        when(options.permitsDocumentType(DocumentOwnerType.ORGANISATION, "CR12")).thenReturn(true);
+        lenient().when(options.permitsDocumentType(DocumentOwnerType.ORGANISATION, "CR12")).thenReturn(true);
     }
 
     private static DocumentUploadRequest organisationDocument(final String mimeType) {
@@ -77,5 +78,16 @@ class MerchantDocumentServiceTest {
         assertThat(saved.getValue().getOrganisationId()).isEqualTo(12L);
         assertThat(saved.getValue().getStatus()).isEqualTo("UPLOADED");
         verify(audit).record(any());
+    }
+
+    @Test
+    void linkedMerchantsShareThePersonsDocument() {
+        var document = new KycDocument();
+        document.setPersonId(42L);
+        document.setFileUrl(FILE_URL);
+        when(documents.findByIdAndDeletedFalse(44L)).thenReturn(Optional.of(document));
+        when(people.existsByOrganisationIdAndPerson_IdAndDeletedFalse(12L, 42L)).thenReturn(true);
+
+        assertThat(service.fileLink(12L, 44L).url()).isEqualTo(FILE_URL);
     }
 }

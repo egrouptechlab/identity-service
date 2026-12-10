@@ -75,6 +75,13 @@ public class MerchantUserController {
         return ApiResponses.ok(merchantUserService.unlock(merchantId, linkId, actor));
     }
 
+    @PostMapping("/{linkId}/resend-invitation")
+    @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
+    public ResponseEntity<ApiResponse<MerchantUserResponse>> resendInvitation(@PathVariable final long merchantId,
+                            @PathVariable final long linkId, @AuthenticationPrincipal final AccessSession actor) {
+        return ApiResponses.ok(merchantUserService.resendInvitation(merchantId, linkId, actor));
+    }
+
     @PostMapping("/{linkId}/password-change")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
     public ResponseEntity<ApiResponse<MerchantUserResponse>> requirePasswordChange(@PathVariable final long merchantId, @PathVariable final long linkId,

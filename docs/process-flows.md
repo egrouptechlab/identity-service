@@ -331,6 +331,8 @@ checks person-linkage and allowed MIME types before saving. `review` moves a doc
 `UPLOADED` to `ACCEPTED` or `REJECTED` exactly once — reviewing an already-reviewed document is a
 validation error, not a silent overwrite. KYB checks (`KybCheckRequest`, manual or run) attach to a
 subject (`ORGANISATION`, `PERSON` or `DOCUMENT`) the same way.
+Person-owned documents are shared across merchants linked to that person; organisation-owned
+documents remain private to their merchant.
 
 ### 5.3 KYB decision — `POST /merchants/{id}/kyb` (ONB-05)
 
@@ -414,18 +416,18 @@ then phone) can be linked to several merchants independently.
 sequenceDiagram
     participant Staff as Staff caller (psp.merchant.edit)
     participant MerchantUserService
-    participant CredentialDelivery
+    participant AccountInvitationService
     participant AccountSessionControl
 
     Staff->>MerchantUserService: create(merchantId, request, actor)
-    MerchantUserService->>MerchantUserService: findOrCreatePerson (by email, then phone)
+    MerchantUserService->>MerchantUserService: findOrCreatePerson (by email; reject conflicting phone)
     MerchantUserService->>MerchantUserService: findOrCreateAccount
     alt account already linked to this merchant
         MerchantUserService-->>Staff: 422 duplicate
     else new account needed
-        MerchantUserService->>MerchantUserService: generate random initial password
-        MerchantUserService->>CredentialDelivery: deliver(email, email, initialPassword)
-        Note over CredentialDelivery: account.password_change_required = true —<br/>the user must change it at first login
+        MerchantUserService->>AccountInvitationService: issue one-time setup token
+        AccountInvitationService->>AccountInvitationService: hash token; queue communication.requested
+        Note over AccountInvitationService: account remains PENDING until token redemption<br/>and the user sets a password
     end
     MerchantUserService->>MerchantUserService: create organisation_user link + role_assignment rows
     MerchantUserService-->>Staff: 200 merchant user
@@ -471,12 +473,12 @@ up the new one before it's cut off. `changeStatus` enforces one extra rule in th
 reactivating a client in the `LIVE` environment re-checks `requireActiveFeature`, in case the
 merchant's only live feature was suspended while the client itself was suspended.
 
-> **What this service does not (yet) do:** issue the client its own access token from that secret.
-> `AccessSession.PrincipalType.API_CLIENT` and its doc comment ("written by sign-in and credential
-> exchange") model an API client authenticating the same way a user does, but there is no
-> `client_credentials`-style token endpoint implemented in this controller layer today — only the
-> credential (`create`/`rotate`) side exists here. Confirm with the spec/ripple-map before assuming
-> such a route exists elsewhere.
+An API client exchanges its ID and secret at `POST /identity/auth/client-token` for a bearer
+access token without refresh. Identity accepts only clients matching the deployment's configured
+environment. The API gateway owns IP allowlists. `/validate` resolves
+the client's current merchant-scoped roles and signs them for Collection or Payout. Rotation,
+suspension and revocation revoke all of that client's access-token families.
+`POST /identity/auth/client-logout?allDevices=true` lets a client end all its own sessions.
 
 ---
 

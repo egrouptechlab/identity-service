@@ -15,6 +15,8 @@ public class AuthProperties {
     private Duration accessTokenTtl = Duration.ofMinutes(30);
     private Duration refreshTokenTtl = Duration.ofDays(7);
     private Duration rotationGrace = Duration.ofSeconds(10);
+    /** Only machine clients for this deployment's environment may exchange credentials. */
+    private String clientEnvironment = "LIVE";
     private int lockoutThreshold = 5;
     private Duration lockoutDuration = Duration.ofMinutes(15);
 }

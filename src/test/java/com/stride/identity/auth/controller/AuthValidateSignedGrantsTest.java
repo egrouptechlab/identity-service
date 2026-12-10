@@ -5,6 +5,7 @@ import com.stride.identity.auth.service.SessionService;
 import com.stride.identity.auth.service.SignInService;
 import com.stride.identity.auth.service.PasswordChangeService;
 import com.stride.identity.auth.service.IntrospectionService;
+import com.stride.identity.auth.service.ClientCredentialService;
 
 import com.stride.identity.auth.dto.IntrospectionSnapshot;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,7 +36,8 @@ class AuthValidateSignedGrantsTest {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(session, null, List.of()));
         var controller = new AuthController(mock(SignInService.class), mock(SessionService.class), introspection,
-                new ObjectMapper(), mock(PasswordChangeService.class), signer);
+                new ObjectMapper(), mock(PasswordChangeService.class), signer, mock(ClientCredentialService.class),
+                mock(com.stride.identity.platform.account.AccountInvitationService.class));
 
         var response = controller.validate("psp.collection");
 

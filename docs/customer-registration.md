@@ -1,0 +1,62 @@
+# Shared customer registration
+
+The shared identity account is the first step for customers of any product. Product enrollment and
+KYC are separate decisions made by the product the customer is accessing. Registration grants no
+product permissions.
+
+## API
+
+`POST /api/v1/identity/customers/register` accepts `first_name`, `last_name`, `email`, and `password`
+(12–128 characters). A successful response is `201` with `accountId` and `status: PENDING` in the
+standard API envelope. An email already held by a person or account is rejected on this public
+route; registration never attaches an unverified caller to an existing person.
+
+An existing merchant or ops user signs in first, then calls
+`POST /api/v1/identity/customers/enroll` with their access token. This attaches the shared customer
+profile to that same account; it does not create another username or grant access to a product.
+
+`POST /api/v1/identity/customers/verify` accepts `token` and returns `204`. The token expires after
+24 hours and can be used once. Only verification changes the customer account to `ACTIVE`, after
+which `/api/v1/identity/auth/login` can issue a session. The token is stored as a SHA-256 hash in
+`customer_email_verification`; the email message is stored in the transactional outbox.
+If the code is lost or expires, `POST /api/v1/identity/customers/resend-verification` accepts
+`email` and returns `204` for every account state. A pending account receives a replacement code,
+at most once every five minutes. The previous code becomes invalid.
+
+New merchant users receive an invitation code through the same outbox. Their account remains
+`PENDING` until `POST /api/v1/identity/auth/complete-invitation` accepts `token` and `password`
+(12–128 characters), then returns `204`. The invitation expires in 24 hours and can be used once.
+A merchant administrator can call
+`POST /api/v1/merchants/{merchantId}/users/{linkId}/resend-invitation` for a pending user, at most
+once every five minutes. A replacement invalidates the previous code.
+
+## Communication contract
+
+Identity publishes to the stage's `<stage>.communication` exchange with routing key
+`communication.requested`. The message body follows Collection's envelope:
+
+```json
+{
+  "eventId": "stable UUID per outbox row",
+  "event": "communication.requested",
+  "payload": {
+    "data": {
+      "senderName": "Stride",
+      "referenceNumber": "customer-registration:42:unique-request-id",
+      "envelope": [{"mobileNumber": null, "email": "customer@example.com", "message": "...", "notificationType": "Email"}]
+    }
+  }
+}
+```
+
+`event_type` and `event_id` headers carry the same event name and UUID. Communication Service
+should deduplicate by `eventId` or `referenceNumber`. Identity requires a positive broker confirm
+and a routed message before marking the outbox row published. A timed sweep retries failed rows.
+After ten failed attempts the row remains unpublished and an `IdentityOutbox` error identifies it
+for repair and manual retry.
+
+Apply `database/identity_mssql_patch.sql` before deployment. Supply `COMMUNICATION_EXCHANGE`,
+`RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_VHOST`, `RABBITMQ_USERNAME`, and `RABBITMQ_PASSWORD`
+in the stack. Dev and prod use TLS, matching Collection's broker settings.
+The consumer owns the queue binding. Keep outbox access limited because verification codes and
+merchant invitation codes are present in pending message bodies.

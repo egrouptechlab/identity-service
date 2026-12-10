@@ -1,8 +1,8 @@
 # Stride Identity Service
 
-The backend for merchant onboarding: sign-in, merchant capture, KYB documents/checks and decision,
-merchant users, and API-client credentials for Collection and Payout — consumed by the PSP
-back-office portal. The contract is
+The backend for shared customer registration and merchant onboarding: sign-in, merchant capture,
+KYB documents/checks and decision, merchant users, and API-client credentials for Collection and
+Payout. The onboarding contract is
 [`docs/Merchant Onboarding API — Backend Spec.md`](<docs/Merchant Onboarding API — Backend Spec.md>);
 the schema cheat sheet is
 [`.claude/skills/psp-platform/references/schema.md`](.claude/skills/psp-platform/references/schema.md),
@@ -12,6 +12,22 @@ applied with [`database/identity_mssql_patch.sql`](database/identity_mssql_patch
 It is also the platform's Central Authentication service: every user and API client signs in
 here, and Collection and Payout trust the signed grants it issues.
 
+Customers can create a pending shared identity account through `POST /identity/customers/register`
+and activate it with `POST /identity/customers/verify`; existing users can sign in and call
+`POST /identity/customers/enroll` on the same account. New merchant users complete a one-time
+invitation through `POST /identity/auth/complete-invitation`. Identity records email requests in
+a transactional outbox and publishes `communication.requested` to Communication Service through
+RabbitMQ. See [`docs/customer-registration.md`](docs/customer-registration.md) for the contract.
+
+Merchant API clients exchange their client ID and secret at `POST /identity/auth/client-token`.
+This returns a bearer access token without a refresh token. The gateway uses that bearer token
+with `/identity/auth/validate?audience=psp.collection` or `psp.payout` to obtain current,
+merchant-scoped signed grants. Client rotation, suspension and revocation end existing tokens.
+`POST /identity/auth/client-logout` ends the current client token or all tokens for that client.
+Each deployment accepts clients for one environment: `STRIDE_AUTH_CLIENT_ENVIRONMENT` is
+`SANDBOX` in the dev stack and `LIVE` in production. The API gateway owns and enforces IP
+allowlists; identity does not store them.
+
 Feature enablement/suspension and the Collection/Payout setup screens are owned by those services'
 own dashboards, not this one — see `docs/onboarding-delivery-status.md` for what's in and out of
 scope. For how a request actually moves end to end — login, token rotation, signed peer grants,
@@ -20,8 +36,8 @@ the KYB maker/checker decision, audit logging, and more, each with a diagram —
 
 ## Tech stack
 
-- Java 25, Spring Boot 3.5 (Web, Security, Validation, Data JPA, Data Redis, AOP, Actuator)
-- SQL Server (`identity`), Redis
+- Java 25, Spring Boot 3.5 (Web, Security, Validation, Data JPA, Data Redis, AMQP, AOP, Actuator)
+- SQL Server (`identity`), Redis, RabbitMQ
 - Spring Cloud Config Client (dev/prod settings), Micrometer + Prometheus (metrics)
 - Gradle (Kotlin DSL) with the wrapper, Lombok
 - JUnit 5, Mockito, AssertJ, ArchUnit (`ArchitectureTest` enforces the package dependency rule)
@@ -63,10 +79,15 @@ and in dev and prod from GitHub Environment secrets (sent to Portainer by the de
 Server. `docker/service.yml` lists every variable a stack sets; `docker/stack.*.env` hold only
 non-secret values, and `docker/*.secrets.env` and `.env` files are gitignored.
 
-`local` connects to the local SQL Server `identity` database and a local Redis. Set
+`local` connects to the local SQL Server `identity` database, Redis and RabbitMQ. Set
 `LOCAL_DB_PASSWORD` in your environment; `LOCAL_DB_URL` and `LOCAL_DB_USER` default to localhost
-and `sa`, and Redis defaults to `localhost:6379`. `/identity/auth/validate` also needs
+and `sa`, Redis defaults to `localhost:6379`, and RabbitMQ defaults to `localhost:5672`.
+`/identity/auth/validate` also needs
 `SIGNED_GRANTS_PRIVATE_KEY` (a PKCS#8 RSA key; generate a throwaway one locally).
+
+Dev and prod use Collection's TLS RabbitMQ broker and virtual host. The identity stack requires
+`RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_VHOST`, `RABBITMQ_USERNAME`, and `RABBITMQ_PASSWORD`
+from the deployment environment.
 
 ```bash
 export LOCAL_DB_PASSWORD='<local SQL Server password>'
@@ -77,8 +98,9 @@ export LOCAL_DB_PASSWORD='<local SQL Server password>'
 
 The schema is managed manually, not by Flyway or Hibernate. The existing SQL Server `identity`
 database is loaded from the converted identity schema. Apply
-[`database/identity_mssql_patch.sql`](database/identity_mssql_patch.sql) once to bring it up to
-the columns and reference rows required by this service; the script is safe to rerun. The imported
+[`database/identity_mssql_patch.sql`](database/identity_mssql_patch.sql) to bring it up to
+the columns and reference rows required by this service; the script is safe to rerun and drops
+the old `api_client.allowed_ips` column. The imported
 schema uses `decimal(20,0)` for MySQL unsigned IDs, so Hibernate's `Long` type validator cannot
 validate it — schema checks run through the manual patch and integration checks instead. The old
 MySQL migration scripts under `src/main/resources/db/migration` are retained only as historical

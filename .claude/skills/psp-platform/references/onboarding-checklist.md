@@ -56,7 +56,7 @@ writes the failing test from this row before the code; `psp-review-pr` checks th
 ## ONB-09 merchant users
 
 - [ ] Roles must be merchant roles (`MERCHANT_VIEWER`/`MAKER`/`CHECKER`/`ADMIN`), at least one; a staff role → 422 `MERCHANT_ROLE_ONLY`
-- [ ] A person with the same phone or email is reused, not duplicated
+- [ ] Merchant users reuse a person by email; a conflicting phone match is rejected
 - [ ] Inviting a user already linked to this merchant → 422 `DUPLICATE`
 - [ ] Suspend/remove act on this merchant's link and role assignments **only** — never another merchant's link for the same person
 - [ ] Suspend requires a reason

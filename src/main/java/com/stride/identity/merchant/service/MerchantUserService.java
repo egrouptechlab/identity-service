@@ -7,7 +7,7 @@ import com.stride.identity.merchant.dto.MerchantUserStatusRequest;
 import com.stride.identity.merchant.dto.MerchantUserUpdateRequest;
 import com.stride.identity.merchant.dto.RoleOptionResponse;
 
-import com.stride.identity.platform.notification.CredentialDelivery;
+import com.stride.identity.platform.account.AccountInvitationService;
 
 import com.stride.identity.merchant.mapper.MerchantUserMapper;
 import com.stride.identity.merchant.model.MerchantAccessCodes;
@@ -35,7 +35,6 @@ import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.shared.util.DbTime;
-import com.stride.identity.shared.util.RandomTokens;
 import com.stride.identity.shared.util.TextValues;
 import com.stride.identity.shared.validation.ReasonValidator;
 import java.time.Clock;
@@ -45,7 +44,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,7 +56,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class MerchantUserService {
 
-    private static final int INITIAL_PASSWORD_BYTES = 24;
     private static final String USER_NOT_FOUND = "User not found.";
 
     private final MerchantLookup merchantLookup;
@@ -68,10 +65,9 @@ public class MerchantUserService {
     private final OrganisationPersonRepository organisationPersonRepository;
     private final RoleRepository roleRepository;
     private final RoleAssignmentRepository roleAssignmentRepository;
-    private final CredentialDelivery credentialDelivery;
+    private final AccountInvitationService invitations;
     private final AuditWriter auditWriter;
     private final Clock clock;
-    private final PasswordEncoder passwordEncoder;
     private final AccountSessionControl accountSessions;
     private final MerchantUserMapper merchantUserMapper;
 
@@ -85,9 +81,8 @@ public class MerchantUserService {
     }
 
     /**
-     * Adds a user to the merchant. An existing person or account (matched by email, then phone) is
-     * reused; a new account gets a random initial password, sent by {@link CredentialDelivery}, that
-     * must be changed at first sign-in.
+     * Adds a user to the merchant. An existing person or account (matched by email) is
+     * reused; a new account receives a single-use invitation to set its own password.
      */
     @Transactional
     public MerchantUserResponse create(final long merchantId, final MerchantUserCreateRequest request, final AccessSession actor) {
@@ -169,11 +164,30 @@ public class MerchantUserService {
         return toResponse(merchantId, link);
     }
 
+    @Transactional
+    public MerchantUserResponse resendInvitation(final long merchantId, final long linkId, final AccessSession actor) {
+        OrganisationUser link = requireLink(merchantId, linkId);
+        if (!StatusCodes.ACTIVE.equals(link.getStatus())) {
+            throw ValidationException.field("status", "Reactivate the merchant user before resending an invitation.");
+        }
+        UserAccount account = requireAccount(link.getUserAccountId());
+        Person person = personRepository.findByIdAndDeletedFalse(account.getPersonId())
+                .orElseThrow(() -> new NotFoundException("Person not found."));
+        if (invitations.resend(account, person.getEmail())) {
+            recordAudit(AuditAction.MERCHANT_USER_INVITATION_RESENT, merchantId, linkId, actor,
+                    Map.of(AuditFields.USER_ACCOUNT_ID, account.getId()));
+        }
+        return toResponse(merchantId, link);
+    }
+
     private Person findOrCreatePerson(final MerchantUserCreateRequest request, final String email) {
         String phone = TextValues.trimOrNull(request.phoneNumber());
-        return personRepository.findFirstByEmailAndDeletedFalse(email)
-                .or(() -> phone == null ? Optional.empty() : personRepository.findFirstByPhoneNumberAndDeletedFalse(phone))
-                .orElseGet(() -> personRepository.saveAndFlush(merchantUserMapper.toNewPerson(request, email)));
+        Optional<Person> byEmail = personRepository.findFirstByEmailAndDeletedFalse(email);
+        Optional<Person> byPhone = phone == null ? Optional.empty() : personRepository.findFirstByPhoneNumberAndDeletedFalse(phone);
+        if (byPhone.isPresent() && (byEmail.isEmpty() || !byEmail.get().getId().equals(byPhone.get().getId()))) {
+            throw ValidationException.field("phone_number", "Phone number belongs to another person.");
+        }
+        return byEmail.orElseGet(() -> personRepository.saveAndFlush(merchantUserMapper.toNewPerson(request, email)));
     }
 
     /** Reuses the person's merchant account, or creates one whose username is the email. */
@@ -196,10 +210,9 @@ public class MerchantUserService {
     }
 
     private UserAccount createAccount(final Person person, final String email) {
-        String initialPassword = RandomTokens.urlSafe(INITIAL_PASSWORD_BYTES);
         UserAccount saved = userAccountRepository.saveAndFlush(
-                merchantUserMapper.toNewUserAccount(person.getId(), email, passwordEncoder.encode(initialPassword)));
-        credentialDelivery.deliver(email, email, initialPassword);
+                merchantUserMapper.toNewUserAccount(person.getId(), email));
+        invitations.invite(saved, email);
         return saved;
     }
 

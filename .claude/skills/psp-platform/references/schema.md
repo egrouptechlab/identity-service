@@ -25,8 +25,12 @@ all soft deletes are `is_deleted tinyint(1)`, never a hard delete.
 | `role` | `id`, `code` (unique), `name`, `description` | Platform roles; `role_permission` joins to `permission` |
 | `role_assignment` | `id`, `role_id`, `user_account_id?`, `api_client_id?` | **Missing `organisation_id`.** The spec (2026-11-12) decides merchant roles are per merchant via `role_assignment.organisation_id` — that column does not exist in `identity.sql` yet. A migration is required before ONB-09/ONB-10 roles can be implemented as specified |
 | `user_account` | `id`, `user_type`, `person_id`, `username?`, `password_hash?`, `pin_hash?`, `password_change_required`, `mfa_enabled`, `mfa_secret?`, `status` (default `PENDING`) | Unique `(user_type, person_id)`, unique `username` |
+| `customer_profile` | `user_account_id` (PK/FK), `registered_at` | Marks a shared customer identity on a new or existing account; product-specific KYC is separate. |
+| `customer_email_verification` | `user_account_id` (unique), `token_hash`, `expires_at`, `consumed_at?`, `last_issued_at?` | One current code per pending customer; resend replaces the hash. |
+| `merchant_account_invitation` | `user_account_id` (unique), `token_hash`, `expires_at`, `consumed_at?`, `last_issued_at?` | One current setup code per pending merchant account. |
+| `identity_outbox_event` | `event_id` (unique), `event_type`, `payload`, publish/retry timestamps and counts | Transactional `communication.requested` delivery, using Collection's event envelope. |
 | `organisation_user` | `id`, `organisation_id`, `user_account_id`, `job_title?`, `status` (default `INVITED`) | Unique `(organisation_id, user_account_id)` — a merchant user's link to one merchant |
-| `api_client` | `id`, `client_type`, `organisation_id?`, `name`, `environment` (default `LIVE`), `client_id` (unique), `client_secret_hash?`, `client_key_hash?`, `allowed_ips` (json), `access_token_ttl_seconds` (default `3600`), `status` (default `ACTIVE`) | **Missing `previous_secret_hash`, `previous_secret_expires_at`, `last_used_at`.** The spec (2026-11-12) requires all three for ONB-10 rotation and the "unused for N days" hint — none exist in `identity.sql` yet. A migration is required before ONB-10 can be implemented as specified |
+| `api_client` | `id`, `client_type`, `organisation_id?`, `name`, `environment` (default `LIVE`), `client_id` (unique), `client_secret_hash?`, `client_key_hash?`, `access_token_ttl_seconds` (default `3600`), `status` (default `ACTIVE`) | The manual SQL Server patch removes the legacy `allowed_ips` column; the gateway owns IP allowlists. The patch also adds `previous_secret_hash`, `previous_secret_expires_at`, and `last_used_at`. |
 
 ## Reference tables
 

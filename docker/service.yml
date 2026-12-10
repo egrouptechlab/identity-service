@@ -33,6 +33,7 @@ services:
       JAVA_OPTS: ${JAVA_OPTS:?JAVA_OPTS must be set}
       # Profile
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:?SPRING_PROFILES_ACTIVE must be set (dev or prod)}
+      STRIDE_AUTH_CLIENT_ENVIRONMENT: ${API_CLIENT_ENVIRONMENT:?API_CLIENT_ENVIRONMENT must be set (SANDBOX or LIVE)}
       # Config Server
       CONFIG_SERVER_URL: ${CONFIG_SERVER_URL:?CONFIG_SERVER_URL must be set}
       # Database
@@ -41,6 +42,12 @@ services:
       REDIS_HOST: ${REDIS_HOST:?REDIS_HOST must be set}
       REDIS_PORT: ${REDIS_PORT:?REDIS_PORT must be set}
       REDIS_SSL: ${REDIS_SSL:?REDIS_SSL must be set}
+      # Communication Service RabbitMQ exchange; the consumer owns its queue.
+      COMMUNICATION_EXCHANGE: ${COMMUNICATION_EXCHANGE:?COMMUNICATION_EXCHANGE must be set}
+      SPRING_RABBITMQ_HOST: ${RABBITMQ_HOST:?RABBITMQ_HOST must be set}
+      SPRING_RABBITMQ_PORT: ${RABBITMQ_PORT:?RABBITMQ_PORT must be set}
+      SPRING_RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VHOST:?RABBITMQ_VHOST must be set}
+      SPRING_RABBITMQ_SSL_ENABLED: "true"
       # Public base URL for document download links
       PORTAL_API_BASE_URL: ${PORTAL_API_BASE_URL:?PORTAL_API_BASE_URL must be set}
 
@@ -69,6 +76,8 @@ services:
       # Redis
       REDIS_USERNAME: ${REDIS_USERNAME:-}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:?RABBITMQ_USERNAME must be set}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD must be set}
       # Auth: the fixed 6-digit sign-in/reset code (dev only, until a message provider exists),
       # and the base64 PKCS#8 RSA key /identity/auth/validate signs grants with.
       AUTH_FIXED_CODE: ${AUTH_FIXED_CODE:-}
@@ -82,7 +91,7 @@ services:
       - stride-identity-service-network
       - observability   # lets the observability stack's Prometheus/Promtail reach this container
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health/readiness"]
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health/readiness"]
       interval: 30s
       timeout: 10s
       retries: 3

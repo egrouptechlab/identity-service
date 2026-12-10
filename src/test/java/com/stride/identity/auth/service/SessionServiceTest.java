@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.stride.identity.auth.config.AuthProperties;
+import com.stride.identity.platform.account.UserAccount;
+import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.auth.dto.TokenPairResponse;
 import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.redis.RedisKeys;
@@ -51,6 +53,8 @@ class SessionServiceTest {
 
     @Mock
     private RedisUtil redis;
+    @Mock
+    private UserAccountRepository userAccountRepository;
 
     private final ObjectMapper objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule())
@@ -60,7 +64,10 @@ class SessionServiceTest {
 
     @BeforeEach
     void setUp() {
-        sessionService = new SessionService(redis, PROPERTIES, CLOCK, objectMapper);
+        sessionService = new SessionService(redis, PROPERTIES, CLOCK, objectMapper, userAccountRepository);
+        var activeAccount = new UserAccount();
+        activeAccount.setStatus("ACTIVE");
+        lenient().when(userAccountRepository.findById(42L)).thenReturn(java.util.Optional.of(activeAccount));
         // Rotation takes out a short-lived lock before touching anything else; free by default so
         // tests that don't care about the lock itself don't have to stub it individually.
         lenient().when(redis.setIfAbsent(anyString(), anyString(), any())).thenReturn(true);
@@ -78,6 +85,29 @@ class SessionServiceTest {
     }
 
     @Test
+    void clientSessionHasNoRefreshTokenAndCanBeRevokedByClientId() {
+        var token = sessionService.openClientSession(9L, Duration.ofMinutes(5));
+        assertThat(token.tokenType()).isEqualTo("Bearer");
+        verify(redis).set(eq(RedisKeys.accessSession(Hashing.hashSha256(token.accessToken()))), any(), eq(Duration.ofMinutes(5)));
+        verify(redis).addToSet(eq(RedisKeys.clientFamilies(9L)), any(), eq(Duration.ofDays(1)));
+        verify(redis, never()).set(startsWith("central-auth:refresh:"), any(), any());
+
+        sessionService.revokeAllClientSessions(9L);
+        verify(redis).members(RedisKeys.clientFamilies(9L));
+        verify(redis).delete(RedisKeys.clientFamilies(9L));
+    }
+
+    @Test
+    void clientLogoutNeverRevokesAUserWithTheSameNumericId() {
+        var client = new AccessSession(AccessSession.PrincipalType.API_CLIENT, 42L, "client-family");
+
+        sessionService.logoutClient(client, true);
+
+        verify(redis).members(RedisKeys.clientFamilies(42L));
+        verify(redis, never()).members(RedisKeys.userFamilies(42L));
+    }
+
+    @Test
     @DisplayName("refresh rotates and the old token no longer works once spent")
     void refreshRotatesAndTheOldTokenNoLongerWorksOnceSpent() {
         var first = sessionService.openSession(42L);
@@ -86,6 +116,30 @@ class SessionServiceTest {
         var second = sessionService.refreshSession(first.refreshToken());
 
         assertThat(second.refreshToken()).isNotEqualTo(first.refreshToken());
+    }
+
+    @Test
+    void refreshRejectsAnAccountSuspendedAfterSignIn() {
+        var first = sessionService.openSession(42L);
+        stubRefreshSessionLookup(first.refreshToken(), 42L, "fam-1");
+        var suspended = new UserAccount();
+        suspended.setStatus("SUSPENDED");
+        when(userAccountRepository.findById(42L)).thenReturn(java.util.Optional.of(suspended));
+
+        assertThatThrownBy(() -> sessionService.refreshSession(first.refreshToken()))
+                .isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    void refreshCarriesTheCurrentPasswordChangeRequirement() {
+        var first = sessionService.openSession(42L);
+        stubRefreshSessionLookup(first.refreshToken(), 42L, "fam-1");
+        var account = new UserAccount();
+        account.setStatus("ACTIVE");
+        account.setPasswordChangeRequired(true);
+        when(userAccountRepository.findById(42L)).thenReturn(java.util.Optional.of(account));
+
+        assertThat(sessionService.refreshSession(first.refreshToken()).passwordChangeRequired()).isTrue();
     }
 
     @Test

@@ -3,15 +3,20 @@ package com.stride.identity.auth.controller;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stride.identity.auth.dto.ChangePasswordRequest;
+import com.stride.identity.auth.dto.ClientAccessTokenResponse;
+import com.stride.identity.auth.dto.ClientCredentialsRequest;
+import com.stride.identity.auth.dto.CompleteInvitationRequest;
 import com.stride.identity.auth.dto.IntrospectionSnapshot;
 import com.stride.identity.auth.dto.LoginRequest;
 import com.stride.identity.auth.dto.RefreshTokenRequest;
 import com.stride.identity.auth.dto.TokenPairResponse;
+import com.stride.identity.auth.service.ClientCredentialService;
 import com.stride.identity.auth.service.IntrospectionService;
 import com.stride.identity.auth.service.PasswordChangeService;
 import com.stride.identity.auth.service.SessionService;
 import com.stride.identity.auth.service.SignInService;
 import com.stride.identity.auth.service.SignedGrantsSigner;
+import com.stride.identity.platform.account.AccountInvitationService;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.dto.ApiResponse;
 import com.stride.identity.shared.web.ApiResponses;
@@ -26,7 +31,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Central Authentication: {@code /identity/auth}. {@code login} and {@code refresh} need no
+ * Central Authentication: {@code /identity/auth}. Login, refresh and client-token need no
  * session; every other route needs one (see {@code SecurityConfig}).
  *
  * <p>{@code validate} is called by the gateway and by peer services (Collection, Payout) for an
@@ -45,10 +50,25 @@ public class AuthController {
     private final ObjectMapper objectMapper;
     private final PasswordChangeService passwordChangeService;
     private final SignedGrantsSigner signedGrantsSigner;
+    private final ClientCredentialService clientCredentials;
+    private final AccountInvitationService invitations;
 
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<TokenPairResponse>> login(@RequestBody @Valid final LoginRequest body) {
         return ApiResponses.ok(signInService.login(body.username(), body.password()));
+    }
+
+    @PostMapping("/complete-invitation")
+    public ResponseEntity<Void> completeInvitation(@RequestBody @Valid final CompleteInvitationRequest body) {
+        invitations.complete(body.token(), body.password());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Exchanges a merchant API client's secret for an access token; no refresh token is issued. */
+    @PostMapping("/client-token")
+    public ResponseEntity<ApiResponse<ClientAccessTokenResponse>> clientToken(
+            @RequestBody @Valid final ClientCredentialsRequest body) {
+        return ApiResponses.ok(clientCredentials.exchange(body));
     }
 
     @PostMapping("/refresh")
@@ -60,6 +80,12 @@ public class AuthController {
     public ResponseEntity<Void> logout(@RequestBody @Valid final RefreshTokenRequest body,
                                        @RequestParam(defaultValue = "false") final boolean allDevices) {
         sessionService.logout(currentSession(), body.refreshToken(), allDevices);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/client-logout")
+    public ResponseEntity<Void> clientLogout(@RequestParam(defaultValue = "false") final boolean allDevices) {
+        sessionService.logoutClient(currentSession(), allDevices);
         return ResponseEntity.noContent().build();
     }
 

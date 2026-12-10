@@ -10,6 +10,11 @@ server:
 
 # Spring Boot persistence, Redis, and JSON settings.
 spring:
+  rabbitmq:
+    host: ${LOCAL_RABBITMQ_HOST:localhost}
+    port: ${LOCAL_RABBITMQ_PORT:5672}
+    username: ${LOCAL_RABBITMQ_USER:guest}
+    password: ${LOCAL_RABBITMQ_PASSWORD:guest}
   # Name used to select this service directory in Config Server.
   application:
     name: stride-identity-service
@@ -71,7 +76,12 @@ spring:
 # Sign-in and session rules (AuthProperties): token lifetimes and lockout keep the code's defaults
 # unless set here. The private key signs the grants sent to Collection and Payout (PKCS#8 PEM).
 stride:
+  communication:
+    exchange: ${COMMUNICATION_EXCHANGE:local.communication}
+    routing-key: communication.requested
+    sender-name: Stride
   auth:
+    client-environment: SANDBOX
     signed-grants:
       private-key: ${SIGNED_GRANTS_PRIVATE_KEY:}
 

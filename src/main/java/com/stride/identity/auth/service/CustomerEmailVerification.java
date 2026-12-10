@@ -1,0 +1,24 @@
+package com.stride.identity.auth.service;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.LocalDateTime;
+import lombok.Getter;
+import lombok.Setter;
+
+@Entity
+@Table(name = "customer_email_verification")
+@Getter
+@Setter
+public class CustomerEmailVerification {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
+    @Column(name = "user_account_id", nullable = false) private Long userAccountId;
+    @Column(name = "token_hash", nullable = false) private String tokenHash;
+    @Column(name = "expires_at", nullable = false) private LocalDateTime expiresAt;
+    @Column(name = "consumed_at") private LocalDateTime consumedAt;
+    @Column(name = "last_issued_at") private LocalDateTime lastIssuedAt;
+}

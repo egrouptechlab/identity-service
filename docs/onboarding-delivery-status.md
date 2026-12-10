@@ -7,12 +7,12 @@ found while implementing the onboarding routes on 2026-11-23.
 | Area | Current state | Next work |
 | --- | --- | --- |
 | ONB-01 list, board, options | Routes and unit tests exist. Stage and merchant code still lack collection/payout signals. | Connect service read adapters; verify filters and JSON against a real database and the portal. |
-| ONB-02 and ONB-03 | Profile, capture, update, address and person routes exist with audit and idempotency. | Verify persistence and JSON against MySQL and portal. |
-| ONB-04 and ONB-05 | Document, check and KYB routes exist with local development storage/check adapters. | Verify maker-checker and file lifecycle against MySQL; configure production providers. |
+| ONB-02 and ONB-03 | Profile, capture, update, address and person routes exist with audit and idempotency. | Verify persistence and JSON against SQL Server and portal. |
+| ONB-04 and ONB-05 | Document, check and KYB routes exist with local development storage/check adapters. | Verify maker-checker and file lifecycle against SQL Server; configure production providers. |
 | ONB-06 | Unavailable: current peer APIs cannot confirm sync or enforce suspension, and peer services are outside this change by user direction. | Implement the peer contracts as a separate change, then enable identity's feature route. |
 | ONB-07 and ONB-08 | Setup is owned by Collection and Payout dashboards, with no onboarding proxy routes. | Peer setup CRUD and validation are separate service work, outside this change. |
-| ONB-09 | Merchant user CRUD, role, status, lockout and password-change routes exist. Email is username; initial password goes to a local development outbox. | Verify with MySQL and configure a production email/SMS delivery adapter. |
-| ONB-10 | API-client management routes exist and use the project's chosen bcrypt encoder for secrets. | Verify rotation with MySQL and complete credential exchange in the central auth module. |
+| ONB-09 | Merchant user CRUD, role, status, lockout and password-change routes exist. New users receive a one-time setup token through `communication.requested`; their account remains pending until they set a password. Merchant admins can resend an invitation after a five-minute cooldown. | Verify against SQL Server and Communication Service. |
+| ONB-10 | API-client management and credential exchange routes exist. Tokens carry current merchant-scoped grants; rotation, suspension and revocation revoke existing tokens. The SQL Server patch drops the legacy API-client allowlist column. | Verify SQL Server, gateway-owned allowlists, and Collection/Payout behavior end to end, including principal attribution. |
 
 ## Integration decisions and gaps
 
@@ -26,9 +26,14 @@ found while implementing the onboarding routes on 2026-11-23.
 - Collection and payout sync should be determined through service read endpoints once they exist.
   This change does not edit peer services or expose setup proxy routes. Their dashboards call the
   owning services directly.
-- `docs/sql/identity.sql` and the app now target MySQL. Flyway remains disabled until the existing
-  schema is baselined. V4/V5 add merchant-scoped roles and secret rotation; V6 adds manual-check
-  notes; V7 seeds product codes; V8 makes check type optional; V9 seeds merchant roles; V10 seeds
-  countries and currencies. Their application to a live
-  database is not yet verified.
+- The app targets SQL Server. `database/identity_mssql_patch.sql` is the manual schema patch;
+  the old MySQL migrations are archival. Schema compatibility and transactional behavior still
+  need verification against a running SQL Server database.
+- Shared customer registration is available at `/identity/customers/register` and `/identity/customers/verify`.
+  Pending accounts can request a replacement code; signed-in merchant and ops users can attach a
+  customer profile to their existing account through `/identity/customers/enroll`. Product enrollment
+  and KYC remain product-owned and must be specified before customer access to a product is granted.
+- Communication requests use the same `communication.requested` payload and RabbitMQ exchange as
+  Collection. Identity stores an `identity_outbox_event` row in the business transaction and retries
+  unconfirmed or unroutable messages. Configure the stage-specific broker and exchange before deployment.
 - The legacy MERL code was removed on 2026-11-25; every class now lives under `com.stride.identity`.

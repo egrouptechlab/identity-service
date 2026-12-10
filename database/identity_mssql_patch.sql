@@ -24,10 +24,72 @@ BEGIN TRY
         ALTER TABLE dbo.api_client ADD previous_secret_hash nvarchar(255) NULL;
     IF COL_LENGTH(N'dbo.user_account', N'user_type') IS NULL
         ALTER TABLE dbo.user_account ADD user_type nvarchar(30) NOT NULL CONSTRAINT df_user_account_user_type DEFAULT N'LEGACY';
+    IF OBJECT_ID(N'dbo.identity_outbox_event', N'U') IS NULL
+    BEGIN
+        CREATE TABLE dbo.identity_outbox_event (
+            id bigint IDENTITY(1,1) NOT NULL CONSTRAINT pk_identity_outbox_event PRIMARY KEY,
+            event_id nvarchar(36) NOT NULL CONSTRAINT uq_identity_outbox_event UNIQUE,
+            event_type nvarchar(80) NOT NULL,
+            payload nvarchar(max) NOT NULL,
+            created_at datetime2(3) NOT NULL,
+            published_at datetime2(3) NULL,
+            attempt_count int NOT NULL CONSTRAINT df_identity_outbox_attempt_count DEFAULT 0,
+            next_attempt_at datetime2(3) NULL,
+            last_error nvarchar(255) NULL
+        );
+        CREATE INDEX ix_identity_outbox_pending ON dbo.identity_outbox_event(published_at, next_attempt_at, id);
+    END
+    IF OBJECT_ID(N'dbo.customer_email_verification', N'U') IS NULL
+    BEGIN
+        CREATE TABLE dbo.customer_email_verification (
+            id bigint IDENTITY(1,1) NOT NULL CONSTRAINT pk_customer_email_verification PRIMARY KEY,
+            user_account_id decimal(20,0) NOT NULL CONSTRAINT uq_customer_email_verification_account UNIQUE,
+            token_hash char(64) NOT NULL CONSTRAINT uq_customer_email_verification_token UNIQUE,
+            expires_at datetime2(3) NOT NULL,
+            consumed_at datetime2(3) NULL,
+            CONSTRAINT fk_customer_email_verification_account FOREIGN KEY (user_account_id) REFERENCES dbo.user_account(id)
+        );
+    END
+    IF COL_LENGTH(N'dbo.customer_email_verification', N'last_issued_at') IS NULL
+        ALTER TABLE dbo.customer_email_verification ADD last_issued_at datetime2(3) NULL;
+    IF OBJECT_ID(N'dbo.merchant_account_invitation', N'U') IS NULL
+    BEGIN
+        CREATE TABLE dbo.merchant_account_invitation (
+            id bigint IDENTITY(1,1) NOT NULL CONSTRAINT pk_merchant_account_invitation PRIMARY KEY,
+            user_account_id decimal(20,0) NOT NULL CONSTRAINT uq_merchant_account_invitation_account UNIQUE,
+            token_hash char(64) NOT NULL CONSTRAINT uq_merchant_account_invitation_token UNIQUE,
+            expires_at datetime2(3) NOT NULL,
+            consumed_at datetime2(3) NULL,
+            CONSTRAINT fk_merchant_account_invitation_account FOREIGN KEY (user_account_id) REFERENCES dbo.user_account(id)
+        );
+    END
+    IF COL_LENGTH(N'dbo.merchant_account_invitation', N'last_issued_at') IS NULL
+        ALTER TABLE dbo.merchant_account_invitation ADD last_issued_at datetime2(3) NULL;
+    IF OBJECT_ID(N'dbo.customer_profile', N'U') IS NULL
+    BEGIN
+        CREATE TABLE dbo.customer_profile (
+            user_account_id decimal(20,0) NOT NULL CONSTRAINT pk_customer_profile PRIMARY KEY,
+            registered_at datetime2(3) NOT NULL,
+            CONSTRAINT fk_customer_profile_account FOREIGN KEY (user_account_id) REFERENCES dbo.user_account(id)
+        );
+    END
     IF COL_LENGTH(N'dbo.api_client', N'previous_secret_expires_at') IS NULL
         ALTER TABLE dbo.api_client ADD previous_secret_expires_at datetime2(0) NULL;
     IF COL_LENGTH(N'dbo.api_client', N'last_used_at') IS NULL
         ALTER TABLE dbo.api_client ADD last_used_at datetime2(0) NULL;
+
+    -- The API gateway owns IP allowlists; remove the legacy identity column.
+    IF COL_LENGTH(N'dbo.api_client', N'allowed_ips') IS NOT NULL
+    BEGIN
+        DECLARE @allowed_ips_default sysname;
+        SELECT @allowed_ips_default = dc.name
+        FROM sys.default_constraints dc
+        JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+        WHERE dc.parent_object_id = OBJECT_ID(N'dbo.api_client') AND c.name = N'allowed_ips';
+        IF @allowed_ips_default IS NOT NULL
+            EXEC(N'ALTER TABLE dbo.api_client DROP CONSTRAINT ' + QUOTENAME(@allowed_ips_default));
+        ALTER TABLE dbo.api_client DROP COLUMN allowed_ips;
+    END
 
     IF COL_LENGTH(N'dbo.kyc_check', N'note') IS NULL
         ALTER TABLE dbo.kyc_check ADD note nvarchar(255) NULL;

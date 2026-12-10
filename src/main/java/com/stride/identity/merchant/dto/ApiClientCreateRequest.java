@@ -10,6 +10,5 @@ import java.util.List;
 /** {@code POST /merchants/{id}/api-clients}. {@code access_token_ttl_seconds} defaults to an hour. */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record ApiClientCreateRequest(@NotBlank @Size(max = 100) String name, @NotBlank String environment,
-                                     List<String> allowedIps, Integer accessTokenTtlSeconds,
-                                     @NotEmpty List<String> roles) {
+                                     Integer accessTokenTtlSeconds, @NotEmpty List<String> roles) {
 }

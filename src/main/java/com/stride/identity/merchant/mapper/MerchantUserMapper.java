@@ -35,15 +35,13 @@ public class MerchantUserMapper {
         return person;
     }
 
-    /** A merchant account that must change its initial password at first sign-in. */
-    public UserAccount toNewUserAccount(final long personId, final String username, final String initialPasswordHash) {
+    /** A pending merchant account that becomes active after its invitation is accepted. */
+    public UserAccount toNewUserAccount(final long personId, final String username) {
         UserAccount account = new UserAccount();
         account.setUserType(MerchantCodes.MERCHANT_ROLE);
         account.setPersonId(personId);
         account.setUsername(username);
-        account.setPasswordHash(initialPasswordHash);
-        account.setPasswordChangeRequired(true);
-        account.setStatus(StatusCodes.ACTIVE);
+        account.setStatus(StatusCodes.PENDING);
         return account;
     }
 

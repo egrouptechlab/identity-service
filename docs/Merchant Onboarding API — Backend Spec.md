@@ -294,7 +294,7 @@ Every row field, plus:
 ### Business rules
 
 - **Capture (ONB-03):** `(country_code, registration_number)` is unique → 422 `DUPLICATE` with `data: { "id": <existing merchant> }`. Emails lower-case, phones E.164 digits, ID numbers upper-case without spaces. At most one address per type; at least one person. Creates the organisation, its `psp` `organisation_product` row (`product_role = 'MERCHANT'`, status `PENDING`) and writes `MERCHANT_CREATED`.
-- **Documents (ONB-04):** a document belongs to the organisation or one of its linked people. PDF, JPEG or PNG, at most 10 MB; the BFF stores the file in object storage and keeps the key, never the bytes in the database. Review needs status `UPLOADED`; a rejection needs a reason (3–255).
+- **Documents (ONB-04):** a document belongs to the organisation or one of its linked people. A person document is shared with every merchant to which that person is actively linked; organisation documents remain merchant-specific. PDF, JPEG or PNG, at most 10 MB; the BFF stores the file in object storage and keeps the key, never the bytes in the database. Review needs status `UPLOADED`; a rejection needs a reason (3–255).
 - **Checks (ONB-04):** exactly one subject. `RUN` calls the provider and stores its result; `MANUAL` stores `provider = 'MANUAL'` with `result` and `note` (both required).
 - **KYB decision (ONB-05):** only while KYB is `PENDING`. 403 `KYB_MAKER_CHECKER` when the caller wrote the `MERCHANT_CREATED` row. Approval → 422 `KYB_BLOCKED` while any document is `UPLOADED` or the latest check of any subject is `FAIL`, `REVIEW` or `ERROR`; `errors[]` lists each blocker. A rejection needs a reason. Approval sets KYB and the organisation `ACTIVE`.
 - **Features (ONB-06):** 422 `FEATURE_NOT_ALLOWED` unless KYB and the organisation are both `ACTIVE`. `SUSPEND` and `REACTIVATE` need a reason. Suspending stops new transactions, never ones in flight. A new feature is `synced: false` until its service has the merchant (`identity_synced_at`).
@@ -350,15 +350,16 @@ Decided 2026-11-12:
 | POST `/merchants/:id/payout/settlement-accounts/:beneficiaryId/designate` | — | `psp.merchant.edit`. Replaces the current one for that country |
 | POST `/merchants/:id/payout/enabled` | `{ enabled, reason? }` | `psp.payout.enable` |
 | GET `/merchants/:id/users` | — | `{ items, roles }` |
-| POST `/merchants/:id/users` | invite body below | `psp.merchant.edit`. `organisation_user` status `INVITED` |
+| POST `/merchants/:id/users` | invite body below | `psp.merchant.edit`. New `user_account` stays `PENDING` until invitation completion; the merchant link is `ACTIVE` |
 | PATCH `/merchants/:id/users/:userId` | `roles[]?`, `job_title?` | `psp.merchant.edit`. Replaces roles at this merchant |
 | POST `/merchants/:id/users/:userId/status` | `{ action: SUSPEND \| REACTIVATE, reason }` | `psp.merchant.edit` |
 | DELETE `/merchants/:id/users/:userId` | — | `psp.merchant.edit`. This merchant only |
 | POST `/merchants/:id/users/:userId/unlock` | — | `psp.merchant.edit`. Clears the sign-in lockout |
+| POST `/merchants/:id/users/:userId/resend-invitation` | — | `psp.merchant.edit`. Replaces a pending account's invitation after five minutes |
 | POST `/merchants/:id/users/:userId/password-change` | — | `psp.merchant.edit`. Sets `password_change_required` |
 | GET `/merchants/:id/api-clients` | — | `{ items, roles }` |
 | POST `/merchants/:id/api-clients` | client body below | `psp.merchant.edit`. 201 `{ client, client_secret }` |
-| PATCH `/merchants/:id/api-clients/:clientId` | `name?`, `allowed_ips?`, `access_token_ttl_seconds?`, `roles?` | `psp.merchant.edit` |
+| PATCH `/merchants/:id/api-clients/:clientId` | `name?`, `access_token_ttl_seconds?`, `roles?` | `psp.merchant.edit` |
 | POST `/merchants/:id/api-clients/:clientId/rotate` | — | `psp.merchant.edit`. `{ client, client_secret }` |
 | POST `/merchants/:id/api-clients/:clientId/status` | `{ action: SUSPEND \| REACTIVATE \| REVOKE, reason }` | `psp.merchant.edit`. `REVOKED` is final |
 
@@ -400,7 +401,6 @@ Decided 2026-11-12:
 {
   "name": "Acme ERP",
   "environment": "LIVE",                         // SANDBOX | LIVE
-  "allowed_ips": ["196.201.214.0/24"],           // IPv4 or IPv6 CIDR
   "access_token_ttl_seconds": 3600,              // 300–86 400
   "roles": ["MERCHANT_MAKER"]                    // MERCHANT_VIEWER | MERCHANT_MAKER
 }
@@ -491,7 +491,7 @@ Decided 2026-11-12:
 // GET /merchants/:id/api-clients → items[]   (never a hash or secret)
 {
   "id": 2, "name": "Acme ERP", "environment": "LIVE", "client_id": "live_acme_8f2c41",
-  "allowed_ips": ["196.201.214.0/24"], "access_token_ttl_seconds": 3600,
+  "access_token_ttl_seconds": 3600,
   "roles": ["MERCHANT_MAKER"], "status": "ACTIVE", "status_description": null,
   "previous_secret_expires_at": null, "last_used_at": "2026-11-11T08:15:00Z",
   "created_at": "2026-03-14T09:00:00Z", "updated_at": "2026-03-14T09:00:00Z"
@@ -507,7 +507,7 @@ Decided 2026-11-12:
 - **Payout (ONB-08):** `currency` is the merchant's payout currency, set by the payout service. Limits are whole numbers; `per_payout_limit > 0`; `daily_limit ≥ per_payout_limit`; `approval_threshold` whole or `null` (null = every payout needs approval when `approval_required`). Payout fee plan windows don't overlap per destination type. Only a `VERIFIED` beneficiary can be designated (422 `NOT_VERIFIED`); one ACTIVE settlement account per country. The same destination twice → 422 `DUPLICATE`. Account and phone numbers come back as `destination_masked` only.
 - **Name enquiry:** `MATCH` → `VERIFIED`; `PARTIAL_MATCH`, `NO_MATCH` → `NAME_MISMATCH`; `ACCOUNT_NOT_FOUND`, `ERROR` → `FAILED`.
 - **Payouts on/off:** enabling needs `identity_status = ACTIVE` (422 `MERCHANT_NOT_ACTIVE`); disabling needs a reason.
-- **Users (ONB-09):** roles are merchant roles, at least one (a staff role → 422 `MERCHANT_ROLE_ONLY`). A person with the same phone or email is reused. Inviting an existing user of this merchant → 422 `DUPLICATE`. Suspend and remove act on this merchant's link and role assignments only; suspending needs a reason. `owner` = the user's person is linked as `BENEFICIAL_OWNER`. `invited_by` comes from the `MERCHANT_USER_INVITED` audit row.
+- **Users (ONB-09):** roles are merchant roles, at least one (a staff role → 422 `MERCHANT_ROLE_ONLY`). A person with the same email is reused; a phone matching a different person is rejected rather than merged. Inviting an existing user of this merchant → 422 `DUPLICATE`. Suspend and remove act on this merchant's link and role assignments only; suspending needs a reason. `owner` = the user's person is linked as `BENEFICIAL_OWNER`. `invited_by` comes from the `MERCHANT_USER_INVITED` audit row.
 - **API keys (ONB-10):** identity generates the secret, returns it once (create and rotate only; it is never shown again) and stores a bcrypt hash. Rotation keeps the old secret valid for 24 h (`previous_secret_expires_at`). `LIVE` only while the merchant has an ACTIVE feature (422 `LIVE_NOT_ALLOWED`). A `REVOKED` client can't be edited, rotated or reactivated. Suspend and revoke need a reason.
 
 ## Permissions and audit
@@ -546,7 +546,7 @@ One `audit_log` row per successful write, in the same transaction: `entity_type 
 | `COLLECTION_SETTINGS_CHANGED`, `COLLECTION_SERVICE_ADDED`, `COLLECTION_SERVICE_CHANGED`, `PAYBILL_LINKED`, `PAYBILL_LINK_CHANGED` | Collection setup |
 | `COLLECTION_FEE_PLAN_ASSIGNED`, `COLLECTION_FEE_PLAN_ENDED`, `PAYOUT_FEE_PLAN_ASSIGNED`, `PAYOUT_FEE_PLAN_ENDED` | Fee plan windows |
 | `PAYOUT_SETTINGS_CHANGED`, `SETTLEMENT_ACCOUNT_ADDED`, `NAME_ENQUIRY_RUN`, `SETTLEMENT_ACCOUNT_DESIGNATED`, `PAYOUTS_ENABLED`, `PAYOUTS_DISABLED` | Payout setup |
-| `MERCHANT_USER_INVITED`, `MERCHANT_USER_ROLES_CHANGED`, `MERCHANT_USER_SUSPENDED`, `MERCHANT_USER_REACTIVATED`, `MERCHANT_USER_REMOVED`, `MERCHANT_USER_UNLOCKED`, `MERCHANT_USER_PASSWORD_CHANGE_REQUIRED` | Merchant users |
+| `MERCHANT_USER_INVITED`, `MERCHANT_USER_INVITATION_RESENT`, `MERCHANT_USER_ROLES_CHANGED`, `MERCHANT_USER_SUSPENDED`, `MERCHANT_USER_REACTIVATED`, `MERCHANT_USER_REMOVED`, `MERCHANT_USER_UNLOCKED`, `MERCHANT_USER_PASSWORD_CHANGE_REQUIRED` | Merchant users |
 | `API_CLIENT_CREATED`, `API_CLIENT_CHANGED`, `API_CLIENT_SECRET_ROTATED`, `API_CLIENT_SUSPENDED`, `API_CLIENT_REACTIVATED`, `API_CLIENT_REVOKED` | API keys |
 
 `created_by`, `kyb_decided_by` and `invited_by` are read back from these rows, so write them before the response returns. The merchant's History tab shows these names; keep them exactly.

@@ -16,7 +16,6 @@ public class ApiClientResponse {
     private final String name;
     private final String environment;
     private final String clientId;
-    private final List<String> allowedIps;
     private final int accessTokenTtlSeconds;
     private final List<String> roles;
     private final String status;

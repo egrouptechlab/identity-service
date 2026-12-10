@@ -17,6 +17,7 @@ import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
 import com.stride.identity.merchant.model.StatusAction;
 import com.stride.identity.platform.account.ApiClientRepository;
+import com.stride.identity.platform.account.ApiClientSessionControl;
 import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
 import com.stride.identity.platform.accesscontrol.RoleRepository;
 import com.stride.identity.merchant.model.MerchantCodes;
@@ -33,7 +34,6 @@ import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.shared.util.DbTime;
 import com.stride.identity.shared.util.RandomTokens;
-import com.stride.identity.shared.validation.CidrValidator;
 import com.stride.identity.shared.validation.ReasonValidator;
 import java.time.Clock;
 import java.time.Duration;
@@ -73,6 +73,7 @@ public class MerchantApiClientService {
     private final ApiClientMapper apiClientMapper;
     private final AuditWriter auditWriter;
     private final Clock clock;
+    private final ApiClientSessionControl clientSessions;
 
     @Transactional(readOnly = true)
     public ApiClientListResponse list(final long merchantId) {
@@ -89,7 +90,6 @@ public class MerchantApiClientService {
         validateEnvironment(merchantId, request.environment());
         int tokenTtl = request.accessTokenTtlSeconds() == null ? DEFAULT_TOKEN_TTL_SECONDS : request.accessTokenTtlSeconds();
         validateTokenTtl(tokenTtl);
-        validateAllowedIps(request.allowedIps());
         List<Role> roles = resolveRoles(request.roles());
 
         String secret = RandomTokens.urlSafe(SECRET_BYTES);
@@ -108,10 +108,6 @@ public class MerchantApiClientService {
         ApiClient client = requireEditableClient(merchantId, clientId);
         if (request.name() != null) {
             client.setName(validName(request.name()));
-        }
-        if (request.allowedIps() != null) {
-            validateAllowedIps(request.allowedIps());
-            client.setAllowedIps(List.copyOf(request.allowedIps()));
         }
         if (request.accessTokenTtlSeconds() != null) {
             validateTokenTtl(request.accessTokenTtlSeconds());
@@ -135,6 +131,7 @@ public class MerchantApiClientService {
         client.setPreviousSecretExpiresAt(DbTime.now(clock).plus(PREVIOUS_SECRET_GRACE));
         client.setClientSecretHash(passwordEncoder.encode(secret));
         markUpdatedAndSave(client);
+        clientSessions.endAllSessions(clientId);
         recordAudit(AuditAction.API_CLIENT_SECRET_ROTATED, merchantId, clientId, null, client.getStatus(), actor);
         return new ApiClientSecretResponse(toResponse(client), secret);
     }
@@ -154,6 +151,9 @@ public class MerchantApiClientService {
         client.setStatus(action.resultingStatus());
         client.setStatusDescription(reason);
         markUpdatedAndSave(client);
+        if (action != StatusAction.REACTIVATE) {
+            clientSessions.endAllSessions(clientId);
+        }
         recordAudit(auditActionFor(action), merchantId, clientId, oldStatus, client.getStatus(), actor);
         return toResponse(client);
     }
@@ -210,12 +210,6 @@ public class MerchantApiClientService {
         if (seconds < MIN_TOKEN_TTL_SECONDS || seconds > MAX_TOKEN_TTL_SECONDS) {
             throw ValidationException.field("access_token_ttl_seconds",
                     "Use " + MIN_TOKEN_TTL_SECONDS + " to " + MAX_TOKEN_TTL_SECONDS + " seconds.");
-        }
-    }
-
-    private static void validateAllowedIps(final List<String> cidrs) {
-        if (cidrs != null && !cidrs.stream().allMatch(CidrValidator::isValid)) {
-            throw ValidationException.field("allowed_ips", "Use numeric IPv4 or IPv6 CIDR ranges.");
         }
     }
 

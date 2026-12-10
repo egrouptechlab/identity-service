@@ -27,14 +27,13 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
 @RequiredArgsConstructor
 public class IntrospectionService {
 
-    private static final IntrospectionSnapshot NOTHING_GRANTED = new IntrospectionSnapshot(Set.of(), new UserGrants(null, List.of()));
-
     private final ActiveRoleAssignments activeRoleAssignments;
+    private final ClientCredentialService clientCredentials;
 
-    /** Roles and grants from one read of the principal's live assignments. API clients hold none. */
+    /** Roles and grants from current assignments, scoped to the principal's merchant. */
     public IntrospectionSnapshot snapshotFor(final AccessSession session) {
         if (!session.isUser()) {
-            return NOTHING_GRANTED;
+            return clientCredentials.snapshotFor(session.principalId());
         }
         List<RoleAssignment> assignments = liveAssignments(session.principalId());
         List<RoleGrant> roleGrants = assignments.stream()

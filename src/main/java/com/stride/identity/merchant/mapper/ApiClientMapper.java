@@ -34,7 +34,6 @@ public class ApiClientMapper {
         client.setEnvironment(request.environment());
         client.setClientId(clientId);
         client.setClientSecretHash(secretHash);
-        client.setAllowedIps(request.allowedIps() == null ? List.of() : List.copyOf(request.allowedIps()));
         client.setAccessTokenTtlSeconds(accessTokenTtlSeconds);
         client.setStatus(StatusCodes.ACTIVE);
         client.setCreatedAt(now);
@@ -58,7 +57,6 @@ public class ApiClientMapper {
                 .name(client.getName())
                 .environment(client.getEnvironment())
                 .clientId(client.getClientId())
-                .allowedIps(client.getAllowedIps() == null ? List.of() : client.getAllowedIps())
                 .accessTokenTtlSeconds(client.getAccessTokenTtlSeconds())
                 .roles(roleCodes)
                 .status(client.getStatus())

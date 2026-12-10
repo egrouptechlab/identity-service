@@ -6,6 +6,16 @@ spring:
   # Select the local, dev, or prod profile.
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
+  rabbitmq:
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+stride:
+  communication:
+    exchange: ${COMMUNICATION_EXCHANGE:local.communication}
+    routing-key: communication.requested
+    sender-name: Stride
 ---
 # Local profile: load service defaults without Config Server.
 spring:

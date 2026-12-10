@@ -8,6 +8,8 @@ import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
 import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.organisation.OrganisationUserRepository;
 import com.stride.identity.platform.account.UserAccount;
+import com.stride.identity.auth.dto.IntrospectionSnapshot;
+import com.stride.identity.auth.dto.UserGrants;
 import com.stride.identity.platform.security.AccessSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -30,13 +32,14 @@ class IntrospectionServiceTest {
     private RoleAssignmentRepository roleAssignmentRepository;
     @Mock private UserAccountRepository userAccountRepository;
     @Mock private OrganisationUserRepository organisationUserRepository;
+    @Mock private ClientCredentialService clientCredentials;
 
     private IntrospectionService introspectionService;
 
     @BeforeEach
     void setUp() {
         introspectionService = new IntrospectionService(
-                new ActiveRoleAssignments(roleAssignmentRepository, userAccountRepository, organisationUserRepository));
+                new ActiveRoleAssignments(roleAssignmentRepository, userAccountRepository, organisationUserRepository), clientCredentials);
         var account = new UserAccount();
         account.setStatus("ACTIVE");
         org.mockito.Mockito.lenient().when(userAccountRepository.findById(7L)).thenReturn(java.util.Optional.of(account));
@@ -78,8 +81,10 @@ class IntrospectionServiceTest {
     }
 
     @Test
-    void rolesForAnApiClientPrincipalIsEmpty() {
-        assertThat(introspectionService.snapshotFor(apiClientSession(1L)).roles()).isEmpty();
+    void rolesForAnApiClientComeFromCurrentClientAssignments() {
+        var snapshot = new IntrospectionSnapshot(java.util.Set.of("MERCHANT_MAKER"), new UserGrants(12L, List.of()));
+        when(clientCredentials.snapshotFor(1L)).thenReturn(snapshot);
+        assertThat(introspectionService.snapshotFor(apiClientSession(1L))).isEqualTo(snapshot);
     }
 
     @Test

@@ -11,8 +11,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 /**
- * Direct username/password sign-in straight into a session. There is no one-time-code step, as the
- * service has no notification provider to send one (see the Central Authentication design's Non-goals).
+ * Direct username/password sign-in straight into a session. Customer accounts must first confirm
+ * their email and become ACTIVE; invited merchant users must set a password before sign-in.
  *
  * <p><b>Not revealing accounts.</b> An unknown username, a wrong password and an account that can't
  * sign in all draw the same 403 and count against the same {@link SignInLockout} failure streak —

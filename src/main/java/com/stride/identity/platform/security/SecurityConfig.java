@@ -36,7 +36,9 @@ public class SecurityConfig {
     private static final String ONBOARDING_ROUTES = "/merchants/**";
     private static final String IDENTITY_ROUTES = "/identity/**";
     private static final String[] PUBLIC_ONBOARDING_ROUTES = {};
-    private static final String[] PUBLIC_IDENTITY_ROUTES = {"/identity/auth/login", "/identity/auth/refresh"};
+    private static final String[] PUBLIC_IDENTITY_ROUTES = {"/identity/auth/login", "/identity/auth/refresh",
+            "/identity/auth/client-token", "/identity/auth/complete-invitation",
+            "/identity/customers/register", "/identity/customers/verify", "/identity/customers/resend-verification"};
 
     /** Not a {@code @Component} itself — see its class javadoc for why this has to be a plain {@code @Bean}. */
     @Bean
@@ -54,7 +56,7 @@ public class SecurityConfig {
     }
 
     /**
-     * {@code /identity/**}: login and refresh are public (there is no session yet); logout,
+     * {@code /identity/**}: login, refresh and client-token are public; logout,
      * change-password and validate need a session.
      */
     @Bean
