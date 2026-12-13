@@ -46,14 +46,14 @@ public class CustomerRegistrationService {
     /** Registers a new person and pending account, then queues one verification email. */
     @Transactional
     public CustomerRegistrationResponse register(CustomerRegistrationRequest request) {
-        String email = TextValues.lowerCaseOrNull(request.email());
+        String email = TextValues.lowerCaseOrNull(request.getEmail());
         // An unverified caller must never claim a merchant or operator's existing person record.
         if (accounts.findByUsername(email).isPresent() || people.findFirstByEmailAndDeletedFalse(email).isPresent()) {
             throw ValidationException.duplicate("email", "Email is already registered.");
         }
         Person person = new Person();
-        person.setFirstName(request.firstName().trim());
-        person.setLastName(request.lastName().trim());
+        person.setFirstName(request.getFirstName().trim());
+        person.setLastName(request.getLastName().trim());
         person.setEmail(email);
         person = people.saveAndFlush(person);
 
@@ -61,7 +61,7 @@ public class CustomerRegistrationService {
         account.setUserType(CUSTOMER);
         account.setPersonId(person.getId());
         account.setUsername(email);
-        account.setPasswordHash(passwords.encode(request.password()));
+        account.setPasswordHash(passwords.encode(request.getPassword()));
         account.setStatus(StatusCodes.PENDING);
         account.setCreatedAt(clock.instant());
         account.setUpdatedAt(account.getCreatedAt());

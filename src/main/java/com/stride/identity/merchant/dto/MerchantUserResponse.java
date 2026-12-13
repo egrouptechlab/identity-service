@@ -16,6 +16,7 @@ public class MerchantUserResponse {
     private final Long id;
     private final Long userAccountId;
     private final Long personId;
+    private final String username;
     private final String firstName;
     private final String middleName;
     private final String lastName;
@@ -25,11 +26,14 @@ public class MerchantUserResponse {
     private final String status;
     private final String statusDescription;
     private final String accountStatus;
+    private final String accountStatusDescription;
     private final boolean locked;
     private final boolean passwordChangeRequired;
     private final boolean owner;
     private final CreatedBy createdBy;
     private final List<String> roles;
+    /** Every permission code the user's roles at this merchant grant, sorted. */
+    private final List<String> permissions;
     private final Instant createdAt;
     private final Instant updatedAt;
 

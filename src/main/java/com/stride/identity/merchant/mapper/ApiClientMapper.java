@@ -31,7 +31,7 @@ public class ApiClientMapper {
         client.setClientType(MerchantCodes.MERCHANT_ROLE);
         client.setOrganisationId(merchantId);
         client.setName(name);
-        client.setEnvironment(request.environment());
+        client.setEnvironment(request.getEnvironment());
         client.setClientId(clientId);
         client.setClientSecretHash(secretHash);
         client.setAccessTokenTtlSeconds(accessTokenTtlSeconds);

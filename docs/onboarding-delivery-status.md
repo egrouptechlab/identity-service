@@ -14,6 +14,44 @@ customer and communication contract is in `customer-registration.md`; runnable r
 | ONB-09 | Merchant user CRUD, role, status, lockout and password-change routes exist. A new user is `ACTIVE` immediately, with `passwordChangeRequired=true`. A generated initial password and username are delivered through `communication.requested` (SMS if a phone number is on file, else email); the user must change the password at first sign-in. Admins can regenerate and resend credentials for an active user. List rows include the real lockout state and audit-derived `createdBy`. Edits check `updatedAt`. | Verify the full dashboard flow with SQL Server, Redis and Communication Service. |
 | ONB-10 | API-client management and credential exchange routes exist. Tokens carry current merchant-scoped grants; rotation, suspension and revocation revoke existing tokens. The SQL Server patch drops the legacy API-client allowlist column. | Verify SQL Server, gateway-owned allowlists, and Collection/Payout behavior end to end, including principal attribution. |
 
+## List filters, audit log and list details
+
+Every list route takes the same base parameters: `page`, `pageSize` (1-100, default 25), `sort`
+(`field:asc` or `field:desc`), `from`/`to` (ISO-8601 instants on `created_at`) and `search`.
+`search` is a prefix match (`term%`) on one or two indexed columns, never a contains match. Beyond
+that, a list filters only on ids and statuses that its indexes serve, and is filtered, sorted and
+paged in SQL. The SQL patch adds the indexes these filters need when no index already starts with
+the same columns.
+
+| List | Search prefix on | Extra filters | Sorts |
+| --- | --- | --- | --- |
+| `GET /audit-logs` | none | `user_account_id`, `api_client_id`, `organisation_id`, `action`, `entity_type`, `entity_id` | `created_at` (default desc), `action`, `id` |
+| `GET /merchants` | trading name, registration number | `stage`, `kyb_status`, `country_code`, `status`, `feature` | `created_at` (default desc), `trading_name`, `stage` |
+| `GET /staff` | username | `status` | `updated_at` (default desc), `created_at`, `username`, `status` |
+| `GET /merchants/{id}/users` | username | `status` | `created_at` (default asc), `updated_at`, `status` |
+| `GET /merchants/{id}/api-clients` | name, client id | `status`, `environment` | `created_at` (default desc), `name`, `status` |
+
+Every paged response carries `items`, `page`, `pageSize`, `totalItems`, `totalPages` and `totals`.
+Totals count by status over the whole list, not the filtered set (stage for merchants). The user
+and API-client lists also carry `roles`. Each audit log row names its actor (`userName` or
+`apiClientName`, and `actorType` `USER`, `API_CLIENT` or `SYSTEM`) and merchant
+(`organisationName`), and carries `oldValues`/`newValues` as stored. Its `totals` are `all`,
+`today` and `last7Days` (Africa/Nairobi days). `GET /audit-logs/{id}` returns one row and
+`GET /audit-logs/options` the action and entity-type values. Audit routes need `psp.audit.view`,
+which the SQL patch grants to `STAFF_ADMIN`. Sign-in attempts are not audited, so there is no
+failed-login total.
+
+Rows carry the details their tables show:
+
+- **Merchants** (list, board and profile summary): organisation type, email, phone number, country
+  name, status and KYB status descriptions, `documentsAwaitingReview`, `peopleCount`, `userCount`
+  and `createdBy`. The profile shows each of these once, at the top level.
+- **Merchant users:** `username`, `accountStatusDescription` and the `permissions` their roles grant.
+- **Staff:** `locked`, `passwordChangeRequired`, the `permissions` their roles grant and `createdBy`.
+
+The portal's staff screen still sends `role_code` and sorts by `name`; neither is offered now
+(`name:asc` is a 422), so the screen should sort by `username` and drop the role filter.
+
 ## Integration decisions and gaps
 
 ### Dashboard user management

@@ -55,13 +55,11 @@ class MerchantCaptureServiceTest {
     }
 
     private static MerchantCaptureRequest request(List<MerchantCaptureRequest.Address> addresses) {
-        return new MerchantCaptureRequest("Acme Limited", "Acme", "PRIVATE_COMPANY", "PVT-1", null,
-                null, null, null, "KE", addresses,
-                List.of(new MerchantCaptureRequest.Person("DIRECTOR", null, "Jane", null, "Doe", null, null, null, null)));
+        return MerchantCaptureRequest.builder().legalName("Acme Limited").tradingName("Acme").organisationType("PRIVATE_COMPANY").registrationNumber("PVT-1").countryCode("KE").addresses(addresses).people(List.of(MerchantCaptureRequest.Person.builder().relationship("DIRECTOR").firstName("Jane").lastName("Doe").build())).build();
     }
 
     private static MerchantCaptureRequest.Address address() {
-        return new MerchantCaptureRequest.Address("REGISTERED", "Main Street", null, "Nairobi", null, null, "KE");
+        return MerchantCaptureRequest.Address.builder().addressType("REGISTERED").addressLine1("Main Street").city("Nairobi").countryCode("KE").build();
     }
 
     private static AccessSession actor() {

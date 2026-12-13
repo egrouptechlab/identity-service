@@ -29,6 +29,8 @@ repo, only through whatever call or outbox event reaches those services.
 | `psp.fee.manage` | Collection fee plan windows | Collections supervisor |
 | `psp.payout.fee_manage` | Payout fee plan windows | Payout approver |
 | `psp.payout.enable` | Payouts on/off | Payout approver |
+| `psp.staff.manage` | Staff accounts, roles and back-office access (`/staff`) | Staff administrator (`STAFF_ADMIN`) |
+| `psp.audit.view` | The read-only audit log (`/audit-logs`) | Staff administrator (`STAFF_ADMIN`); the portal also gives it to the CEO role |
 
 These codes are platform-wide rows in `permission`/`role`/`role_permission` (`identity.sql`); which
 *role* holds which code is a platform decision, not this service's to make — if an issue implies

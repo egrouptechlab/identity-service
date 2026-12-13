@@ -1,5 +1,8 @@
 package com.stride.identity.merchant.controller;
 
+import com.stride.identity.merchant.dto.ApiClientListFilter;
+import java.time.Instant;
+import org.springframework.format.annotation.DateTimeFormat;
 import com.stride.identity.merchant.dto.ApiClientCreateRequest;
 import com.stride.identity.merchant.dto.ApiClientListResponse;
 import com.stride.identity.merchant.dto.ApiClientResponse;
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** A merchant's API clients (ONB-10): machine credentials for calling Collection and Payout. */
@@ -35,8 +39,19 @@ public class MerchantApiClientController {
 
     @GetMapping
     @PreAuthorize(Permissions.CAN_VIEW_MERCHANT)
-    public ResponseEntity<ApiResponse<ApiClientListResponse>> list(@PathVariable final long merchantId) {
-        return ApiResponses.ok(apiClientService.list(merchantId));
+    public ResponseEntity<ApiResponse<ApiClientListResponse>> list(
+            @PathVariable final long merchantId,
+            @RequestParam(defaultValue = "1") final int page,
+            @RequestParam(defaultValue = "25") final int pageSize,
+            @RequestParam(required = false) final String sort,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) final Instant from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) final Instant to,
+            @RequestParam(required = false) final String search,
+            @RequestParam(required = false) final String status,
+            @RequestParam(required = false) final String environment) {
+        return ApiResponses.ok(apiClientService.list(merchantId, ApiClientListFilter.builder()
+                .page(page).pageSize(pageSize).sort(sort).from(from).to(to).search(search)
+                .status(status).environment(environment).build()));
     }
 
     /** The client secret appears in this response only; it is never shown again. */

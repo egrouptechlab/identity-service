@@ -18,10 +18,10 @@ public class KybCheckMapper {
     public KycCheck toNewCheck(final long merchantId, final KybCheckRequest request, final String provider, final String result,
                                final String note, final Instant now) {
         KycCheck check = new KycCheck();
-        switch (request.subjectType()) {
+        switch (request.getSubjectType()) {
             case ORGANISATION -> check.setOrganisationId(merchantId);
-            case PERSON -> check.setPersonId(request.subjectId());
-            case DOCUMENT -> check.setKycDocumentId(request.subjectId());
+            case PERSON -> check.setPersonId(request.getSubjectId());
+            case DOCUMENT -> check.setKycDocumentId(request.getSubjectId());
         }
         check.setProvider(provider);
         check.setResult(result);
@@ -35,7 +35,16 @@ public class KybCheckMapper {
      * @param checkedBy   name of the staff member who recorded a manual check, otherwise {@code null}
      */
     public MerchantProfileResponse.Check toCheckResponse(final KycCheck check, final String subjectName, final String checkedBy) {
-        return new MerchantProfileResponse.Check(check.getId(), check.subjectType(), check.subjectId(), subjectName,
-                check.getProvider(), check.getResult(), check.getNote(), checkedBy, check.getCreatedAt());
+        return MerchantProfileResponse.Check.builder()
+                .id(check.getId())
+                .subjectType(check.subjectType())
+                .subjectId(check.subjectId())
+                .subjectName(subjectName)
+                .provider(check.getProvider())
+                .result(check.getResult())
+                .note(check.getNote())
+                .checkedBy(checkedBy)
+                .createdAt(check.getCreatedAt())
+                .build();
     }
 }

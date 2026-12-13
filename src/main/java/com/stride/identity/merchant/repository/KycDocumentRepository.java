@@ -33,4 +33,21 @@ public interface KycDocumentRepository extends JpaRepository<KycDocument, Long> 
             group by op.organisationId
             """)
     List<OrganisationDocumentCount> countLinkedPersonDocumentsByOrganisationIdIn(List<Long> organisationIds);
+
+    @Query("""
+            select kd.organisationId as organisationId, count(kd) as documentCount
+            from KycDocument kd
+            where kd.organisationId in :organisationIds and kd.status = :status and kd.deleted = false
+            group by kd.organisationId
+            """)
+    List<OrganisationDocumentCount> countByOrganisationIdInAndStatus(List<Long> organisationIds, String status);
+
+    @Query("""
+            select op.organisationId as organisationId, count(distinct kd.id) as documentCount
+            from OrganisationPerson op, KycDocument kd
+            where op.organisationId in :organisationIds and op.deleted = false and op.person.deleted = false
+              and kd.personId = op.person.id and kd.status = :status and kd.deleted = false
+            group by op.organisationId
+            """)
+    List<OrganisationDocumentCount> countLinkedPersonDocumentsByOrganisationIdInAndStatus(List<Long> organisationIds, String status);
 }

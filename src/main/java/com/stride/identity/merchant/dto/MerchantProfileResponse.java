@@ -8,30 +8,44 @@ import java.time.Instant;
 import java.util.List;
 import lombok.Builder;
 import lombok.Getter;
+import lombok.Value;
 
-/** Full merchant profile. The summary fields appear at the top level of the response. */
+/**
+ * Full merchant profile. The summary fields (including organisation type, contact details, status
+ * descriptions and {@code createdBy}) appear at the top level of the response.
+ */
 @Getter
 @Builder
 public class MerchantProfileResponse {
     @JsonUnwrapped private final MerchantRowResponse summary;
-    private final String organisationType;
     private final String taxNumber;
-    private final String email;
-    private final String phoneNumber;
     private final String website;
-    private final String statusDescription;
-    private final String kybStatusDescription;
     private final Actor kybDecidedBy;
-    private final Actor createdBy;
     private final List<Address> addresses;
     private final List<PersonLink> people;
     private final List<Document> documents;
     private final List<Check> checks;
 
-    public record Actor(Long id, String name, Instant at) {}
+    /** A staff member who did something to the merchant, and when. */
+    @Value
+    @Builder
+    public static class Actor {
+        Long id;
+        String name;
+        Instant at;
+    }
 
-    public record Address(String addressType, String addressLine1, String addressLine2, String city,
-                          String region, String postalCode, String countryCode) {}
+    @Value
+    @Builder
+    public static class Address {
+        String addressType;
+        String addressLine1;
+        String addressLine2;
+        String city;
+        String region;
+        String postalCode;
+        String countryCode;
+    }
 
     @Getter
     @Builder
@@ -69,6 +83,17 @@ public class MerchantProfileResponse {
         private final Instant updatedAt;
     }
 
-    public record Check(Long id, KybSubjectType subjectType, Long subjectId, String subjectName,
-                        String provider, String result, String note, String checkedBy, Instant createdAt) {}
+    @Value
+    @Builder
+    public static class Check {
+        Long id;
+        KybSubjectType subjectType;
+        Long subjectId;
+        String subjectName;
+        String provider;
+        String result;
+        String note;
+        String checkedBy;
+        Instant createdAt;
+    }
 }

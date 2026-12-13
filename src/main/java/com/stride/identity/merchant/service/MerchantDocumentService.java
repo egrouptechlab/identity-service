@@ -58,7 +58,7 @@ public class MerchantDocumentService {
         merchantLookup.require(merchantId);
         validateOwner(merchantId, request);
         validateDocumentType(request);
-        validateFile(request.file());
+        validateFile(request.getFile());
 
         KycDocument document = kycDocumentRepository.saveAndFlush(documentMapper.toNewDocument(merchantId, request, DbTime.now(clock)));
         recordAudit(AuditAction.DOCUMENT_UPLOADED, merchantId, document.getId(), document.getStatus(), actor);
@@ -95,23 +95,23 @@ public class MerchantDocumentService {
 
     /** {@code ORGANISATION} documents have no person; {@code PERSON} documents need a person linked to the merchant. */
     private void validateOwner(final long merchantId, final DocumentUploadRequest request) {
-        boolean isPersonDocument = request.ownerType() == DocumentOwnerType.PERSON;
-        if (isPersonDocument && (request.personId() == null || !ownership.isLinkedPerson(merchantId, request.personId()))) {
+        boolean isPersonDocument = request.getOwnerType() == DocumentOwnerType.PERSON;
+        if (isPersonDocument && (request.getPersonId() == null || !ownership.isLinkedPerson(merchantId, request.getPersonId()))) {
             throw ValidationException.field("personId", "Choose a person linked to this merchant.");
         }
-        if (!isPersonDocument && request.personId() != null) {
+        if (!isPersonDocument && request.getPersonId() != null) {
             throw ValidationException.field("personId", "Leave personId empty for an organisation document.");
         }
     }
 
     private void validateDocumentType(final DocumentUploadRequest request) {
-        if (!optionsService.permitsDocumentType(request.ownerType(), request.documentType())) {
+        if (!optionsService.permitsDocumentType(request.getOwnerType(), request.getDocumentType())) {
             throw ValidationException.field("documentType", "Choose a supported document type.");
         }
     }
 
     private static void validateFile(final DocumentUploadRequest.FileReference file) {
-        if (!ALLOWED_MIME_TYPES.contains(file.mimeType())) {
+        if (!ALLOWED_MIME_TYPES.contains(file.getMimeType())) {
             throw ValidationException.field("file.mimeType", "Use PDF, JPEG or PNG.");
         }
     }

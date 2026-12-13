@@ -7,7 +7,17 @@ import com.stride.identity.merchant.model.FeatureState;
 import com.stride.identity.merchant.dto.MerchantBoardResponse;
 import com.stride.identity.merchant.dto.MerchantFeatureResponse;
 import com.stride.identity.merchant.dto.MerchantListFilter;
+import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.dto.MerchantRowResponse;
+import com.stride.identity.merchant.model.MerchantRowCounts;
+import com.stride.identity.platform.account.AccountDirectory;
+import com.stride.identity.platform.audit.AuditAction;
+import com.stride.identity.platform.audit.AuditCreations;
+import com.stride.identity.platform.audit.AuditEntityType;
+import com.stride.identity.platform.audit.AuditLog;
+import com.stride.identity.platform.organisation.OrganisationCount;
+import com.stride.identity.platform.organisation.OrganisationPersonRepository;
+import com.stride.identity.platform.organisation.OrganisationUserRepository;
 import com.stride.identity.merchant.mapper.MerchantMapper;
 import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.organisation.OrganisationProduct;
@@ -17,8 +27,8 @@ import com.stride.identity.platform.organisation.OrganisationProductRepository;
 import com.stride.identity.platform.organisation.OrganisationRepository;
 import com.stride.identity.merchant.repository.OrganisationSpecifications;
 import com.stride.identity.shared.dto.PagedResponse;
-import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.platform.reference.StatusCodes;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +56,7 @@ public class MerchantListService {
     /** Sort fields a client may ask for, mapped to the entity property they sort on. */
     public static final String SORT_TRADING_NAME = "trading_name";
     public static final String SORT_CREATED_AT = "created_at";
+    public static final String DEFAULT_SORT = SORT_CREATED_AT + ":desc";
     /** Stage isn't a column; sorting by it falls back to creation date until ONB-07/08 exist. */
     public static final String SORT_STAGE = "stage";
     private static final Map<String, String> SORT_PROPERTIES = Map.of(
@@ -60,16 +71,21 @@ public class MerchantListService {
     private final OrganisationProductRepository organisationProductRepository;
     private final KycDocumentRepository kycDocumentRepository;
     private final MerchantMapper merchantMapper;
+    private final OrganisationUserRepository organisationUserRepository;
+    private final OrganisationPersonRepository organisationPersonRepository;
+    private final AuditCreations auditCreations;
+    private final AccountDirectory accountDirectory;
 
     public PagedResponse<MerchantRowResponse> list(final MerchantListFilter filter) {
         Specification<Organisation> filters = filterSpecification(filter);
-        Specification<Organisation> filtersAndStage = filter.stage() == null
+        filter.validate();
+        Specification<Organisation> filtersAndStage = filter.getStage() == null
                 ? filters
-                : filters.and(stageSpecification(Stage.fromQueryValue(filter.stage())));
+                : filters.and(stageSpecification(Stage.fromQueryValue(filter.getStage())));
 
-        Pageable pageable = PageRequest.of(filter.page() - 1, filter.pageSize(), sortFor(filter));
+        Pageable pageable = filter.pageable(SORT_PROPERTIES, DEFAULT_SORT);
         Page<Organisation> page = organisationRepository.findAll(filtersAndStage, pageable);
-        return PagedResponse.of(toRows(page.getContent()), filter.page(), filter.pageSize(), page.getTotalElements(),
+        return PagedResponse.of(toRows(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(),
                 totalsByStage(filters));
     }
 
@@ -98,10 +114,21 @@ public class MerchantListService {
                 .findByOrganisationIdInAndDeletedFalse(organisationIds).stream()
                 .collect(groupingBy(OrganisationProduct::getOrganisationId));
         Map<Long, Long> documentCounts = documentCounts(organisationIds);
+        Map<Long, Long> awaitingReview = documentsAwaitingReview(organisationIds);
+        Map<Long, Long> people = totals(organisationPersonRepository.countByOrganisationIdIn(organisationIds));
+        Map<Long, Long> users = totals(organisationUserRepository.countByOrganisationIdIn(organisationIds));
+        Map<Long, MerchantProfileResponse.Actor> creators = creators(organisationIds);
         return organisations.stream()
-                .map(organisation -> toRow(organisation,
-                        productsByOrganisation.getOrDefault(organisation.getId(), List.of()),
-                        documentCounts.getOrDefault(organisation.getId(), 0L)))
+                .map(organisation -> {
+                    long id = organisation.getId();
+                    MerchantRowCounts counts = MerchantRowCounts.builder()
+                            .documents(documentCounts.getOrDefault(id, 0L))
+                            .documentsAwaitingReview(awaitingReview.getOrDefault(id, 0L))
+                            .people(people.getOrDefault(id, 0L))
+                            .users(users.getOrDefault(id, 0L))
+                            .build();
+                    return toRow(organisation, productsByOrganisation.getOrDefault(id, List.of()), counts, creators.get(id));
+                })
                 .toList();
     }
 
@@ -114,8 +141,36 @@ public class MerchantListService {
         return counts;
     }
 
-    private MerchantRowResponse toRow(final Organisation organisation, final List<OrganisationProduct> products, final long documentCount) {
-        String kybStatus = MerchantProducts.findKyb(products).map(OrganisationProduct::getStatus).orElse(StatusCodes.PENDING);
+    /** Organisation id -> documents, its own and its people's, still waiting for review. */
+    private Map<Long, Long> documentsAwaitingReview(final List<Long> organisationIds) {
+        Map<Long, Long> counts = new HashMap<>();
+        kycDocumentRepository.countByOrganisationIdInAndStatus(organisationIds, StatusCodes.UPLOADED)
+                .forEach(count -> counts.merge(count.getOrganisationId(), count.getDocumentCount(), Long::sum));
+        kycDocumentRepository.countLinkedPersonDocumentsByOrganisationIdInAndStatus(organisationIds, StatusCodes.UPLOADED)
+                .forEach(count -> counts.merge(count.getOrganisationId(), count.getDocumentCount(), Long::sum));
+        return counts;
+    }
+
+    private static Map<Long, Long> totals(final List<OrganisationCount> counts) {
+        return counts.stream().collect(toMap(OrganisationCount::getOrganisationId, OrganisationCount::getTotal, Long::sum));
+    }
+
+    /** Organisation id -> who captured it, from {@code MERCHANT_CREATED}, for the whole page at once. */
+    private Map<Long, MerchantProfileResponse.Actor> creators(final List<Long> organisationIds) {
+        Map<Long, AuditLog> created = auditCreations.firstByEntity(AuditEntityType.ORGANISATION, organisationIds, AuditAction.MERCHANT_CREATED);
+        Map<Long, String> names = accountDirectory.fullNames(created.values().stream().map(AuditLog::getUserAccountId).toList());
+        Map<Long, MerchantProfileResponse.Actor> creators = new HashMap<>();
+        created.forEach((organisationId, row) -> creators.put(organisationId,
+                MerchantProfileResponse.Actor.builder().id(row.getUserAccountId()).name(names.get(row.getUserAccountId()))
+                        .at(row.getCreatedAt()).build()));
+        return creators;
+    }
+
+    private MerchantRowResponse toRow(final Organisation organisation, final List<OrganisationProduct> products,
+                                      final MerchantRowCounts counts, final MerchantProfileResponse.Actor createdBy) {
+        OrganisationProduct kyb = MerchantProducts.findKyb(products).orElse(null);
+        String kybStatus = kyb == null ? StatusCodes.PENDING : kyb.getStatus();
+        long documentCount = counts.getDocuments();
         List<OrganisationProduct> features = MerchantProducts.features(products);
         // Whether a feature is synced and live in its own service isn't known here yet (ONB-07/08).
         List<FeatureState> featureStates = features.stream()
@@ -127,26 +182,33 @@ public class MerchantListService {
                 kybStatus, featureStates);
 
         List<MerchantFeatureResponse> featureResponses = features.stream().map(merchantMapper::toFeatureSummaryResponse).toList();
-        return merchantMapper.toMerchantRowResponse(organisation, kybStatus, stage.name(), effectiveStatus.name(), featureResponses, documentCount);
+        return merchantMapper.toMerchantRowResponse(organisation, kyb, stage.name(), effectiveStatus.name(), featureResponses,
+                counts, createdBy);
     }
 
     /** Every filter except stage; a filter that wasn't sent adds nothing. */
     private static Specification<Organisation> filterSpecification(final MerchantListFilter filter) {
         Specification<Organisation> spec = OrganisationSpecifications.notDeleted();
-        if (filter.countryCode() != null) {
-            spec = spec.and(OrganisationSpecifications.countryCode(filter.countryCode()));
+        if (filter.getCountryCode() != null) {
+            spec = spec.and(OrganisationSpecifications.countryCode(filter.getCountryCode()));
         }
-        if (filter.search() != null && !filter.search().isBlank()) {
-            spec = spec.and(OrganisationSpecifications.search(filter.search()));
+        if (filter.searchPattern() != null) {
+            spec = spec.and(OrganisationSpecifications.startsWith(filter.searchPattern()));
         }
-        if (filter.from() != null) {
-            spec = spec.and(OrganisationSpecifications.createdFrom(filter.from()));
+        if (filter.getFrom() != null) {
+            spec = spec.and(OrganisationSpecifications.createdFrom(filter.getFrom()));
         }
-        if (filter.to() != null) {
-            spec = spec.and(OrganisationSpecifications.createdBefore(filter.to()));
+        if (filter.getTo() != null) {
+            spec = spec.and(OrganisationSpecifications.createdBefore(filter.getTo()));
         }
-        if (filter.kybStatus() != null) {
-            spec = spec.and(OrganisationSpecifications.kybStatus(filter.kybStatus()));
+        if (filter.getKybStatus() != null) {
+            spec = spec.and(OrganisationSpecifications.kybStatus(filter.getKybStatus()));
+        }
+        if (filter.getStatus() != null && !filter.getStatus().isBlank()) {
+            spec = spec.and(OrganisationSpecifications.status(filter.getStatus().trim()));
+        }
+        if (filter.getFeature() != null) {
+            spec = spec.and(OrganisationSpecifications.hasFeature(filter.getFeature()));
         }
         return spec;
     }
@@ -168,11 +230,4 @@ public class MerchantListService {
         return totals;
     }
 
-    private static Sort sortFor(final MerchantListFilter filter) {
-        String property = SORT_PROPERTIES.get(filter.sortField());
-        if (property == null) {
-            throw ValidationException.field("sort", "Use " + SORT_TRADING_NAME + ", " + SORT_STAGE + " or " + SORT_CREATED_AT + ".");
-        }
-        return filter.sortDescending() ? Sort.by(property).descending() : Sort.by(property).ascending();
-    }
 }

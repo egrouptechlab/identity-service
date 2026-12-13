@@ -112,8 +112,7 @@ class MerchantUserServiceTest {
         });
         when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L))
                 .thenReturn(List.of());
-        var request = new MerchantUserCreateRequest("Ann", null, "Otieno", "ann@example.com", null, "Finance Lead",
-                List.of("MERCHANT_VIEWER"));
+        var request = MerchantUserCreateRequest.builder().firstName("Ann").lastName("Otieno").email("ann@example.com").jobTitle("Finance Lead").roles(List.of("MERCHANT_VIEWER")).build();
 
         service.create(12L, request, actor);
 
@@ -170,8 +169,7 @@ class MerchantUserServiceTest {
         });
         when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L))
                 .thenReturn(List.of());
-        var request = new MerchantUserCreateRequest("Ann", null, "Otieno", "ann@example.com", "254700000000",
-                "Finance Lead", List.of("MERCHANT_VIEWER"));
+        var request = MerchantUserCreateRequest.builder().firstName("Ann").lastName("Otieno").email("ann@example.com").phoneNumber("254700000000").jobTitle("Finance Lead").roles(List.of("MERCHANT_VIEWER")).build();
 
         service.create(12L, request, actor);
 
@@ -200,8 +198,7 @@ class MerchantUserServiceTest {
         when(personRepository.findByIdAndDeletedFalse(7L)).thenReturn(Optional.of(existing));
         when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L))
                 .thenReturn(List.of());
-        var request = new MerchantUserCreateRequest("Ann", null, "Otieno", "ann@example.com", null, "Finance Lead",
-                List.of("MERCHANT_VIEWER"));
+        var request = MerchantUserCreateRequest.builder().firstName("Ann").lastName("Otieno").email("ann@example.com").jobTitle("Finance Lead").roles(List.of("MERCHANT_VIEWER")).build();
 
         service.create(12L, request, actor);
 
@@ -269,7 +266,7 @@ class MerchantUserServiceTest {
         OrganisationUser link = new OrganisationUser();
         link.setId(5L);
         link.setUserAccountId(99L);
-        when(organisationUserRepository.findByOrganisationIdAndDeletedFalseOrderById(12L)).thenReturn(List.of(link));
+        pageOf(link);
         UserAccount account = new UserAccount();
         account.setId(99L);
         account.setUsername("ann@example.com");
@@ -282,6 +279,88 @@ class MerchantUserServiceTest {
                 .thenReturn(List.of());
         when(signInLockout.isLocked(99L, "ann@example.com")).thenReturn(true);
 
-        assertThat(service.list(12L).items().getFirst().isLocked()).isTrue();
+        assertThat(service.list(12L).getItems().getFirst().isLocked()).isTrue();
+    }
+
+    private OrganisationUser listedUser(long linkId, long accountId, long personId, String status, String first, String roleCode,
+                                        String permissionCode) {
+        OrganisationUser link = new OrganisationUser();
+        link.setId(linkId);
+        link.setUserAccountId(accountId);
+        link.setStatus(status);
+        UserAccount account = new UserAccount();
+        account.setId(accountId);
+        account.setPersonId(personId);
+        account.setUsername(first.toLowerCase() + "@example.com");
+        account.setStatus(StatusCodes.ACTIVE);
+        when(userAccountRepository.findById(accountId)).thenReturn(Optional.of(account));
+        Person person = new Person();
+        person.setId(personId);
+        person.setFirstName(first);
+        person.setLastName("Tester");
+        when(personRepository.findByIdAndDeletedFalse(personId)).thenReturn(Optional.of(person));
+        Role role = mock(Role.class);
+        org.mockito.Mockito.lenient().when(role.getCode()).thenReturn(roleCode);
+        com.stride.identity.platform.accesscontrol.Permission permission = mock(com.stride.identity.platform.accesscontrol.Permission.class);
+        org.mockito.Mockito.lenient().when(permission.getCode()).thenReturn(permissionCode);
+        org.mockito.Mockito.lenient().when(role.getPermissions()).thenReturn(java.util.Set.of(permission));
+        com.stride.identity.platform.accesscontrol.RoleAssignment assignment = new com.stride.identity.platform.accesscontrol.RoleAssignment();
+        assignment.setRole(role);
+        when(roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(accountId, 12L))
+                .thenReturn(List.of(assignment));
+        return link;
+    }
+
+    private void pageOf(final OrganisationUser... links) {
+        when(organisationUserRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class),
+                any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(links),
+                        org.springframework.data.domain.PageRequest.of(0, 25), links.length));
+    }
+
+    private static com.stride.identity.shared.dto.StatusCount statusCount(final String status, final long total) {
+        return new com.stride.identity.shared.dto.StatusCount() {
+            public String getStatus() { return status; }
+            public long getTotal() { return total; }
+        };
+    }
+
+    @Test void listShowsUsernameAndPermissionsAndTotalsEveryStatusFromOneQuery() {
+        OrganisationUser ann = listedUser(5L, 99L, 7L, StatusCodes.ACTIVE, "Ann", "MERCHANT_ADMIN", "merchant.user.manage");
+        pageOf(ann);
+        when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L)).thenReturn(List.of());
+        when(organisationUserRepository.countByStatus(12L))
+                .thenReturn(List.of(statusCount(StatusCodes.ACTIVE, 3), statusCount(StatusCodes.SUSPENDED, 1)));
+
+        var result = service.list(12L, com.stride.identity.merchant.dto.MerchantUserListFilter.builder().status(StatusCodes.ACTIVE).build());
+
+        assertThat(result.getItems()).singleElement().satisfies(user -> {
+            assertThat(user.getUsername()).isEqualTo("ann@example.com");
+            assertThat(user.getPermissions()).containsExactly("merchant.user.manage");
+        });
+        assertThat(result.getTotalItems()).isEqualTo(1);
+        assertThat(result.getTotals()).containsEntry(StatusCodes.ACTIVE, 3L).containsEntry(StatusCodes.SUSPENDED, 1L);
+    }
+
+    @Test void listLoadsCreatorsAndOwnersOnceForTheWholePage() {
+        OrganisationUser ann = listedUser(5L, 99L, 7L, StatusCodes.ACTIVE, "Ann", "MERCHANT_ADMIN", "merchant.user.manage");
+        OrganisationUser ben = listedUser(6L, 100L, 8L, StatusCodes.ACTIVE, "Ben", "MERCHANT_VIEWER", "merchant.view");
+        pageOf(ann, ben);
+        when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L)).thenReturn(List.of());
+
+        service.list(12L);
+
+        verify(auditLogs).findByEntityTypeAndEntityIdInAndActionOrderByCreatedAtAscIdAsc(
+                com.stride.identity.platform.audit.AuditEntityType.ORGANISATION_USER, List.of(5L, 6L), "MERCHANT_USER_CREATED");
+        verify(auditLogs, never()).findFirstByEntityTypeAndEntityIdAndActionOrderByCreatedAtAscIdAsc(anyString(), anyLong(), anyString());
+        verify(organisationPersonRepository).findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L);
+    }
+
+    @Test void listRefusesAnUnindexedSortBeforeQuerying() {
+        assertThatThrownBy(() -> service.list(12L, com.stride.identity.merchant.dto.MerchantUserListFilter.builder()
+                .sort("first_name:asc").build()))
+                .isInstanceOf(ValidationException.class);
+        verify(organisationUserRepository, never()).findAll(any(org.springframework.data.jpa.domain.Specification.class),
+                any(org.springframework.data.domain.Pageable.class));
     }
 }

@@ -587,7 +587,7 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/merchants?page=1&pageSize=25&sort=created_at:desc&stage=&kyb_status=&country_code=&from=&to=&search=",
+              "raw": "{{base_url}}/merchants?page=1&pageSize=25&sort=&from=&to=&search=&stage=&kyb_status=&country_code=&status=&feature=",
               "host": [
                 "{{base_url}}"
               ],
@@ -605,8 +605,27 @@
                 },
                 {
                   "key": "sort",
-                  "value": "created_at:desc",
+                  "value": "",
+                  "disabled": true,
                   "description": "field:asc or field:desc"
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true,
+                  "description": "ISO-8601 instant"
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true,
+                  "description": "ISO-8601 instant"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "prefix match"
                 },
                 {
                   "key": "stage",
@@ -624,19 +643,12 @@
                   "disabled": true
                 },
                 {
-                  "key": "from",
+                  "key": "status",
                   "value": "",
-                  "disabled": true,
-                  "description": "ISO-8601 instant"
+                  "disabled": true
                 },
                 {
-                  "key": "to",
-                  "value": "",
-                  "disabled": true,
-                  "description": "ISO-8601 instant"
-                },
-                {
-                  "key": "search",
+                  "key": "feature",
                   "value": "",
                   "disabled": true
                 }
@@ -1080,7 +1092,7 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/merchants/{{merchant_id}}/users",
+              "raw": "{{base_url}}/merchants/{{merchant_id}}/users?page=1&pageSize=25&sort=&from=&to=&search=&status=",
               "host": [
                 "{{base_url}}"
               ],
@@ -1088,6 +1100,45 @@
                 "merchants",
                 "{{merchant_id}}",
                 "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25"
+                },
+                {
+                  "key": "sort",
+                  "value": "",
+                  "disabled": true,
+                  "description": "field:asc or field:desc"
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true,
+                  "description": "ISO-8601 instant"
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true,
+                  "description": "ISO-8601 instant"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "prefix match"
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                }
               ]
             },
             "description": "Requires psp.merchant.view."
@@ -1331,7 +1382,7 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/merchants/{{merchant_id}}/api-clients",
+              "raw": "{{base_url}}/merchants/{{merchant_id}}/api-clients?page=1&pageSize=25&sort=&from=&to=&search=&status=&environment=",
               "host": [
                 "{{base_url}}"
               ],
@@ -1339,6 +1390,50 @@
                 "merchants",
                 "{{merchant_id}}",
                 "api-clients"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25"
+                },
+                {
+                  "key": "sort",
+                  "value": "",
+                  "disabled": true,
+                  "description": "field:asc or field:desc"
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true,
+                  "description": "ISO-8601 instant"
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true,
+                  "description": "ISO-8601 instant"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "prefix match"
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "environment",
+                  "value": "",
+                  "disabled": true
+                }
               ]
             },
             "description": "Requires psp.merchant.view. Never returns a client secret or its hash."
@@ -1562,12 +1657,51 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/staff",
+              "raw": "{{base_url}}/staff?page=1&pageSize=25&sort=&from=&to=&search=&status=",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "staff"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25"
+                },
+                {
+                  "key": "sort",
+                  "value": "",
+                  "disabled": true,
+                  "description": "field:asc or field:desc"
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true,
+                  "description": "ISO-8601 instant"
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true,
+                  "description": "ISO-8601 instant"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "prefix match"
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                }
               ]
             },
             "description": "Requires psp.staff.manage."
@@ -1892,6 +2026,122 @@
               }
             }
           }
+        }
+      ]
+    },
+    {
+      "name": "Audit log",
+      "item": [
+        {
+          "name": "List audit entries",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/audit-logs?page=1&pageSize=25&sort=&from=&to=&user_account_id=&api_client_id=&organisation_id=&action=&entity_type=&entity_id=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25"
+                },
+                {
+                  "key": "sort",
+                  "value": "",
+                  "disabled": true,
+                  "description": "field:asc or field:desc"
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true,
+                  "description": "ISO-8601 instant"
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true,
+                  "description": "ISO-8601 instant"
+                },
+                {
+                  "key": "user_account_id",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "api_client_id",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "organisation_id",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "action",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "entity_type",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "entity_id",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Requires psp.staff.manage."
+          },
+          "response": []
+        },
+        {
+          "name": "Audit filter options",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/audit-logs/options",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "audit-logs",
+                "options"
+              ]
+            },
+            "description": "Requires psp.staff.manage."
+          },
+          "response": []
+        },
+        {
+          "name": "Get audit entry",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/audit-logs/{{audit_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "audit-logs",
+                "{{audit_id}}"
+              ]
+            },
+            "description": "Requires psp.staff.manage."
+          },
+          "response": []
         }
       ]
     }

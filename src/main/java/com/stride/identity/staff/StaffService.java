@@ -5,12 +5,16 @@ import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
 import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
 import com.stride.identity.platform.accesscontrol.RoleRepository;
+import com.stride.identity.platform.account.AccountDirectory;
+import com.stride.identity.platform.account.AccountLockoutReader;
 import com.stride.identity.platform.account.AccountSessionControl;
 import com.stride.identity.platform.account.StaffChannelAccess;
 import com.stride.identity.platform.account.StaffChannelAccessRepository;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.audit.AuditAction;
+import com.stride.identity.platform.audit.AuditCreations;
+import com.stride.identity.platform.audit.AuditLog;
 import com.stride.identity.platform.audit.AuditEntityType;
 import com.stride.identity.platform.audit.AuditEntry;
 import com.stride.identity.platform.audit.AuditWriter;
@@ -19,7 +23,12 @@ import com.stride.identity.platform.person.Person;
 import com.stride.identity.platform.person.PersonRepository;
 import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.shared.dto.ListFilter;
 import com.stride.identity.shared.dto.PagedResponse;
+import com.stride.identity.shared.dto.StatusCount;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.Page;
+import org.springframework.data.jpa.domain.Specification;
 import com.stride.identity.shared.exception.ConflictException;
 import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.NotFoundException;
@@ -51,6 +60,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class StaffService {
     private static final String STAFF = "STAFF";
     private static final String BACK_OFFICE = "BACK_OFFICE";
+    static final String DEFAULT_SORT = "updated_at:desc";
+    private static final Map<String, String> SORT_PROPERTIES = Map.of(
+            "username", "username",
+            "status", "status",
+            "created_at", "createdAt",
+            "updated_at", "updatedAt");
     private final UserAccountRepository accounts;
     private final PersonRepository people;
     private final RoleRepository roles;
@@ -61,34 +76,39 @@ public class StaffService {
     private final PasswordEncoder passwords;
     private final AuditWriter audit;
     private final Clock clock;
+    private final AccountLockoutReader lockout;
+    private final AuditCreations creations;
+    private final AccountDirectory directory;
 
+    /**
+     * One page of staff, filtered and sorted in SQL on indexed {@code user_account} columns;
+     * {@code totals} count every staff account by status, whatever the filter.
+     */
     @Transactional(readOnly = true)
-    public PagedResponse<StaffResponse> list(int page, int pageSize, String search, String status,
-                                            String roleCode, String channelStatus, String sort) {
-        if (page < 1 || pageSize < 1 || pageSize > 100) throw ValidationException.field("page", "Use a valid page and page size up to 100.");
-        String term = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
-        List<StaffResponse> all = accounts.findByUserType(STAFF).stream().map(this::toResponse).toList();
-        Map<String, Long> totals = all.stream().collect(java.util.stream.Collectors.groupingBy(StaffResponse::getStatus,
-                java.util.stream.Collectors.counting()));
-        Comparator<StaffResponse> order = switch (sort == null ? "" : sort) {
-            case "name:asc" -> Comparator.comparing(StaffResponse::getFirstName).thenComparing(StaffResponse::getId);
-            case "name:desc" -> Comparator.comparing(StaffResponse::getFirstName).reversed().thenComparing(StaffResponse::getId);
-            case "status:asc" -> Comparator.comparing(StaffResponse::getStatus).thenComparing(StaffResponse::getId);
-            case "status:desc" -> Comparator.comparing(StaffResponse::getStatus).reversed().thenComparing(StaffResponse::getId);
-            case "updated_at:asc" -> Comparator.comparing(StaffResponse::getUpdatedAt).thenComparing(StaffResponse::getId);
-            default -> Comparator.comparing(StaffResponse::getUpdatedAt).reversed().thenComparing(StaffResponse::getId);
+    public PagedResponse<StaffResponse> list(StaffListFilter filter) {
+        filter.validate();
+        Page<UserAccount> page = accounts.findAll(staffSpecification(filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
+        List<UserAccount> rows = page.getContent();
+        Map<Long, StaffResponse.Actor> creators = creators(rows.stream().map(UserAccount::getId).toList());
+        List<StaffResponse> items = rows.stream().map(account -> toResponse(account, creators.get(account.getId()))).toList();
+        return PagedResponse.of(items, filter.getPage(), filter.getPageSize(), page.getTotalElements(),
+                StatusCount.toTotals(accounts.countByStatus(STAFF)));
+    }
+
+    private static Specification<UserAccount> staffSpecification(StaffListFilter filter) {
+        return (account, query, criteria) -> {
+            List<Predicate> conditions = new java.util.ArrayList<>();
+            conditions.add(criteria.equal(account.get("userType"), STAFF));
+            if (filter.getStatus() != null && !filter.getStatus().isBlank()) {
+                conditions.add(criteria.equal(account.get("status"), filter.getStatus().trim()));
+            }
+            if (filter.getFrom() != null) conditions.add(criteria.greaterThanOrEqualTo(account.get("createdAt"), filter.getFrom()));
+            if (filter.getTo() != null) conditions.add(criteria.lessThan(account.get("createdAt"), filter.getTo()));
+            if (filter.searchPattern() != null) {
+                conditions.add(criteria.like(account.get("username"), filter.searchPattern(), ListFilter.LIKE_ESCAPE));
+            }
+            return criteria.and(conditions.toArray(Predicate[]::new));
         };
-        List<StaffResponse> matches = all.stream()
-                .filter(row -> term.isEmpty() || (row.getUsername() + " " + row.getFirstName() + " " + row.getLastName() + " " + row.getEmail()).toLowerCase(Locale.ROOT).contains(term))
-                .filter(row -> status == null || status.isBlank() || status.equals(row.getStatus()))
-                .filter(row -> roleCode == null || roleCode.isBlank() || row.getRoles().stream().anyMatch(role -> role.code().equals(roleCode)))
-                .filter(row -> channelStatus == null || channelStatus.isBlank() || row.getChannelAccess().stream()
-                        .filter(access -> BACK_OFFICE.equals(access.channel())).findFirst()
-                        .map(access -> access.status().equals(channelStatus))
-                        .orElse(StatusCodes.ACTIVE.equals(channelStatus)))
-                .sorted(order).toList();
-        int from = (int) Math.min((long) matches.size(), ((long) page - 1) * pageSize);
-        return PagedResponse.of(matches.subList(from, Math.min(matches.size(), from + pageSize)), page, pageSize, matches.size(), totals);
     }
 
     @Transactional(readOnly = true)
@@ -96,29 +116,33 @@ public class StaffService {
 
     @Transactional(readOnly = true)
     public List<RoleCatalogueResponse> roleOptions() {
-        return roles.findByDeletedFalse().stream().map(role -> new RoleCatalogueResponse(role.getCode(), role.getName(),
-                role.getDescription(), isMerchantRole(role.getCode()) ? "MERCHANT" : "STAFF",
-                role.getPermissions().stream().map(Permission::getCode).sorted().toList()))
-                .sorted(Comparator.comparing(RoleCatalogueResponse::code)).toList();
+        return roles.findByDeletedFalse().stream().map(role -> RoleCatalogueResponse.builder()
+                        .code(role.getCode())
+                        .name(role.getName())
+                        .description(role.getDescription())
+                        .audience(isMerchantRole(role.getCode()) ? "MERCHANT" : "STAFF")
+                        .permissions(role.getPermissions().stream().map(Permission::getCode).sorted().toList())
+                        .build())
+                .sorted(Comparator.comparing(RoleCatalogueResponse::getCode)).toList();
     }
 
     @Transactional
     public StaffResponse create(StaffRequests.Create request, AccessSession actor) {
-        String username = request.username().trim().toLowerCase(Locale.ROOT);
-        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        String username = request.getUsername().trim().toLowerCase(Locale.ROOT);
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
         if (accounts.findByUsername(username).isPresent()) throw ValidationException.duplicate("username", "Username is already used.");
-        Optional<Person> phoneOwner = people.findFirstByPhoneNumberAndDeletedFalse(request.phoneNumber().trim());
+        Optional<Person> phoneOwner = people.findFirstByPhoneNumberAndDeletedFalse(request.getPhoneNumber().trim());
         Optional<Person> emailOwner = people.findFirstByEmailAndDeletedFalse(email);
         if (phoneOwner.isPresent() && (emailOwner.isEmpty() || !phoneOwner.get().getId().equals(emailOwner.get().getId()))) {
             throw ValidationException.field("phoneNumber", "Phone number belongs to another person.");
         }
         Person person = emailOwner.orElseGet(() -> {
             Person fresh = new Person();
-            fresh.setFirstName(request.firstName().trim());
-            fresh.setMiddleName(request.middleName());
-            fresh.setLastName(request.lastName().trim());
+            fresh.setFirstName(request.getFirstName().trim());
+            fresh.setMiddleName(request.getMiddleName());
+            fresh.setLastName(request.getLastName().trim());
             fresh.setEmail(email);
-            fresh.setPhoneNumber(request.phoneNumber().trim());
+            fresh.setPhoneNumber(request.getPhoneNumber().trim());
             return people.saveAndFlush(fresh);
         });
         if (accounts.findByUserTypeAndPersonId(STAFF, person.getId()).isPresent()) {
@@ -147,13 +171,13 @@ public class StaffService {
     public StaffResponse update(long id, StaffRequests.Update request, AccessSession actor) {
         UserAccount account = requireStaff(id);
         requireOtherUser(account, actor);
-        requireVersion(account, request.updatedAt());
+        requireVersion(account, request.getUpdatedAt());
         Person person = requirePerson(account);
-        if (request.firstName() != null) person.setFirstName(request.firstName().trim());
-        if (request.middleName() != null) person.setMiddleName(TextValues.trimOrNull(request.middleName()));
-        if (request.lastName() != null) person.setLastName(request.lastName().trim());
-        if (request.email() != null) person.setEmail(request.email().trim().toLowerCase(Locale.ROOT));
-        if (request.phoneNumber() != null) person.setPhoneNumber(request.phoneNumber().trim());
+        if (request.getFirstName() != null) person.setFirstName(request.getFirstName().trim());
+        if (request.getMiddleName() != null) person.setMiddleName(TextValues.trimOrNull(request.getMiddleName()));
+        if (request.getLastName() != null) person.setLastName(request.getLastName().trim());
+        if (request.getEmail() != null) person.setEmail(request.getEmail().trim().toLowerCase(Locale.ROOT));
+        if (request.getPhoneNumber() != null) person.setPhoneNumber(request.getPhoneNumber().trim());
         people.save(person);
         touch(account);
         record(AuditAction.STAFF_UPDATED, account, actor);
@@ -165,12 +189,12 @@ public class StaffService {
     public StaffResponse changeStatus(long id, StaffRequests.Status request, AccessSession actor) {
         UserAccount account = requireStaff(id);
         requireOtherUser(account, actor);
-        requireVersion(account, request.updatedAt());
-        if (!List.of(StatusCodes.ACTIVE, StatusCodes.SUSPENDED).contains(request.status())) {
+        requireVersion(account, request.getUpdatedAt());
+        if (!List.of(StatusCodes.ACTIVE, StatusCodes.SUSPENDED).contains(request.getStatus())) {
             throw ValidationException.field("status", "Use ACTIVE or SUSPENDED.");
         }
-        account.setStatus(request.status());
-        account.setStatusDescription(ReasonValidator.requireReason("reason", request.reason()));
+        account.setStatus(request.getStatus());
+        account.setStatusDescription(ReasonValidator.requireReason("reason", request.getReason()));
         touch(account);
         sessions.endAllSessions(id);
         record(AuditAction.STAFF_STATUS_CHANGED, account, actor);
@@ -215,21 +239,21 @@ public class StaffService {
     public StaffResponse setChannel(long id, StaffRequests.Channel request, AccessSession actor) {
         UserAccount account = requireStaff(id);
         requireOtherUser(account, actor);
-        if (!BACK_OFFICE.equals(request.channel())) throw ValidationException.field("channel", "Use BACK_OFFICE.");
-        if (!List.of(StatusCodes.ACTIVE, "BLOCKED").contains(request.status())) {
+        if (!BACK_OFFICE.equals(request.getChannel())) throw ValidationException.field("channel", "Use BACK_OFFICE.");
+        if (!List.of(StatusCodes.ACTIVE, "BLOCKED").contains(request.getStatus())) {
             throw ValidationException.field("status", "Use ACTIVE or BLOCKED.");
         }
         StaffChannelAccess access = channels.findByUserAccountIdAndChannel(id, BACK_OFFICE).orElseGet(StaffChannelAccess::new);
         access.setUserAccountId(id);
         access.setChannel(BACK_OFFICE);
-        access.setStatus(request.status());
-        access.setStatusDescription(ReasonValidator.requireReason("reason", request.reason()));
+        access.setStatus(request.getStatus());
+        access.setStatusDescription(ReasonValidator.requireReason("reason", request.getReason()));
         channels.save(access);
         touch(account);
         sessions.endAllSessions(id);
         record(AuditAction.STAFF_CHANNEL_CHANGED, account, actor);
         log.info("Staff channel changed: accountId={}, channel={}, status={}, actorId={}",
-                id, request.channel(), request.status(), actor.principalId());
+                id, request.getChannel(), request.getStatus(), actor.principalId());
         return toResponse(account);
     }
 
@@ -238,8 +262,8 @@ public class StaffService {
     public StaffResponse resetCredentials(long id, StaffRequests.ResetCredentials request, AccessSession actor) {
         UserAccount account = requireStaff(id);
         requireOtherUser(account, actor);
-        requireVersion(account, request.updatedAt());
-        String reason = ReasonValidator.requireReason("reason", request.reason());
+        requireVersion(account, request.getUpdatedAt());
+        String reason = ReasonValidator.requireReason("reason", request.getReason());
         if (!StatusCodes.ACTIVE.equals(account.getStatus())) {
             throw ValidationException.field("status", "Reactivate the account before resetting its credentials.");
         }
@@ -304,10 +328,28 @@ public class StaffService {
                 .entityId(account.getId()).newValues(Map.of("status", account.getStatus())).build());
     }
 
+    /** Staff account id -> the administrator who created it, in two queries for the whole list. */
+    private Map<Long, StaffResponse.Actor> creators(List<Long> accountIds) {
+        Map<Long, AuditLog> created = creations.firstByEntity(AuditEntityType.USER_ACCOUNT, accountIds, AuditAction.STAFF_CREATED);
+        Map<Long, String> names = directory.fullNames(created.values().stream().map(AuditLog::getUserAccountId).toList());
+        Map<Long, StaffResponse.Actor> creators = new java.util.HashMap<>();
+        created.forEach((accountId, row) -> creators.put(accountId,
+                StaffResponse.Actor.builder().id(row.getUserAccountId()).name(names.get(row.getUserAccountId()))
+                        .at(row.getCreatedAt()).build()));
+        return creators;
+    }
+
     private StaffResponse toResponse(UserAccount account) {
+        return toResponse(account, creators(List.of(account.getId())).get(account.getId()));
+    }
+
+    private StaffResponse toResponse(UserAccount account, StaffResponse.Actor createdBy) {
         Person person = requirePerson(account);
-        List<StaffResponse.Role> roleViews = globalRoles(account.getId()).stream()
+        List<RoleAssignment> active = globalRoles(account.getId());
+        List<StaffResponse.Role> roleViews = active.stream()
                 .map(row -> new StaffResponse.Role(row.getRole().getCode(), row.getRole().getName())).toList();
+        List<String> permissionCodes = active.stream().flatMap(row -> row.getRole().getPermissions().stream())
+                .map(Permission::getCode).distinct().sorted().toList();
         List<StaffResponse.Channel> access = channels.findByUserAccountId(account.getId()).stream()
                 .map(row -> new StaffResponse.Channel(row.getChannel(), row.getStatus(), row.getStatusDescription())).toList();
         String phone = person.getPhoneNumber();
@@ -322,8 +364,12 @@ public class StaffService {
                 .phoneNumberMasked(masked)
                 .status(account.getStatus())
                 .statusDescription(account.getStatusDescription())
+                .locked(lockout.isLocked(account.getId(), account.getUsername()))
+                .passwordChangeRequired(account.isPasswordChangeRequired())
                 .roles(roleViews)
+                .permissions(permissionCodes)
                 .channelAccess(access)
+                .createdBy(createdBy)
                 .createdAt(account.getCreatedAt())
                 .updatedAt(account.getUpdatedAt())
                 .build();

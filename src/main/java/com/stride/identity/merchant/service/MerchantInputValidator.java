@@ -31,7 +31,7 @@ class MerchantInputValidator {
     static void requireDistinctAddressTypes(final List<MerchantCaptureRequest.Address> addresses) {
         Set<String> seen = new HashSet<>();
         for (MerchantCaptureRequest.Address address : addresses) {
-            if (!MerchantReferenceCodes.ADDRESS_TYPES.contains(address.addressType()) || !seen.add(address.addressType())) {
+            if (!MerchantReferenceCodes.ADDRESS_TYPES.contains(address.getAddressType()) || !seen.add(address.getAddressType())) {
                 throw ValidationException.field("addresses", "Use each supported address type at most once.");
             }
         }
@@ -39,10 +39,10 @@ class MerchantInputValidator {
 
     /** @param fieldPrefix {@code ""} for a single person, {@code "people."} inside a capture request */
     static void requirePersonCodes(final String fieldPrefix, final MerchantCaptureRequest.Person person) {
-        if (!MerchantReferenceCodes.RELATIONSHIPS.contains(person.relationship())) {
+        if (!MerchantReferenceCodes.RELATIONSHIPS.contains(person.getRelationship())) {
             throw ValidationException.field(fieldPrefix + "relationship", "Choose a supported relationship.");
         }
-        if (person.idType() != null && !MerchantReferenceCodes.ID_TYPES.contains(person.idType())) {
+        if (person.getIdType() != null && !MerchantReferenceCodes.ID_TYPES.contains(person.getIdType())) {
             throw ValidationException.field(fieldPrefix + "idType", "Choose a supported ID type.");
         }
     }

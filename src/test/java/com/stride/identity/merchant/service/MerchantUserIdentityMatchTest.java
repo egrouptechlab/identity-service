@@ -37,8 +37,7 @@ class MerchantUserIdentityMatchTest {
                 mock(MerchantUserCredentialsNotifier.class), mock(AuditWriter.class), Clock.systemUTC(),
                 mock(AccountSessionControl.class), new MerchantUserMapper(), mock(com.stride.identity.platform.account.AccountLockoutReader.class),
                 mock(com.stride.identity.platform.audit.AuditLogRepository.class));
-        var request = new MerchantUserCreateRequest("Other", null, "User", "other@example.com",
-                "254700000000", null, List.of("MERCHANT_VIEWER"));
+        var request = MerchantUserCreateRequest.builder().firstName("Other").lastName("User").email("other@example.com").phoneNumber("254700000000").roles(List.of("MERCHANT_VIEWER")).build();
 
         assertThatThrownBy(() -> service.create(12L, request, null))
                 .isInstanceOf(ValidationException.class)

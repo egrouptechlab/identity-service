@@ -6,6 +6,8 @@ import com.stride.identity.shared.dto.ApiResponse;
 import com.stride.identity.shared.dto.PagedResponse;
 import com.stride.identity.shared.web.ApiResponses;
 import jakarta.validation.Valid;
+import java.time.Instant;
+import org.springframework.format.annotation.DateTimeFormat;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -34,11 +36,12 @@ public class StaffController {
     @PreAuthorize(Permissions.CAN_MANAGE_STAFF)
     public ResponseEntity<ApiResponse<PagedResponse<StaffResponse>>> list(
             @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "25") int pageSize,
-            @RequestParam(required = false) String search, @RequestParam(required = false) String status,
-            @RequestParam(name = "role_code", required = false) String roleCode,
-            @RequestParam(name = "channel_status", required = false) String channelStatus,
-            @RequestParam(defaultValue = "updated_at:desc") String sort) {
-        return ApiResponses.ok(staff.list(page, pageSize, search, status, roleCode, channelStatus, sort));
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+            @RequestParam(required = false) String search, @RequestParam(required = false) String status) {
+        return ApiResponses.ok(staff.list(StaffListFilter.builder().page(page).pageSize(pageSize).sort(sort)
+                .from(from).to(to).search(search).status(status).build()));
     }
 
     @GetMapping("/{id}")
@@ -70,7 +73,7 @@ public class StaffController {
     @PreAuthorize(Permissions.CAN_MANAGE_STAFF)
     public ResponseEntity<?> assignRole(@PathVariable long id, @Valid @RequestBody StaffRequests.Role body,
                                         @AuthenticationPrincipal AccessSession actor) {
-        return ApiResponses.ok(staff.assignRole(id, body.roleCode(), actor));
+        return ApiResponses.ok(staff.assignRole(id, body.getRoleCode(), actor));
     }
 
     @DeleteMapping("/{id}/roles/{roleCode}")

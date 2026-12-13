@@ -51,8 +51,7 @@ class MerchantDocumentServiceTest {
     }
 
     private static DocumentUploadRequest organisationDocument(final String mimeType) {
-        return new DocumentUploadRequest(DocumentOwnerType.ORGANISATION, null, "CR12", null,
-                new DocumentUploadRequest.FileReference(FILE_URL, mimeType, 182_334L));
+        return DocumentUploadRequest.builder().ownerType(DocumentOwnerType.ORGANISATION).documentType("CR12").file(DocumentUploadRequest.FileReference.builder().url(FILE_URL).mimeType(mimeType).sizeBytes(182_334L).build()).build();
     }
 
     @Test
