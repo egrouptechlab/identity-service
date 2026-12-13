@@ -61,8 +61,8 @@ public class MerchantCaptureService {
     @Transactional
     public MerchantProfileResponse create(final MerchantCaptureRequest request, final AccessSession actor) {
         validateCodes(request);
-        Country country = requireCountry("countryCode", request.countryCode());
-        requireUniqueRegistration(country, request.registrationNumber().trim());
+        Country country = requireCountry("countryCode", request.getCountryCode());
+        requireUniqueRegistration(country, request.getRegistrationNumber().trim());
 
         Instant now = DbTime.now(clock);
         Organisation merchant = saveMerchant(request, country, now);
@@ -74,9 +74,9 @@ public class MerchantCaptureService {
     }
 
     private static void validateCodes(final MerchantCaptureRequest request) {
-        MerchantInputValidator.requireOrganisationType("organisationType", request.organisationType());
-        MerchantInputValidator.requireDistinctAddressTypes(request.addresses());
-        request.people().forEach(person -> MerchantInputValidator.requirePersonCodes("people.", person));
+        MerchantInputValidator.requireOrganisationType("organisationType", request.getOrganisationType());
+        MerchantInputValidator.requireDistinctAddressTypes(request.getAddresses());
+        request.getPeople().forEach(person -> MerchantInputValidator.requirePersonCodes("people.", person));
     }
 
     private Country requireCountry(final String field, final String countryCode) {
@@ -104,17 +104,17 @@ public class MerchantCaptureService {
     }
 
     private void saveAddresses(final long merchantId, final MerchantCaptureRequest request) {
-        for (MerchantCaptureRequest.Address input : request.addresses()) {
-            Country country = requireCountry("addresses.country_code", input.countryCode());
+        for (MerchantCaptureRequest.Address input : request.getAddresses()) {
+            Country country = requireCountry("addresses.country_code", input.getCountryCode());
             addressRepository.save(addressMapper.toNewAddress(merchantId, input, country));
         }
     }
 
     private void savePeople(final long merchantId, final MerchantCaptureRequest request) {
         Set<String> personAndRelationshipPairs = new HashSet<>();
-        for (MerchantCaptureRequest.Person input : request.people()) {
-            Person person = personService.findOrCreate(personMapper.toNewPersonDetails(input), request.countryCode());
-            if (!personAndRelationshipPairs.add(person.getId() + ":" + input.relationship())) {
+        for (MerchantCaptureRequest.Person input : request.getPeople()) {
+            Person person = personService.findOrCreate(personMapper.toNewPersonDetails(input), request.getCountryCode());
+            if (!personAndRelationshipPairs.add(person.getId() + ":" + input.getRelationship())) {
                 throw ValidationException.field("people", "The same person and relationship was entered twice.");
             }
             organisationPersonRepository.save(personMapper.toNewPersonLink(merchantId, person, input));

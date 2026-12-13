@@ -55,7 +55,7 @@ class CustomerRegistrationServiceTest {
             account.setId(42L);
             return account;
         });
-        var result = service.register(new CustomerRegistrationRequest("Ann", "Lee", " Ann@Example.com ", "safe-password-123"));
+        var result = service.register(CustomerRegistrationRequest.builder().firstName("Ann").lastName("Lee").email(" Ann@Example.com ").password("safe-password-123").build());
 
         assertThat(result.accountId()).isEqualTo(42L);
         assertThat(result.status()).isEqualTo("PENDING");
@@ -69,7 +69,7 @@ class CustomerRegistrationServiceTest {
 
     @Test void refusesToClaimAnExistingPersonsIdentity() {
         when(people.findFirstByEmailAndDeletedFalse("ann@example.com")).thenReturn(Optional.of(new Person()));
-        assertThatThrownBy(() -> service.register(new CustomerRegistrationRequest("Ann", "Lee", "ann@example.com", "safe-password-123")))
+        assertThatThrownBy(() -> service.register(CustomerRegistrationRequest.builder().firstName("Ann").lastName("Lee").email("ann@example.com").password("safe-password-123").build()))
                 .isInstanceOf(ValidationException.class);
         verifyNoInteractions(communication);
     }

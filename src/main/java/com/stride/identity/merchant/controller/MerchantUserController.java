@@ -1,6 +1,7 @@
 package com.stride.identity.merchant.controller;
 
 import com.stride.identity.merchant.dto.MerchantUserCreateRequest;
+import com.stride.identity.merchant.dto.MerchantUserListFilter;
 import com.stride.identity.merchant.dto.MerchantUserListResponse;
 import com.stride.identity.merchant.dto.MerchantUserResponse;
 import com.stride.identity.merchant.dto.MerchantUserStatusRequest;
@@ -12,6 +13,8 @@ import com.stride.identity.shared.dto.ApiResponse;
 import com.stride.identity.platform.accesscontrol.Permissions;
 import com.stride.identity.shared.web.ApiResponses;
 import jakarta.validation.Valid;
+import java.time.Instant;
+import org.springframework.format.annotation.DateTimeFormat;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** A merchant's own portal users (ONB-09). {@code linkId} is the {@code organisation_user} row. */
@@ -35,8 +39,17 @@ public class MerchantUserController {
 
     @GetMapping
     @PreAuthorize(Permissions.CAN_LIST_MERCHANT_USER)
-    public ResponseEntity<ApiResponse<MerchantUserListResponse>> list(@PathVariable final long merchantId) {
-        return ApiResponses.ok(merchantUserService.list(merchantId));
+    public ResponseEntity<ApiResponse<MerchantUserListResponse>> list(
+            @PathVariable final long merchantId,
+            @RequestParam(defaultValue = "1") final int page,
+            @RequestParam(defaultValue = "25") final int pageSize,
+            @RequestParam(required = false) final String sort,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) final Instant from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) final Instant to,
+            @RequestParam(required = false) final String search,
+            @RequestParam(required = false) final String status) {
+        return ApiResponses.ok(merchantUserService.list(merchantId, MerchantUserListFilter.builder()
+                .page(page).pageSize(pageSize).sort(sort).from(from).to(to).search(search).status(status).build()));
     }
 
     @PostMapping

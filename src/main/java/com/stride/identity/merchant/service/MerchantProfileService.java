@@ -70,16 +70,10 @@ public class MerchantProfileService {
                 .collect(Collectors.toMap(KycDocument::getId, Function.identity()));
 
         return MerchantProfileResponse.builder()
-                .summary(summary(merchant, products))
-                .organisationType(merchant.getOrganisationType())
+                .summary(summary(merchant, products, actors.createdBy()))
                 .taxNumber(merchant.getTaxNumber())
-                .email(merchant.getEmail())
-                .phoneNumber(merchant.getPhoneNumber())
                 .website(merchant.getWebsite())
-                .statusDescription(merchant.getStatusDescription())
-                .kybStatusDescription(kybStatusDescription(products))
                 .kybDecidedBy(actors.kybDecidedBy())
-                .createdBy(actors.createdBy())
                 .addresses(addressRepository.findByOrganisationIdAndDeletedFalseOrderByIdAsc(merchantId).stream()
                         .map(addressMapper::toAddressResponse).toList())
                 .people(records.personLinks().stream().map(merchantPersonMapper::toPersonLinkResponse).toList())
@@ -91,16 +85,13 @@ public class MerchantProfileService {
     }
 
     /** The list row, with each feature's status description added. */
-    private MerchantRowResponse summary(final Organisation merchant, final List<OrganisationProduct> products) {
+    private MerchantRowResponse summary(final Organisation merchant, final List<OrganisationProduct> products,
+                                        final MerchantProfileResponse.Actor createdBy) {
         List<MerchantFeatureResponse> features = products.stream()
                 .filter(MerchantProducts::isFeature)
                 .map(merchantMapper::toFeatureDetailResponse)
                 .toList();
-        return listService.rowFor(merchant).toBuilder().features(features).build();
-    }
-
-    private static String kybStatusDescription(final List<OrganisationProduct> products) {
-        return MerchantProducts.findKyb(products).map(OrganisationProduct::getStatusDescription).orElse(null);
+        return listService.rowFor(merchant).toBuilder().features(features).createdBy(createdBy).build();
     }
 
     private Actors readActors(final long merchantId) {

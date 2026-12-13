@@ -10,7 +10,15 @@ import com.stride.identity.merchant.dto.MerchantListFilter;
 import com.stride.identity.merchant.dto.MerchantBoardResponse;
 import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.dto.MerchantRowResponse;
+import com.stride.identity.platform.account.AccountDirectory;
+import com.stride.identity.platform.audit.AuditAction;
+import com.stride.identity.platform.audit.AuditCreations;
+import com.stride.identity.platform.audit.AuditEntityType;
+import com.stride.identity.platform.audit.AuditLog;
 import com.stride.identity.platform.organisation.Organisation;
+import com.stride.identity.platform.organisation.OrganisationCount;
+import com.stride.identity.platform.organisation.OrganisationPersonRepository;
+import com.stride.identity.platform.organisation.OrganisationUserRepository;
 import com.stride.identity.platform.organisation.OrganisationProduct;
 import com.stride.identity.merchant.repository.KycDocumentRepository;
 import com.stride.identity.merchant.repository.OrganisationDocumentCount;
@@ -79,19 +87,28 @@ class MerchantListServiceTest {
     private OrganisationProductRepository organisationProductRepository;
     @Mock
     private KycDocumentRepository kycDocumentRepository;
+    @Mock
+    private OrganisationUserRepository organisationUserRepository;
+    @Mock
+    private OrganisationPersonRepository organisationPersonRepository;
+    @Mock
+    private AuditCreations auditCreations;
+    @Mock
+    private AccountDirectory accountDirectory;
 
     private MerchantListService service;
 
     @BeforeEach
     void setUp() {
         service = new MerchantListService(organisationRepository, organisationProductRepository, kycDocumentRepository,
-                new com.stride.identity.merchant.mapper.MerchantMapper());
+                new com.stride.identity.merchant.mapper.MerchantMapper(), organisationUserRepository, organisationPersonRepository,
+                auditCreations, accountDirectory);
         lenient().when(organisationRepository.count(ArgumentMatchers.<Specification<Organisation>>any())).thenReturn(0L);
     }
 
     private static MerchantListFilter filter(final String sortField, final boolean descending) {
-        return MerchantListFilter.builder().page(1).pageSize(25).sortField(sortField)
-                .sortDescending(descending).build();
+        return MerchantListFilter.builder().page(1).pageSize(25)
+                .sort(sortField + (descending ? ":desc" : ":asc")).build();
     }
 
     private static Organisation organisation(final long id) throws Exception {
@@ -151,7 +168,7 @@ class MerchantListServiceTest {
         assertThat(row.getEffectiveStatus()).isEqualTo(EffectiveStatus.ACTIVE.name());
         assertThat(row.getDocumentCount()).isEqualTo(5);
         assertThat(row.getFeatures()).hasSize(1);
-        assertThat(row.getFeatures().get(0).feature()).isEqualTo(MerchantFeature.COLLECTION);
+        assertThat(row.getFeatures().get(0).getFeature()).isEqualTo(MerchantFeature.COLLECTION);
         assertThat(row.getMerchantCode()).isNull();
     }
 
@@ -223,7 +240,8 @@ class MerchantListServiceTest {
         service.list(filter("trading_name", false));
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(organisationRepository).findAll(any(Specification.class), pageable.capture());
-        assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by("tradingName").ascending());
+        assertThat(pageable.getValue().getSort())
+                .isEqualTo(Sort.by("tradingName").ascending().and(Sort.by(Sort.Direction.DESC, "id")));
 
         assertThatThrownBy(() -> service.list(filter("not_a_field", false))).isInstanceOf(ValidationException.class);
     }
@@ -264,6 +282,76 @@ class MerchantListServiceTest {
             public long getDocumentCount() {
                 return count;
             }
+        };
+    }
+
+    @Test
+    @DisplayName("a row carries contact details, country name, status descriptions, people/user/review counts and who captured it")
+    void rowCarriesTheDetailsTablesFilterOn() throws Exception {
+        Organisation organisation = organisation(1L);
+        organisation.setOrganisationType("LIMITED_COMPANY");
+        organisation.setEmail("ops@acme.example");
+        organisation.setPhoneNumber("254700000001");
+        organisation.setStatusDescription("Active");
+        set(organisation.getCountry(), "name", "Kenya");
+        OrganisationProduct kyb = organisationProduct(1L, "psp", "MERCHANT", "PENDING");
+        kyb.setStatusDescription("Awaiting review");
+        when(organisationRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(organisation), PageRequest.of(0, 25), 1));
+        when(organisationProductRepository.findByOrganisationIdInAndDeletedFalse(List.of(1L))).thenReturn(List.of(kyb));
+        when(kycDocumentRepository.countByOrganisationIdIn(List.of(1L))).thenReturn(List.of(documentCount(1L, 3)));
+        when(kycDocumentRepository.countByOrganisationIdInAndStatus(List.of(1L), "UPLOADED")).thenReturn(List.of(documentCount(1L, 1)));
+        when(kycDocumentRepository.countLinkedPersonDocumentsByOrganisationIdInAndStatus(List.of(1L), "UPLOADED"))
+                .thenReturn(List.of(documentCount(1L, 1)));
+        when(organisationPersonRepository.countByOrganisationIdIn(List.of(1L))).thenReturn(List.of(organisationCount(1L, 2)));
+        when(organisationUserRepository.countByOrganisationIdIn(List.of(1L))).thenReturn(List.of(organisationCount(1L, 4)));
+        AuditLog created = new AuditLog();
+        created.setUserAccountId(7L);
+        created.setEntityId(1L);
+        created.setCreatedAt(Instant.parse("2026-03-10T09:00:00Z"));
+        when(auditCreations.firstByEntity(AuditEntityType.ORGANISATION, List.of(1L), AuditAction.MERCHANT_CREATED))
+                .thenReturn(java.util.Map.of(1L, created));
+        when(accountDirectory.fullNames(List.of(7L))).thenReturn(java.util.Map.of(7L, "Ann Officer"));
+
+        MerchantRowResponse row = service.list(filter("created_at", true)).items().getFirst();
+
+        assertThat(row.getOrganisationType()).isEqualTo("LIMITED_COMPANY");
+        assertThat(row.getEmail()).isEqualTo("ops@acme.example");
+        assertThat(row.getPhoneNumber()).isEqualTo("254700000001");
+        assertThat(row.getCountryName()).isEqualTo("Kenya");
+        assertThat(row.getStatusDescription()).isEqualTo("Active");
+        assertThat(row.getKybStatusDescription()).isEqualTo("Awaiting review");
+        assertThat(row.getDocumentCount()).isEqualTo(3);
+        assertThat(row.getDocumentsAwaitingReview()).isEqualTo(2);
+        assertThat(row.getPeopleCount()).isEqualTo(2);
+        assertThat(row.getUserCount()).isEqualTo(4);
+        assertThat(row.getCreatedBy()).isEqualTo(MerchantProfileResponse.Actor.builder().id(7L).name("Ann Officer").at(Instant.parse("2026-03-10T09:00:00Z")).build());
+    }
+
+    @Test
+    @DisplayName("the profile shows each summary field once at the top level")
+    void profileHasNoDuplicateKeys() throws Exception {
+        MerchantRowResponse row = MerchantRowResponse.builder().id(1L).email("ops@acme.example").organisationType("LIMITED_COMPANY")
+                .createdBy(MerchantProfileResponse.Actor.builder().id(7L).name("Ann Officer").at(Instant.parse("2026-03-10T09:00:00Z")).build()).build();
+        String json = new ObjectMapper().findAndRegisterModules()
+                .writeValueAsString(MerchantProfileResponse.builder().summary(row).taxNumber("P051").build());
+
+        assertThat(json.split("\"email\"", -1)).hasSize(2);
+        assertThat(json.split("\"createdBy\"", -1)).hasSize(2);
+        assertThat(json).contains("\"taxNumber\":\"P051\"", "\"organisationType\":\"LIMITED_COMPANY\"");
+    }
+
+    @Test
+    @DisplayName("sorting is limited to indexed columns: legal_name is a 422 before any query")
+    void refusesUnindexedSorts() {
+        assertThatThrownBy(() -> service.list(filter("legal_name", false))).isInstanceOf(ValidationException.class);
+        verify(organisationRepository, org.mockito.Mockito.never()).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    private static OrganisationCount organisationCount(final long organisationId, final long total) {
+        return new OrganisationCount() {
+            public Long getOrganisationId() { return organisationId; }
+            public long getTotal() { return total; }
         };
     }
 }

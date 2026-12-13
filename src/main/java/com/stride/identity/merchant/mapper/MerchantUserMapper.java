@@ -27,11 +27,11 @@ public class MerchantUserMapper {
     /** @param email already trimmed and in lower case */
     public Person toNewPerson(final MerchantUserCreateRequest request, final String email) {
         Person person = new Person();
-        person.setFirstName(request.firstName().trim());
-        person.setMiddleName(TextValues.trimOrNull(request.middleName()));
-        person.setLastName(request.lastName().trim());
+        person.setFirstName(request.getFirstName().trim());
+        person.setMiddleName(TextValues.trimOrNull(request.getMiddleName()));
+        person.setLastName(request.getLastName().trim());
         person.setEmail(email);
-        person.setPhoneNumber(TextValues.trimOrNull(request.phoneNumber()));
+        person.setPhoneNumber(TextValues.trimOrNull(request.getPhoneNumber()));
         return person;
     }
 
@@ -77,12 +77,14 @@ public class MerchantUserMapper {
      * @param beneficialOwner  whether the person is linked to the merchant as a beneficial owner
      */
     public MerchantUserResponse toUserResponse(final OrganisationUser link, final UserAccount account, final Person person,
-                                               final List<String> roleCodes, final boolean beneficialOwner,
-                                               final boolean locked, final MerchantUserResponse.CreatedBy createdBy) {
+                                               final List<String> roleCodes, final List<String> permissionCodes,
+                                               final boolean beneficialOwner, final boolean locked,
+                                               final MerchantUserResponse.CreatedBy createdBy) {
         return MerchantUserResponse.builder()
                 .id(link.getId())
                 .userAccountId(account.getId())
                 .personId(person.getId())
+                .username(account.getUsername())
                 .firstName(person.getFirstName())
                 .middleName(person.getMiddleName())
                 .lastName(person.getLastName())
@@ -92,11 +94,13 @@ public class MerchantUserMapper {
                 .status(link.getStatus())
                 .statusDescription(link.getStatusDescription())
                 .accountStatus(account.getStatus())
+                .accountStatusDescription(account.getStatusDescription())
                 .locked(locked)
                 .passwordChangeRequired(account.isPasswordChangeRequired())
                 .owner(beneficialOwner)
                 .createdBy(createdBy)
                 .roles(roleCodes)
+                .permissions(permissionCodes)
                 .createdAt(link.getCreatedAt())
                 .updatedAt(link.getUpdatedAt())
                 .build();

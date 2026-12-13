@@ -56,8 +56,8 @@ public class MerchantCheckService {
     @Transactional
     public MerchantProfileResponse record(final long merchantId, final KybCheckRequest request, final AccessSession actor) {
         merchantLookup.require(merchantId);
-        requireSubjectBelongsToMerchant(merchantId, request.subjectType(), request.subjectId());
-        CheckResult result = switch (request.mode()) {
+        requireSubjectBelongsToMerchant(merchantId, request.getSubjectType(), request.getSubjectId());
+        CheckResult result = switch (request.getMode()) {
             case KybCheckCodes.MANUAL -> manualResult(request);
             case KybCheckCodes.RUN -> providerResult(request);
             default -> throw ValidationException.field("mode", "Use " + KybCheckCodes.MANUAL + " or " + KybCheckCodes.RUN + ".");
@@ -93,18 +93,18 @@ public class MerchantCheckService {
     }
 
     private static CheckResult manualResult(final KybCheckRequest request) {
-        if (!KybCheckCodes.RESULTS.contains(request.result())) {
+        if (!KybCheckCodes.RESULTS.contains(request.getResult())) {
             throw ValidationException.field("result", "Choose a check result.");
         }
-        String note = ReasonValidator.requireReason("note", request.note());
-        return new CheckResult(KybCheckCodes.MANUAL, request.result(), note);
+        String note = ReasonValidator.requireReason("note", request.getNote());
+        return new CheckResult(KybCheckCodes.MANUAL, request.getResult(), note);
     }
 
     private CheckResult providerResult(final KybCheckRequest request) {
-        if (request.result() != null || request.note() != null) {
+        if (request.getResult() != null || request.getNote() != null) {
             throw ValidationException.field("mode", "Leave result and note empty when running a provider check.");
         }
-        CheckOutcome outcome = checkProvider.run(request.subjectType(), request.subjectId());
+        CheckOutcome outcome = checkProvider.run(request.getSubjectType(), request.getSubjectId());
         if (!KybCheckCodes.RESULTS.contains(outcome.result())) {
             throw new IllegalStateException("Check provider returned an unknown result");
         }

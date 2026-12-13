@@ -4,7 +4,9 @@ import com.stride.identity.merchant.model.MerchantFeature;
 
 import com.stride.identity.merchant.dto.MerchantCaptureRequest;
 import com.stride.identity.merchant.dto.MerchantFeatureResponse;
+import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.dto.MerchantRowResponse;
+import com.stride.identity.merchant.model.MerchantRowCounts;
 import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.organisation.OrganisationProduct;
@@ -27,14 +29,14 @@ public class MerchantMapper {
     /** A new merchant, {@code PENDING} until KYB is approved. */
     public Organisation toNewMerchant(final MerchantCaptureRequest request, final Country country, final Instant now) {
         Organisation merchant = new Organisation();
-        merchant.setLegalName(request.legalName().trim());
-        merchant.setTradingName(request.tradingName().trim());
-        merchant.setOrganisationType(request.organisationType());
-        merchant.setRegistrationNumber(request.registrationNumber().trim());
-        merchant.setTaxNumber(TextValues.trimOrNull(request.taxNumber()));
-        merchant.setEmail(TextValues.lowerCaseOrNull(request.email()));
-        merchant.setPhoneNumber(TextValues.trimOrNull(request.phoneNumber()));
-        merchant.setWebsite(TextValues.trimOrNull(request.website()));
+        merchant.setLegalName(request.getLegalName().trim());
+        merchant.setTradingName(request.getTradingName().trim());
+        merchant.setOrganisationType(request.getOrganisationType());
+        merchant.setRegistrationNumber(request.getRegistrationNumber().trim());
+        merchant.setTaxNumber(TextValues.trimOrNull(request.getTaxNumber()));
+        merchant.setEmail(TextValues.lowerCaseOrNull(request.getEmail()));
+        merchant.setPhoneNumber(TextValues.trimOrNull(request.getPhoneNumber()));
+        merchant.setWebsite(TextValues.trimOrNull(request.getWebsite()));
         merchant.setCountry(country);
         merchant.setStatus(StatusCodes.PENDING);
         merchant.setCreatedAt(now);
@@ -59,22 +61,32 @@ public class MerchantMapper {
      * @param stage           the derived onboarding stage
      * @param effectiveStatus the derived effective status
      */
-    public MerchantRowResponse toMerchantRowResponse(final Organisation merchant, final String kybStatus, final String stage,
+    public MerchantRowResponse toMerchantRowResponse(final Organisation merchant, final OrganisationProduct kyb, final String stage,
                                            final String effectiveStatus, final List<MerchantFeatureResponse> features,
-                                           final long documentCount) {
+                                           final MerchantRowCounts counts, final MerchantProfileResponse.Actor createdBy) {
         return MerchantRowResponse.builder()
                 .id(merchant.getId())
                 .legalName(merchant.getLegalName())
                 .tradingName(merchant.getTradingName())
                 .registrationNumber(merchant.getRegistrationNumber())
+                .organisationType(merchant.getOrganisationType())
+                .email(merchant.getEmail())
+                .phoneNumber(merchant.getPhoneNumber())
                 .countryCode(merchant.getCountry().getCountryCode())
+                .countryName(merchant.getCountry().getName())
                 .merchantCode(null)
                 .status(merchant.getStatus())
-                .kybStatus(kybStatus)
+                .statusDescription(merchant.getStatusDescription())
+                .kybStatus(kyb == null ? StatusCodes.PENDING : kyb.getStatus())
+                .kybStatusDescription(kyb == null ? null : kyb.getStatusDescription())
                 .stage(stage)
                 .effectiveStatus(effectiveStatus)
                 .features(features)
-                .documentCount(documentCount)
+                .documentCount(counts.getDocuments())
+                .documentsAwaitingReview(counts.getDocumentsAwaitingReview())
+                .peopleCount(counts.getPeople())
+                .userCount(counts.getUsers())
+                .createdBy(createdBy)
                 .createdAt(merchant.getCreatedAt())
                 .updatedAt(merchant.getUpdatedAt())
                 .build();
@@ -82,12 +94,13 @@ public class MerchantMapper {
 
     /** A feature as the list shows it: code and status only. */
     public MerchantFeatureResponse toFeatureSummaryResponse(final OrganisationProduct feature) {
-        return new MerchantFeatureResponse(featureOf(feature), feature.getStatus());
+        return MerchantFeatureResponse.builder().feature(featureOf(feature)).status(feature.getStatus()).build();
     }
 
     /** A feature as the profile shows it, with its status description. */
     public MerchantFeatureResponse toFeatureDetailResponse(final OrganisationProduct feature) {
-        return new MerchantFeatureResponse(featureOf(feature), feature.getStatus(), feature.getStatusDescription(), false);
+        return MerchantFeatureResponse.builder().feature(featureOf(feature)).status(feature.getStatus())
+                .statusDescription(feature.getStatusDescription()).synced(false).build();
     }
 
     /** The API's feature name ({@code COLLECTION}) for a row stored under its product code ({@code PSP_COLLECTION}). */

@@ -58,7 +58,7 @@ class KybDecisionServiceTest {
 
     private void creator(long id) {
         when(auditReader.profileActors(12L)).thenReturn(List.of(new AuditActor("MERCHANT_CREATED",
-                new MerchantProfileResponse.Actor(id, "Creator", version))));
+                MerchantProfileResponse.Actor.builder().id(id).name("Creator").at(version).build())));
     }
 
     @Test

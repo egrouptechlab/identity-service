@@ -21,8 +21,10 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 /**
- * Authentication and authorization: one stateless chain for {@code /merchants/**} and one for
- * {@code /identity/**}, both authenticating with {@link HeaderAuthFilter}.
+ * Authentication and authorization: one stateless chain per route prefix ({@code /merchants/**},
+ * {@code /identity/**}, {@code /staff/**}, {@code /roles}, {@code /audit-logs/**}), each
+ * authenticating with {@link HeaderAuthFilter}. A new prefix needs its own chain, or its routes
+ * reach the controller unauthenticated.
  *
  * <p>Fine-grained permission checks are {@code @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)}
  * on each controller method (the spec's Notes column names the code per route), not a centralised
@@ -37,6 +39,7 @@ public class SecurityConfig {
     private static final String IDENTITY_ROUTES = "/identity/**";
     private static final String STAFF_ROUTES = "/staff/**";
     private static final String ROLE_ROUTES = "/roles";
+    private static final String AUDIT_ROUTES = "/audit-logs/**";
     private static final String[] PUBLIC_ONBOARDING_ROUTES = {};
     private static final String[] PUBLIC_IDENTITY_ROUTES = {"/identity/auth/login", "/identity/auth/refresh",
             "/identity/auth/client-token",
@@ -80,6 +83,14 @@ public class SecurityConfig {
     public SecurityFilterChain roleFilterChain(final HttpSecurity httpSecurity, final HeaderAuthFilter headerAuthFilter,
                                                final ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, ROLE_ROUTES, new String[0], headerAuthFilter, objectMapper);
+    }
+
+    /** {@code /audit-logs/**}: the read-only audit log; every route needs a session and {@code psp.audit.view}. */
+    @Bean
+    @Order(5)
+    public SecurityFilterChain auditFilterChain(final HttpSecurity httpSecurity, final HeaderAuthFilter headerAuthFilter,
+                                                final ObjectMapper objectMapper) throws Exception {
+        return buildChain(httpSecurity, AUDIT_ROUTES, new String[0], headerAuthFilter, objectMapper);
     }
 
     /**

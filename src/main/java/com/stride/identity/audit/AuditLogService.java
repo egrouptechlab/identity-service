@@ -1,0 +1,146 @@
+package com.stride.identity.audit;
+
+import com.stride.identity.platform.account.AccountDirectory;
+import com.stride.identity.platform.account.ApiClient;
+import com.stride.identity.platform.account.ApiClientRepository;
+import com.stride.identity.platform.audit.AuditAction;
+import com.stride.identity.platform.audit.AuditEntityType;
+import com.stride.identity.platform.audit.AuditLog;
+import com.stride.identity.platform.audit.AuditLogRepository;
+import com.stride.identity.platform.organisation.Organisation;
+import com.stride.identity.platform.organisation.OrganisationRepository;
+import com.stride.identity.shared.dto.PagedResponse;
+import com.stride.identity.shared.exception.NotFoundException;
+import jakarta.persistence.criteria.Predicate;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Reads the audit log: rows are filtered by indexed columns and paged in SQL, newest first by
+ * default, and returned as stored with the actor, API client and merchant names resolved once per
+ * page.
+ *
+ * <p>{@code totals} are over the whole log, not the filtered set, so the stat tiles stay stable
+ * while filtering: {@code all}, {@code today} and {@code last7Days}, with days in
+ * {@code Africa/Nairobi}.</p>
+ */
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class AuditLogService {
+
+    static final String DEFAULT_SORT = "created_at:desc";
+    static final ZoneId NAIROBI = ZoneId.of("Africa/Nairobi");
+    private static final Map<String, String> SORT_PROPERTIES = Map.of(
+            "created_at", "createdAt",
+            "action", "action",
+            "id", "id");
+
+    private final AuditLogRepository auditLogs;
+    private final AccountDirectory accountDirectory;
+    private final ApiClientRepository apiClients;
+    private final OrganisationRepository organisations;
+    private final Clock clock;
+
+    public PagedResponse<AuditLogResponse> list(final AuditLogFilter filter) {
+        filter.validate();
+        Page<AuditLog> page = auditLogs.findAll(specification(filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
+        return PagedResponse.of(toResponses(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(), totals());
+    }
+
+    public AuditLogResponse get(final long id) {
+        return auditLogs.findById(id)
+                .map(row -> toResponses(List.of(row)).getFirst())
+                .orElseThrow(() -> new NotFoundException("Audit entry not found."));
+    }
+
+    public AuditLogOptionsResponse options() {
+        return AuditLogOptionsResponse.builder()
+                .actions(Arrays.stream(AuditAction.values()).map(Enum::name).sorted().toList())
+                .entityTypes(List.of(AuditEntityType.COUNTRY, AuditEntityType.CURRENCY, AuditEntityType.ORGANISATION,
+                        AuditEntityType.ORGANISATION_USER, AuditEntityType.USER_ACCOUNT))
+                .build();
+    }
+
+    private Map<String, Long> totals() {
+        LocalDate today = LocalDate.now(clock.withZone(NAIROBI));
+        Map<String, Long> totals = new LinkedHashMap<>();
+        totals.put("all", auditLogs.count());
+        totals.put("today", auditLogs.countByCreatedAtGreaterThanEqual(today.atStartOfDay(NAIROBI).toInstant()));
+        totals.put("last7Days", auditLogs.countByCreatedAtGreaterThanEqual(today.minusDays(6).atStartOfDay(NAIROBI).toInstant()));
+        return totals;
+    }
+
+    private static Specification<AuditLog> specification(final AuditLogFilter filter) {
+        return (row, criteriaQuery, criteria) -> {
+            List<Predicate> conditions = new ArrayList<>();
+            if (filter.getUserAccountId() != null) conditions.add(criteria.equal(row.get("userAccountId"), filter.getUserAccountId()));
+            if (filter.getApiClientId() != null) conditions.add(criteria.equal(row.get("apiClientId"), filter.getApiClientId()));
+            if (filter.getOrganisationId() != null) conditions.add(criteria.equal(row.get("organisationId"), filter.getOrganisationId()));
+            if (hasText(filter.getAction())) conditions.add(criteria.equal(row.get("action"), filter.getAction().trim()));
+            if (hasText(filter.getEntityType())) conditions.add(criteria.equal(row.get("entityType"), filter.getEntityType().trim()));
+            if (filter.getEntityId() != null) conditions.add(criteria.equal(row.get("entityId"), filter.getEntityId()));
+            if (filter.getFrom() != null) conditions.add(criteria.greaterThanOrEqualTo(row.get("createdAt"), filter.getFrom()));
+            if (filter.getTo() != null) conditions.add(criteria.lessThan(row.get("createdAt"), filter.getTo()));
+            return criteria.and(conditions.toArray(Predicate[]::new));
+        };
+    }
+
+    private List<AuditLogResponse> toResponses(final List<AuditLog> rows) {
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, String> userNames = accountDirectory.fullNames(rows.stream().map(AuditLog::getUserAccountId).toList());
+        Map<Long, String> clientNames = apiClients.findAllById(distinct(rows, AuditLog::getApiClientId)).stream()
+                .collect(Collectors.toMap(ApiClient::getId, ApiClient::getName));
+        Map<Long, String> merchantNames = organisations.findAllById(distinct(rows, AuditLog::getOrganisationId)).stream()
+                .collect(Collectors.toMap(Organisation::getId, Organisation::getTradingName));
+        return rows.stream().map(row -> AuditLogResponse.builder()
+                        .id(row.getId())
+                        .actorType(row.getUserAccountId() != null ? "USER" : row.getApiClientId() != null ? "API_CLIENT" : "SYSTEM")
+                        .userAccountId(row.getUserAccountId())
+                        .userName(lookup(userNames, row.getUserAccountId()))
+                        .apiClientId(row.getApiClientId())
+                        .apiClientName(lookup(clientNames, row.getApiClientId()))
+                        .organisationId(row.getOrganisationId())
+                        .organisationName(lookup(merchantNames, row.getOrganisationId()))
+                        .productId(row.getProductId())
+                        .channel(row.getChannel())
+                        .action(row.getAction())
+                        .entityType(row.getEntityType())
+                        .entityId(row.getEntityId())
+                        .oldValues(row.getOldValues())
+                        .newValues(row.getNewValues())
+                        .ipAddress(row.getIpAddress())
+                        .userAgent(row.getUserAgent())
+                        .createdAt(row.getCreatedAt())
+                        .build())
+                .toList();
+    }
+
+    private static List<Long> distinct(final List<AuditLog> rows, final Function<AuditLog, Long> id) {
+        return rows.stream().map(id).filter(Objects::nonNull).distinct().toList();
+    }
+
+    private static String lookup(final Map<Long, String> names, final Long id) {
+        return id == null ? null : names.get(id);
+    }
+
+    private static boolean hasText(final String value) {
+        return value != null && !value.isBlank();
+    }
+}

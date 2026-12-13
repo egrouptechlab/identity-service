@@ -1,6 +1,7 @@
 package com.stride.identity.merchant.service;
 
 import com.stride.identity.merchant.dto.MerchantUserCreateRequest;
+import com.stride.identity.merchant.dto.MerchantUserListFilter;
 import com.stride.identity.merchant.dto.MerchantUserListResponse;
 import com.stride.identity.merchant.dto.MerchantUserResponse;
 import com.stride.identity.merchant.dto.MerchantUserStatusRequest;
@@ -8,9 +9,15 @@ import com.stride.identity.merchant.dto.MerchantUserUpdateRequest;
 import com.stride.identity.merchant.dto.RoleOptionResponse;
 
 import com.stride.identity.merchant.mapper.MerchantUserMapper;
+import com.stride.identity.merchant.repository.MerchantUserSpecifications;
+import com.stride.identity.shared.dto.StatusCount;
+import org.springframework.data.domain.Page;
 import com.stride.identity.merchant.model.MerchantAccessCodes;
 import com.stride.identity.platform.organisation.OrganisationUser;
+import com.stride.identity.platform.accesscontrol.Permission;
 import com.stride.identity.platform.accesscontrol.Role;
+import com.stride.identity.platform.accesscontrol.RoleAssignment;
+import com.stride.identity.platform.audit.AuditLog;
 import com.stride.identity.merchant.model.StatusAction;
 import com.stride.identity.platform.account.AccountSessionControl;
 import com.stride.identity.platform.account.UserAccount;
@@ -41,10 +48,15 @@ import com.stride.identity.shared.util.TextValues;
 import com.stride.identity.shared.validation.ReasonValidator;
 import java.time.Clock;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -60,6 +72,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class MerchantUserService {
 
     private static final String USER_NOT_FOUND = "User not found.";
+    static final String DEFAULT_SORT = "created_at:asc";
+    private static final Map<String, String> SORT_PROPERTIES = Map.of(
+            "created_at", "createdAt",
+            "updated_at", "updatedAt",
+            "status", "status");
     /** Long enough to clear {@code PasswordChangeService}'s minimum with margin. */
     private static final int INITIAL_PASSWORD_LENGTH = 16;
 
@@ -81,11 +98,31 @@ public class MerchantUserService {
 
     @Transactional(readOnly = true)
     public MerchantUserListResponse list(final long merchantId) {
+        return list(merchantId, MerchantUserListFilter.builder().build());
+    }
+
+    /**
+     * One page of the merchant's users, filtered and sorted in SQL, with totals by membership
+     * status over all of them. Ownership and creators are loaded once for the page, not per user.
+     */
+    @Transactional(readOnly = true)
+    public MerchantUserListResponse list(final long merchantId, final MerchantUserListFilter filter) {
         merchantLookup.require(merchantId);
-        List<MerchantUserResponse> users = organisationUserRepository.findByOrganisationIdAndDeletedFalseOrderById(merchantId).stream()
-                .map(link -> toResponse(merchantId, link))
-                .toList();
-        return new MerchantUserListResponse(users, roleOptions());
+        filter.validate();
+        Page<OrganisationUser> page = organisationUserRepository.findAll(
+                MerchantUserSpecifications.forMerchant(merchantId, filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
+        List<OrganisationUser> links = page.getContent();
+        Set<Long> ownerPersonIds = links.isEmpty() ? Set.of() : beneficialOwnerPersonIds(merchantId);
+        Map<Long, MerchantUserResponse.CreatedBy> creators = creators(links.stream().map(OrganisationUser::getId).toList());
+        return MerchantUserListResponse.builder()
+                .items(links.stream().map(link -> toResponse(merchantId, link, ownerPersonIds, creators.get(link.getId()))).toList())
+                .page(filter.getPage())
+                .pageSize(filter.getPageSize())
+                .totalItems(page.getTotalElements())
+                .totalPages(page.getTotalPages())
+                .totals(StatusCount.toTotals(organisationUserRepository.countByStatus(merchantId)))
+                .roles(roleOptions())
+                .build();
     }
 
     /**
@@ -96,11 +133,11 @@ public class MerchantUserService {
     @Transactional
     public MerchantUserResponse create(final long merchantId, final MerchantUserCreateRequest request, final AccessSession actor) {
         merchantLookup.require(merchantId);
-        List<Role> roles = resolveRoles(request.roles());
-        String email = TextValues.lowerCaseOrNull(request.email());
+        List<Role> roles = resolveRoles(request.getRoles());
+        String email = TextValues.lowerCaseOrNull(request.getEmail());
         Person person = findOrCreatePerson(request, email);
         UserAccount account = findOrCreateAccount(merchantId, person, email);
-        OrganisationUser link = createLink(merchantId, account, request.jobTitle());
+        OrganisationUser link = createLink(merchantId, account, request.getJobTitle());
         replaceRoles(merchantId, account.getId(), roles);
         recordAudit(AuditAction.MERCHANT_USER_CREATED, merchantId, link.getId(), actor,
                 Map.of(AuditFields.USER_ACCOUNT_ID, account.getId(), AuditFields.STATUS, StatusCodes.ACTIVE));
@@ -204,7 +241,7 @@ public class MerchantUserService {
     }
 
     private Person findOrCreatePerson(final MerchantUserCreateRequest request, final String email) {
-        String phone = TextValues.trimOrNull(request.phoneNumber());
+        String phone = TextValues.trimOrNull(request.getPhoneNumber());
         Optional<Person> byEmail = personRepository.findFirstByEmailAndDeletedFalse(email);
         Optional<Person> byPhone = phone == null ? Optional.empty() : personRepository.findFirstByPhoneNumberAndDeletedFalse(phone);
         if (byPhone.isPresent() && (byEmail.isEmpty() || !byEmail.get().getId().equals(byPhone.get().getId()))) {
@@ -273,16 +310,50 @@ public class MerchantUserService {
     }
 
     private MerchantUserResponse toResponse(final long merchantId, final OrganisationUser link) {
+        return toResponse(merchantId, link, beneficialOwnerPersonIds(merchantId), createdBy(link));
+    }
+
+    private MerchantUserResponse toResponse(final long merchantId, final OrganisationUser link, final Set<Long> ownerPersonIds,
+                                            final MerchantUserResponse.CreatedBy createdBy) {
         UserAccount account = requireAccount(link.getUserAccountId());
         Person person = personRepository.findByIdAndDeletedFalse(account.getPersonId())
                 .orElseThrow(() -> new NotFoundException("Person not found."));
-        List<String> roleCodes = roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(account.getId(), merchantId).stream()
-                .map(assignment -> assignment.getRole().getCode())
-                .sorted()
-                .toList();
-        return merchantUserMapper.toUserResponse(link, account, person, roleCodes,
-                isBeneficialOwner(merchantId, person.getId()),
-                signInLockout.isLocked(account.getId(), account.getUsername()), createdBy(link));
+        List<RoleAssignment> assignments = roleAssignmentRepository
+                .findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(account.getId(), merchantId);
+        List<String> roleCodes = assignments.stream().map(assignment -> assignment.getRole().getCode()).sorted().toList();
+        List<String> permissionCodes = assignments.stream()
+                .flatMap(assignment -> assignment.getRole().getPermissions().stream())
+                .map(Permission::getCode).distinct().sorted().toList();
+        return merchantUserMapper.toUserResponse(link, account, person, roleCodes, permissionCodes,
+                ownerPersonIds.contains(person.getId()),
+                signInLockout.isLocked(account.getId(), account.getUsername()), createdBy);
+    }
+
+    /** Organisation user link id -> who created it, in three queries for the whole list. */
+    private Map<Long, MerchantUserResponse.CreatedBy> creators(final List<Long> linkIds) {
+        Map<Long, MerchantUserResponse.CreatedBy> creators = new HashMap<>();
+        if (linkIds.isEmpty()) {
+            return creators;
+        }
+        Map<Long, AuditLog> created = new HashMap<>();
+        auditLogs.findByEntityTypeAndEntityIdInAndActionOrderByCreatedAtAscIdAsc(
+                        AuditEntityType.ORGANISATION_USER, linkIds, AuditAction.MERCHANT_USER_CREATED.name())
+                .forEach(row -> created.putIfAbsent(row.getEntityId(), row));
+        Map<Long, UserAccount> actors = userAccountRepository.findAllById(created.values().stream()
+                        .map(AuditLog::getUserAccountId).filter(Objects::nonNull).distinct().toList()).stream()
+                .collect(Collectors.toMap(UserAccount::getId, Function.identity()));
+        Map<Long, Person> actorPeople = personRepository.findAllById(actors.values().stream()
+                        .map(UserAccount::getPersonId).filter(Objects::nonNull).distinct().toList()).stream()
+                .collect(Collectors.toMap(Person::getId, Function.identity()));
+        created.forEach((linkId, row) -> {
+            UserAccount actor = actors.get(row.getUserAccountId());
+            Person person = actor == null ? null : actorPeople.get(actor.getPersonId());
+            if (person != null) {
+                creators.put(linkId, new MerchantUserResponse.CreatedBy(actor.getId(),
+                        person.getFirstName() + " " + person.getLastName(), row.getCreatedAt()));
+            }
+        });
+        return creators;
     }
 
     private MerchantUserResponse.CreatedBy createdBy(final OrganisationUser link) {
@@ -302,10 +373,11 @@ public class MerchantUserService {
         }
     }
 
-    private boolean isBeneficialOwner(final long merchantId, final long personId) {
+    private Set<Long> beneficialOwnerPersonIds(final long merchantId) {
         return organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(merchantId).stream()
-                .anyMatch(link -> link.getPerson().getId().equals(personId)
-                        && MerchantReferenceCodes.BENEFICIAL_OWNER.equals(link.getRelationship()));
+                .filter(link -> MerchantReferenceCodes.BENEFICIAL_OWNER.equals(link.getRelationship()))
+                .map(link -> link.getPerson().getId())
+                .collect(Collectors.toSet());
     }
 
     private UserAccount requireAccount(final long userAccountId) {

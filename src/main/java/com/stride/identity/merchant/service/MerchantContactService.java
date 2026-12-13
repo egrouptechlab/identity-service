@@ -50,11 +50,11 @@ public class MerchantContactService {
     @Transactional
     public MerchantProfileResponse saveAddress(final long merchantId, final MerchantCaptureRequest.Address input, final AccessSession actor) {
         Organisation merchant = merchantLookup.require(merchantId);
-        MerchantInputValidator.requireAddressType("addressType", input.addressType());
-        Country country = countryRepository.findByCountryCodeAndDeletedFalse(input.countryCode())
+        MerchantInputValidator.requireAddressType("addressType", input.getAddressType());
+        Country country = countryRepository.findByCountryCodeAndDeletedFalse(input.getCountryCode())
                 .orElseThrow(() -> ValidationException.field("countryCode", "Choose a supported country."));
 
-        removeAddressesOfType(merchantId, input.addressType());
+        removeAddressesOfType(merchantId, input.getAddressType());
         OrganisationAddress address = addressRepository.saveAndFlush(addressMapper.toNewAddress(merchantId, input, country));
         markUpdated(merchant);
         recordAudit(AuditAction.ADDRESS_SAVED, merchantId, address.getId(), actor);
@@ -66,7 +66,7 @@ public class MerchantContactService {
         Organisation merchant = merchantLookup.require(merchantId);
         MerchantInputValidator.requirePersonCodes("", input);
         Person person = personService.findOrCreate(personMapper.toNewPersonDetails(input), merchant.getCountry().getCountryCode());
-        requireNewRelationship(merchantId, person.getId(), input.relationship());
+        requireNewRelationship(merchantId, person.getId(), input.getRelationship());
 
         OrganisationPerson link = organisationPersonRepository.saveAndFlush(personMapper.toNewPersonLink(merchantId, person, input));
         markUpdated(merchant);

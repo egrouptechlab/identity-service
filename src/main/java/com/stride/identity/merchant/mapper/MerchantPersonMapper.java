@@ -18,8 +18,8 @@ public class MerchantPersonMapper {
 
     /** The capture form's person, as the details {@code PersonService} finds or creates a person from. */
     public NewPerson toNewPersonDetails(final MerchantCaptureRequest.Person input) {
-        return new NewPerson(input.firstName(), input.middleName(), input.lastName(), input.idType(), input.idNumber(),
-                input.phoneNumber(), input.email());
+        return new NewPerson(input.getFirstName(), input.getMiddleName(), input.getLastName(), input.getIdType(), input.getIdNumber(),
+                input.getPhoneNumber(), input.getEmail());
     }
 
     /** The link saying how {@code person} relates to the merchant (director, owner...). */
@@ -27,8 +27,8 @@ public class MerchantPersonMapper {
         OrganisationPerson link = new OrganisationPerson();
         link.setOrganisationId(merchantId);
         link.setPerson(person);
-        link.setRelationship(input.relationship());
-        link.setPositionTitle(TextValues.trimOrNull(input.positionTitle()));
+        link.setRelationship(input.getRelationship());
+        link.setPositionTitle(TextValues.trimOrNull(input.getPositionTitle()));
         return link;
     }
 

@@ -18,6 +18,7 @@ public class Permissions {
     public static final String REFERENCE_SYNC = "REFERENCE_SYNC";
     public static final String STAFF_MANAGE = "psp.staff.manage";
     public static final String MERCHANT_USER_MANAGE = "merchant.user.manage";
+    public static final String AUDIT_VIEW = "psp.audit.view";
 
     public static final String CAN_VIEW_MERCHANT = "hasAuthority('" + MERCHANT_VIEW + "')";
     public static final String CAN_EDIT_MERCHANT = "hasAuthority('" + MERCHANT_EDIT + "')";
@@ -25,6 +26,7 @@ public class Permissions {
     public static final String CAN_APPROVE_KYB = "hasAuthority('" + KYB_APPROVE + "')";
     public static final String CAN_SYNC_REFERENCE = "hasAuthority('" + REFERENCE_SYNC + "')";
     public static final String CAN_MANAGE_STAFF = "hasAuthority('" + STAFF_MANAGE + "')";
+    public static final String CAN_VIEW_AUDIT = "hasAuthority('" + AUDIT_VIEW + "')";
     public static final String CAN_MANAGE_MERCHANT_USER = CAN_EDIT_MERCHANT + " or hasAuthority('" + MERCHANT_USER_MANAGE + "')";
     public static final String CAN_LIST_MERCHANT_USER = CAN_VIEW_MERCHANT + " or hasAuthority('" + MERCHANT_USER_MANAGE + "')";
 

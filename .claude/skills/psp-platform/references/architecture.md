@@ -68,6 +68,13 @@ in `Response`; internal value records (e.g. `KybRecords`, `AuditActor`) have nei
 in `model` or `service`. A mapper is `<Record>Mapper` with `toNew<Entity>(...)` (request → entity)
 and `to<Thing>Response(...)` (entity → response) methods, and no repository calls or rules.
 
+**DTO shape:** request and response bodies, filters and internal values with more than three
+fields are classes, not records: responses and values are `@Value @Builder` (or `@Getter
+@Builder`), request bodies add `@Jacksonized` so Jackson binds through the builder and the strict
+settings (unknown field, scalar coercion) still apply. Validation annotations go on the fields.
+List filters extend `shared/dto/ListFilter` (`@SuperBuilder`) and add only the id and status
+filters an index serves; `search` is a prefix match and sorts are limited to indexed columns.
+
 **Audit is AOP, not a hand-written insert.** A service method that changes rows is annotated
 `@Auditable`; it records one `audit_log` row through `AuditWriter` inside the same transaction
 (`AuditEntry.performedBy(actor).action(...).aboutMerchant(id)...`).

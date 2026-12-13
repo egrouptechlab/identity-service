@@ -1,5 +1,9 @@
 package com.stride.identity.merchant.service;
 
+import com.stride.identity.merchant.dto.ApiClientListFilter;
+import com.stride.identity.merchant.repository.ApiClientSpecifications;
+import com.stride.identity.shared.dto.StatusCount;
+import org.springframework.data.domain.Page;
 import com.stride.identity.merchant.model.MerchantFeature;
 
 import com.stride.identity.merchant.dto.ApiClientCreateRequest;
@@ -64,6 +68,12 @@ public class MerchantApiClientService {
     private static final int CLIENT_ID_SUFFIX_BYTES = 8;
     private static final String CLIENT_NOT_FOUND = "API client not found.";
 
+    static final String DEFAULT_SORT = "created_at:desc";
+    private static final Map<String, String> SORT_PROPERTIES = Map.of(
+            "created_at", "createdAt",
+            "name", "name",
+            "status", "status");
+
     private final ApiClientRepository apiClientRepository;
     private final RoleRepository roleRepository;
     private final RoleAssignmentRepository roleAssignmentRepository;
@@ -77,24 +87,39 @@ public class MerchantApiClientService {
 
     @Transactional(readOnly = true)
     public ApiClientListResponse list(final long merchantId) {
+        return list(merchantId, ApiClientListFilter.builder().build());
+    }
+
+    /** One page of the merchant's clients, filtered and sorted in SQL, with totals by status over all of them. */
+    @Transactional(readOnly = true)
+    public ApiClientListResponse list(final long merchantId, final ApiClientListFilter filter) {
         merchantLookup.require(merchantId);
-        List<ApiClientResponse> clients = apiClientRepository.findByOrganisationIdAndDeletedFalseOrderByCreatedAtDesc(merchantId)
-                .stream().map(this::toResponse).toList();
-        return new ApiClientListResponse(clients, roleOptions());
+        filter.validate();
+        Page<ApiClient> page = apiClientRepository.findAll(ApiClientSpecifications.forMerchant(merchantId, filter),
+                filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
+        return ApiClientListResponse.builder()
+                .items(page.getContent().stream().map(this::toResponse).toList())
+                .page(filter.getPage())
+                .pageSize(filter.getPageSize())
+                .totalItems(page.getTotalElements())
+                .totalPages(page.getTotalPages())
+                .totals(StatusCount.toTotals(apiClientRepository.countByStatus(merchantId)))
+                .roles(roleOptions())
+                .build();
     }
 
     @Auditable
     @Transactional
     public ApiClientSecretResponse create(final long merchantId, final ApiClientCreateRequest request, final AccessSession actor) {
         merchantLookup.require(merchantId);
-        validateEnvironment(merchantId, request.environment());
-        int tokenTtl = request.accessTokenTtlSeconds() == null ? DEFAULT_TOKEN_TTL_SECONDS : request.accessTokenTtlSeconds();
+        validateEnvironment(merchantId, request.getEnvironment());
+        int tokenTtl = request.getAccessTokenTtlSeconds() == null ? DEFAULT_TOKEN_TTL_SECONDS : request.getAccessTokenTtlSeconds();
         validateTokenTtl(tokenTtl);
-        List<Role> roles = resolveRoles(request.roles());
+        List<Role> roles = resolveRoles(request.getRoles());
 
         String secret = RandomTokens.urlSafe(SECRET_BYTES);
         ApiClient client = apiClientRepository.saveAndFlush(apiClientMapper.toNewApiClient(merchantId, request,
-                validName(request.name()), newClientId(request.environment(), merchantId), passwordEncoder.encode(secret),
+                validName(request.getName()), newClientId(request.getEnvironment(), merchantId), passwordEncoder.encode(secret),
                 tokenTtl, DbTime.now(clock)));
         replaceRoles(client, roles);
         recordAudit(AuditAction.API_CLIENT_CREATED, merchantId, client.getId(), null, StatusCodes.ACTIVE, actor);

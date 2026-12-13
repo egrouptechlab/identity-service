@@ -40,7 +40,8 @@ public class MerchantAuditReader {
         List<AuditLog> rows = rowsFor(merchantId, PROFILE_ACTIONS);
         Map<Long, Person> actors = actorPersons(rows);
         return rows.stream().map(row -> new AuditActor(row.getAction(),
-                new Actor(row.getUserAccountId(), nameOf(actors.get(row.getUserAccountId())), row.getCreatedAt())))
+                Actor.builder().id(row.getUserAccountId()).name(nameOf(actors.get(row.getUserAccountId())))
+                        .at(row.getCreatedAt()).build()))
                 .toList();
     }
 

@@ -57,7 +57,7 @@ class MerchantApiClientServiceTest {
     void liveClientRequiresAnActiveFeatureBeforeCreatingSecret() {
         when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(new Organisation()));
         when(organisationProducts.findByOrganisationIdInAndDeletedFalse(List.of(12L))).thenReturn(List.of());
-        var request = new ApiClientCreateRequest("ERP", "LIVE", 3600, List.of("MERCHANT_MAKER"));
+        var request = ApiClientCreateRequest.builder().name("ERP").environment("LIVE").accessTokenTtlSeconds(3600).roles(List.of("MERCHANT_MAKER")).build();
 
         assertThatThrownBy(() -> service.create(12, request, actor))
                 .isInstanceOf(ValidationException.class)
@@ -107,5 +107,38 @@ class MerchantApiClientServiceTest {
         assertThat(body).contains("\"clientId\":\"sandbox_m12_abcd\"",
                 "\"accessTokenTtlSeconds\":3600");
         assertThat(body).doesNotContain("allowed_ips");
+    }
+
+    @Test
+    void listPagesInSqlAndTotalsEveryStatusFromOneQuery() {
+        when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(new Organisation()));
+        when(clients.findAll(org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<ApiClient>>any(),
+                any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(apiClient("ACTIVE", "LIVE")),
+                        org.springframework.data.domain.PageRequest.of(0, 25), 1));
+        when(clients.countByStatus(12L)).thenReturn(List.of(statusCount("ACTIVE", 2), statusCount("REVOKED", 1)));
+
+        var result = service.list(12L, com.stride.identity.merchant.dto.ApiClientListFilter.builder()
+                .status("ACTIVE").environment("LIVE").build());
+
+        assertThat(result.getItems()).singleElement().satisfies(client -> assertThat(client.getEnvironment()).isEqualTo("LIVE"));
+        assertThat(result.getTotalItems()).isEqualTo(1);
+        assertThat(result.getTotals()).containsEntry("ACTIVE", 2L).containsEntry("REVOKED", 1L);
+        verify(clients, never()).findByOrganisationIdAndDeletedFalseOrderByCreatedAtDesc(12L);
+    }
+
+    private static com.stride.identity.shared.dto.StatusCount statusCount(final String status, final long total) {
+        return new com.stride.identity.shared.dto.StatusCount() {
+            public String getStatus() { return status; }
+            public long getTotal() { return total; }
+        };
+    }
+
+    private static ApiClient apiClient(String status, String environment) {
+        ApiClient client = new ApiClient();
+        client.setOrganisationId(12L);
+        client.setStatus(status);
+        client.setEnvironment(environment);
+        return client;
     }
 }

@@ -14,18 +14,25 @@ public class MerchantAddressMapper {
     public OrganisationAddress toNewAddress(final long merchantId, final MerchantCaptureRequest.Address input, final Country country) {
         OrganisationAddress address = new OrganisationAddress();
         address.setOrganisationId(merchantId);
-        address.setAddressType(input.addressType());
-        address.setAddressLine1(input.addressLine1().trim());
-        address.setAddressLine2(TextValues.trimOrNull(input.addressLine2()));
-        address.setCity(input.city().trim());
-        address.setRegion(TextValues.trimOrNull(input.region()));
-        address.setPostalCode(TextValues.trimOrNull(input.postalCode()));
+        address.setAddressType(input.getAddressType());
+        address.setAddressLine1(input.getAddressLine1().trim());
+        address.setAddressLine2(TextValues.trimOrNull(input.getAddressLine2()));
+        address.setCity(input.getCity().trim());
+        address.setRegion(TextValues.trimOrNull(input.getRegion()));
+        address.setPostalCode(TextValues.trimOrNull(input.getPostalCode()));
         address.setCountry(country);
         return address;
     }
 
     public MerchantProfileResponse.Address toAddressResponse(final OrganisationAddress address) {
-        return new MerchantProfileResponse.Address(address.getAddressType(), address.getAddressLine1(), address.getAddressLine2(),
-                address.getCity(), address.getRegion(), address.getPostalCode(), address.getCountry().getCountryCode());
+        return MerchantProfileResponse.Address.builder()
+                .addressType(address.getAddressType())
+                .addressLine1(address.getAddressLine1())
+                .addressLine2(address.getAddressLine2())
+                .city(address.getCity())
+                .region(address.getRegion())
+                .postalCode(address.getPostalCode())
+                .countryCode(address.getCountry().getCountryCode())
+                .build();
     }
 }

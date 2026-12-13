@@ -19,15 +19,15 @@ public class KybDocumentMapper {
 
     /** A new document, {@code UPLOADED} until it is reviewed. */
     public KycDocument toNewDocument(final long merchantId, final DocumentUploadRequest request, final Instant now) {
-        boolean isOrganisationDocument = request.ownerType() == DocumentOwnerType.ORGANISATION;
+        boolean isOrganisationDocument = request.getOwnerType() == DocumentOwnerType.ORGANISATION;
         KycDocument document = new KycDocument();
         document.setOrganisationId(isOrganisationDocument ? merchantId : null);
-        document.setPersonId(request.personId());
-        document.setDocumentType(request.documentType());
-        document.setDocumentNumber(request.documentNumber());
-        document.setFileUrl(request.file().url().trim());
-        document.setMimeType(request.file().mimeType());
-        document.setFileSizeBytes(request.file().sizeBytes());
+        document.setPersonId(request.getPersonId());
+        document.setDocumentType(request.getDocumentType());
+        document.setDocumentNumber(request.getDocumentNumber());
+        document.setFileUrl(request.getFile().getUrl().trim());
+        document.setMimeType(request.getFile().getMimeType());
+        document.setFileSizeBytes(request.getFile().getSizeBytes());
         document.setStatus(StatusCodes.UPLOADED);
         document.setCreatedAt(now);
         document.setUpdatedAt(now);

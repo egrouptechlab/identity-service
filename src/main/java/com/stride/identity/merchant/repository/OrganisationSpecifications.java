@@ -1,5 +1,6 @@
 package com.stride.identity.merchant.repository;
 
+import com.stride.identity.shared.dto.ListFilter;
 import com.stride.identity.merchant.model.KycDocument;
 import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.platform.organisation.Organisation;
@@ -31,13 +32,31 @@ public class OrganisationSpecifications {
         return (root, query, cb) -> cb.equal(root.get("country").get("countryCode"), countryCode);
     }
 
-    public static Specification<Organisation> search(final String text) {
+    /**
+     * Trading name or registration number starts with {@code pattern} (already {@code term%} with
+     * wildcards escaped). No {@code lower()}: the collation ignores case and the indexes stay usable.
+     */
+    public static Specification<Organisation> startsWith(final String pattern) {
+        return (root, query, cb) -> cb.or(
+                cb.like(root.get("tradingName"), pattern, ListFilter.LIKE_ESCAPE),
+                cb.like(root.get("registrationNumber"), pattern, ListFilter.LIKE_ESCAPE));
+    }
+
+    public static Specification<Organisation> status(final String status) {
+        return (root, query, cb) -> cb.equal(root.get("status"), status);
+    }
+
+    /** The merchant has a live row for this feature's product, whatever its status. */
+    public static Specification<Organisation> hasFeature(final com.stride.identity.merchant.model.MerchantFeature feature) {
         return (root, query, cb) -> {
-            String pattern = "%" + text.toLowerCase() + "%";
-            return cb.or(
-                    cb.like(cb.lower(root.get("legalName")), pattern),
-                    cb.like(cb.lower(root.get("tradingName")), pattern),
-                    cb.like(cb.lower(root.get("registrationNumber")), pattern));
+            Subquery<Long> subquery = query.subquery(Long.class);
+            var op = subquery.from(OrganisationProduct.class);
+            subquery.select(op.get("id"));
+            subquery.where(cb.and(
+                    cb.equal(op.get("organisationId"), root.get("id")),
+                    cb.equal(op.join("product").get("code"), feature.productCode()),
+                    cb.isFalse(op.get("deleted"))));
+            return cb.exists(subquery);
         };
     }
 

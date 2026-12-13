@@ -193,6 +193,20 @@ BEGIN TRY
         INSERT INTO dbo.role_permission(role_id, permission_id, is_deleted)
         SELECT r.id, p.id, 0 FROM dbo.role r CROSS JOIN dbo.permission p
         WHERE r.code = N'STAFF_ADMIN' AND p.code = N'REFERENCE_SYNC';
+    -- psp.audit.view: read-only audit log (GET /audit-logs). The portal's Admin role holds it.
+    IF NOT EXISTS (SELECT 1 FROM dbo.permission WHERE code = N'psp.audit.view')
+        INSERT INTO dbo.permission(code, name, description)
+        VALUES (N'psp.audit.view', N'View the audit log', N'Read the audit trail of changes made through the back office.');
+    UPDATE rp SET is_deleted = 0 FROM dbo.role_permission rp
+    JOIN dbo.role r ON r.id = rp.role_id JOIN dbo.permission p ON p.id = rp.permission_id
+    WHERE r.code = N'STAFF_ADMIN' AND p.code = N'psp.audit.view' AND rp.is_deleted = 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.role_permission rp
+                   JOIN dbo.role r ON r.id = rp.role_id
+                   JOIN dbo.permission p ON p.id = rp.permission_id
+                   WHERE r.code = N'STAFF_ADMIN' AND p.code = N'psp.audit.view' AND rp.is_deleted = 0)
+        INSERT INTO dbo.role_permission(role_id, permission_id, is_deleted)
+        SELECT r.id, p.id, 0 FROM dbo.role r CROSS JOIN dbo.permission p
+        WHERE r.code = N'STAFF_ADMIN' AND p.code = N'psp.audit.view';
 
     IF NOT EXISTS (SELECT 1 FROM dbo.product WHERE code = N'psp')
         INSERT INTO dbo.product(code, name, status) VALUES (N'psp', N'PSP merchant', N'ACTIVE');
@@ -521,6 +535,76 @@ BEGIN TRY
     SELECT source.country_code, source.alpha3_code, source.numeric_code, source.name
     FROM catalogue AS source
     WHERE NOT EXISTS (SELECT 1 FROM dbo.country_catalogue AS stored WHERE stored.country_code = source.country_code);
+
+
+    -- List filter indexes. Every list filters and sorts only on these columns; search is a prefix
+    -- match (term%), which these indexes serve. An index is skipped when one already starts with
+    -- the same key columns, or when a text column is nvarchar(max) and cannot be an index key.
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = OBJECT_ID(N'dbo.audit_log')
+                   AND INDEX_COL(N'dbo.audit_log', i.index_id, 1) = N'created_at')
+        EXEC(N'CREATE INDEX ix_audit_log_created_at ON dbo.audit_log(created_at);');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = OBJECT_ID(N'dbo.audit_log')
+                   AND INDEX_COL(N'dbo.audit_log', i.index_id, 1) = N'organisation_id'
+                   AND INDEX_COL(N'dbo.audit_log', i.index_id, 2) = N'created_at')
+        EXEC(N'CREATE INDEX ix_audit_log_organisation_created ON dbo.audit_log(organisation_id, created_at);');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = OBJECT_ID(N'dbo.audit_log')
+                   AND INDEX_COL(N'dbo.audit_log', i.index_id, 1) = N'user_account_id'
+                   AND INDEX_COL(N'dbo.audit_log', i.index_id, 2) = N'created_at')
+        EXEC(N'CREATE INDEX ix_audit_log_user_account_created ON dbo.audit_log(user_account_id, created_at);');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = OBJECT_ID(N'dbo.audit_log')
+                   AND INDEX_COL(N'dbo.audit_log', i.index_id, 1) = N'api_client_id'
+                   AND INDEX_COL(N'dbo.audit_log', i.index_id, 2) = N'created_at')
+        EXEC(N'CREATE INDEX ix_audit_log_api_client_created ON dbo.audit_log(api_client_id, created_at);');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = OBJECT_ID(N'dbo.audit_log')
+                   AND INDEX_COL(N'dbo.audit_log', i.index_id, 1) = N'entity_type'
+                   AND INDEX_COL(N'dbo.audit_log', i.index_id, 2) = N'entity_id')
+       AND COL_LENGTH(N'dbo.audit_log', N'entity_type') <> -1
+        EXEC(N'CREATE INDEX ix_audit_log_entity ON dbo.audit_log(entity_type, entity_id);');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = OBJECT_ID(N'dbo.audit_log')
+                   AND INDEX_COL(N'dbo.audit_log', i.index_id, 1) = N'action'
+                   AND INDEX_COL(N'dbo.audit_log', i.index_id, 2) = N'created_at')
+       AND COL_LENGTH(N'dbo.audit_log', N'action') <> -1
+        EXEC(N'CREATE INDEX ix_audit_log_action_created ON dbo.audit_log(action, created_at);');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = OBJECT_ID(N'dbo.organisation')
+                   AND INDEX_COL(N'dbo.organisation', i.index_id, 1) = N'trading_name')
+       AND COL_LENGTH(N'dbo.organisation', N'trading_name') <> -1
+        EXEC(N'CREATE INDEX ix_organisation_trading_name ON dbo.organisation(trading_name);');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = OBJECT_ID(N'dbo.organisation')
+                   AND INDEX_COL(N'dbo.organisation', i.index_id, 1) = N'registration_number')
+       AND COL_LENGTH(N'dbo.organisation', N'registration_number') <> -1
+        EXEC(N'CREATE INDEX ix_organisation_registration_number ON dbo.organisation(registration_number);');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = OBJECT_ID(N'dbo.organisation')
+                   AND INDEX_COL(N'dbo.organisation', i.index_id, 1) = N'status'
+                   AND INDEX_COL(N'dbo.organisation', i.index_id, 2) = N'created_at')
+       AND COL_LENGTH(N'dbo.organisation', N'status') <> -1
+        EXEC(N'CREATE INDEX ix_organisation_status_created ON dbo.organisation(status, created_at);');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = OBJECT_ID(N'dbo.organisation')
+                   AND INDEX_COL(N'dbo.organisation', i.index_id, 1) = N'created_at')
+        EXEC(N'CREATE INDEX ix_organisation_created_at ON dbo.organisation(created_at);');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = OBJECT_ID(N'dbo.user_account')
+                   AND INDEX_COL(N'dbo.user_account', i.index_id, 1) = N'user_type'
+                   AND INDEX_COL(N'dbo.user_account', i.index_id, 2) = N'status')
+       AND COL_LENGTH(N'dbo.user_account', N'user_type') <> -1
+       AND COL_LENGTH(N'dbo.user_account', N'status') <> -1
+        EXEC(N'CREATE INDEX ix_user_account_type_status ON dbo.user_account(user_type, status);');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = OBJECT_ID(N'dbo.user_account')
+                   AND INDEX_COL(N'dbo.user_account', i.index_id, 1) = N'username')
+       AND COL_LENGTH(N'dbo.user_account', N'username') <> -1
+        EXEC(N'CREATE INDEX ix_user_account_username ON dbo.user_account(username);');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = OBJECT_ID(N'dbo.organisation_user')
+                   AND INDEX_COL(N'dbo.organisation_user', i.index_id, 1) = N'organisation_id'
+                   AND INDEX_COL(N'dbo.organisation_user', i.index_id, 2) = N'status')
+       AND COL_LENGTH(N'dbo.organisation_user', N'status') <> -1
+        EXEC(N'CREATE INDEX ix_organisation_user_organisation_status ON dbo.organisation_user(organisation_id, status);');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = OBJECT_ID(N'dbo.api_client')
+                   AND INDEX_COL(N'dbo.api_client', i.index_id, 1) = N'organisation_id'
+                   AND INDEX_COL(N'dbo.api_client', i.index_id, 2) = N'status')
+       AND COL_LENGTH(N'dbo.api_client', N'status') <> -1
+        EXEC(N'CREATE INDEX ix_api_client_organisation_status ON dbo.api_client(organisation_id, status);');
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = OBJECT_ID(N'dbo.api_client')
+                   AND INDEX_COL(N'dbo.api_client', i.index_id, 1) = N'client_id')
+       AND COL_LENGTH(N'dbo.api_client', N'client_id') <> -1
+        EXEC(N'CREATE INDEX ix_api_client_client_id ON dbo.api_client(client_id);');
 
     COMMIT TRANSACTION;
 END TRY
