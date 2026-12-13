@@ -15,7 +15,7 @@ Check entity mappings and the live database before relying on a historical colum
 | `person` | `id`, `first_name`, `middle_name?`, `last_name`, `date_of_birth?`, `gender?`, `id_type?`, `id_number?`, `id_country_code?`, `id_country_id?` → `country.id`, `phone_number?`, `email?` | Unique `email`, unique `phone_number`, unique `(id_country_code, id_type, id_number)`. **These three uniques are how "a person known by ID, phone or email is reused" (ONB-03) is implemented**: look up by whichever of the three fields is present before inserting |
 | `kyc_document` | `id`, `person_id?`, `organisation_id?`, `document_type`, `document_number?`, `file_url`, `mime_type`, `file_size_bytes`, `reviewed_at?`, `status` (default `UPLOADED`), `status_description?`, `version_number` | Check `ck_kyc_document_owner`: exactly one of `person_id`/`organisation_id` is set (XOR) — this is `owner_type` in the API, derived, never stored as its own column. Unique `file_url` — the object-storage key, not the file bytes |
 | `kyc_check` | `id`, `kyc_document_id?`, `person_id?`, `organisation_id?`, `check_type?`, `provider`, `result`, `note?` | The manual patch adds `note` and makes `check_type` nullable. The subject columns identify the check's owner. |
-| `audit_log` | `id`, `user_account_id?`, `api_client_id?`, `product_id?`, `organisation_id?`, `channel?`, `action`, `entity_type?`, `entity_id?`, `old_values` (json), `new_values` (json), `ip_address?`, `user_agent?`, `created_at` | One row per successful write, same transaction. `action` values are the spec's event names (`MERCHANT_CREATED`, `KYB_APPROVED`, …). `created_by`/`kyb_decided_by`/`invited_by` in API responses are **read back from this table**, not stored columns — write the row before the response is built |
+| `audit_log` | `id`, `user_account_id?`, `api_client_id?`, `product_id?`, `organisation_id?`, `channel?`, `action`, `entity_type?`, `entity_id?`, `old_values` (json), `new_values` (json), `ip_address?`, `user_agent?`, `created_at` | One row per successful write, same transaction. `action` values are the spec's event names (`MERCHANT_CREATED`, `KYB_APPROVED`, …). `created_by`/`kyb_decided_by`/`first_user_created_by` in API responses are **read back from this table**, not stored columns — write the row before the response is built |
 
 ## Access and roles (shared platform tables, not onboarding-specific)
 
@@ -27,8 +27,7 @@ Check entity mappings and the live database before relying on a historical colum
 | `user_account` | `id`, `user_type`, `person_id`, `username?`, `password_hash?`, `pin_hash?`, `password_change_required`, `mfa_enabled`, `mfa_secret?`, `status` (default `PENDING`) | Unique `(user_type, person_id)`, unique `username` |
 | `customer_profile` | `user_account_id` (PK/FK), `registered_at` | Marks a shared customer identity on a new or existing account; product-specific KYC is separate. |
 | `customer_email_verification` | `user_account_id` (unique), `token_hash`, `expires_at`, `consumed_at?`, `last_issued_at?`, `version_number` | One current code per pending customer; resend replaces the hash. |
-| `merchant_account_invitation` | `user_account_id` (unique), `token_hash`, `expires_at`, `consumed_at?`, `last_issued_at?`, `version_number` | One current setup code per pending merchant account. |
-| `organisation_user` | `id`, `organisation_id`, `user_account_id`, `job_title?`, `status` (default `INVITED`) | Merchant user creation sets this link to `ACTIVE`; a new `user_account` stays `PENDING` until invitation redemption. |
+| `organisation_user` | `id`, `organisation_id`, `user_account_id`, `job_title?`, `status` | Merchant user creation sets this link, and the new `user_account`, to `ACTIVE` immediately; the account's `password_change_required` starts `true`. |
 | `api_client` | `id`, `client_type`, `organisation_id?`, `name`, `environment` (default `LIVE`), `client_id` (unique), `client_secret_hash?`, `client_key_hash?`, `access_token_ttl_seconds` (default `3600`), `status` (default `ACTIVE`) | The manual SQL Server patch removes the legacy `allowed_ips` column; the gateway owns IP allowlists. The patch also adds `previous_secret_hash`, `previous_secret_expires_at`, and `last_used_at`. |
 
 ## Reference tables
@@ -52,6 +51,8 @@ for it.
 
 Apply `database/identity_mssql_patch.sql` before deploying changes that use the patched columns
 or tables. It adds merchant-scoped role assignments, API-client rotation fields, the check note,
-product seed rows, customer profiles and verification, invitations, version columns for concurrent writes, and the identity outbox. It
-also removes `api_client.allowed_ips`, which is owned by the gateway. Flyway remains disabled;
+product seed rows, customer profiles and verification, version columns for concurrent writes, and
+the identity outbox. It also removes `api_client.allowed_ips`, which is owned by the gateway, and
+drops `merchant_account_invitation` (ONB-09 no longer uses a redeemed setup code). Flyway remains
+disabled;
 the old MySQL migrations are archival. Lockout state is held in Redis.

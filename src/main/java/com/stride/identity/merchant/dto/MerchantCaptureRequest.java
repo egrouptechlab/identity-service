@@ -1,11 +1,12 @@
 package com.stride.identity.merchant.dto;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.util.List;
 
-@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+/**
+ * Input for capturing a merchant's legal profile, contact addresses, and linked KYB people in one
+ * request. The service creates the merchant and its initial pending KYB record transactionally.
+ */
 public record MerchantCaptureRequest(
         @NotBlank @Size(max = 150) String legalName,
         @NotBlank @Size(max = 150) String tradingName,
@@ -19,7 +20,6 @@ public record MerchantCaptureRequest(
         @NotNull @Size(max = 3) List<@Valid Address> addresses,
         @NotNull @Size(min = 1, max = 20) List<@Valid Person> people) {
 
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Address(
             @NotBlank @Size(max = 20) String addressType,
             @NotBlank @Size(max = 150) String addressLine1,
@@ -29,7 +29,6 @@ public record MerchantCaptureRequest(
             @Size(max = 20) String postalCode,
             @NotBlank @Pattern(regexp = "[A-Z]{2}") String countryCode) {}
 
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Person(
             @NotBlank @Size(max = 30) String relationship,
             @Size(max = 80) String positionTitle,

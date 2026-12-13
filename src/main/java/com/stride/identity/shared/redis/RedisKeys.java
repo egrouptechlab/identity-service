@@ -1,11 +1,13 @@
 package com.stride.identity.shared.redis;
 
+import lombok.experimental.UtilityClass;
 
 /**
  * Every Redis key the onboarding backend uses, in one place. Identifiers that come from users or
  * clients (tokens) are always passed in already hashed, so no credential appears in a key.
  *
  * <table>
+ *   <caption>Redis session keys</caption>
  *   <tr><th>Key</th><th>Value</th><th>Owner</th></tr>
  *   <tr><td>{@code auth:access:<hash(token)>}</td><td>access session JSON (the {@code AccessSession} record)</td><td>auth</td></tr>
  *   <tr><td>{@code auth:family:<familyId>}</td><td>{@code SessionFamily} JSON (the family's current refresh hash and expiry) -- not a bare marker</td><td>auth</td></tr>
@@ -18,10 +20,8 @@ package com.stride.identity.shared.redis;
  *   <tr><td>{@code central-auth:signin-lock:<subject>}</td><td>marker: sign-in is locked for this subject</td><td>auth</td></tr>
  * </table>
  */
-public final class RedisKeys {
-
-    private RedisKeys() {
-    }
+@UtilityClass
+public class RedisKeys {
 
     public static String accessSession(final String tokenHash) {
         return "auth:access:" + tokenHash;
@@ -62,4 +62,5 @@ public final class RedisKeys {
     public static String signInLock(final String subject) {
         return "central-auth:signin-lock:" + subject;
     }
+
 }

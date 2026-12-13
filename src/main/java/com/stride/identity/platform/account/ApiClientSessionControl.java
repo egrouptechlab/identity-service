@@ -1,6 +1,6 @@
 package com.stride.identity.platform.account;
 
-/** Revokes machine sessions when merchant administration changes a client's credentials or status. */
+/** Revokes machine sessions during an API client's credential or status change. */
 public interface ApiClientSessionControl {
     void endAllSessions(long apiClientId);
 }

@@ -61,7 +61,7 @@ public class MerchantCaptureService {
     @Transactional
     public MerchantProfileResponse create(final MerchantCaptureRequest request, final AccessSession actor) {
         validateCodes(request);
-        Country country = requireCountry("country_code", request.countryCode());
+        Country country = requireCountry("countryCode", request.countryCode());
         requireUniqueRegistration(country, request.registrationNumber().trim());
 
         Instant now = DbTime.now(clock);
@@ -74,7 +74,7 @@ public class MerchantCaptureService {
     }
 
     private static void validateCodes(final MerchantCaptureRequest request) {
-        MerchantInputValidator.requireOrganisationType("organisation_type", request.organisationType());
+        MerchantInputValidator.requireOrganisationType("organisationType", request.organisationType());
         MerchantInputValidator.requireDistinctAddressTypes(request.addresses());
         request.people().forEach(person -> MerchantInputValidator.requirePersonCodes("people.", person));
     }

@@ -28,8 +28,8 @@ response by hand.
 
 ## Records
 
-- JSON keys are the owning table's column names, `snake_case` (Jackson `SNAKE_CASE` naming
-  strategy), plus read-only display fields the service joins in (`owner_name`, `uploaded_by`).
+- JSON keys use Java field names in `camelCase`, including read-only display fields
+  (for example, `ownerName` and `uploadedBy`).
   Writing a display field → 422 `UNKNOWN_FIELD` (`fail-on-unknown-properties=true`).
 - `Instant` → ISO-8601 UTC with `Z`; `LocalDate` → `YYYY-MM-DD`.
 - `is_deleted = 1` rows never appear in a response, ever — filter at the repository query, not after.
@@ -43,7 +43,7 @@ response by hand.
 Writes use `@Transactional`. There is no `Idempotency-Key` header or client-supplied version.
 Entities with competing write paths use JPA `@Version` and the manual SQL patch adds their
 `version_number` columns. A stale write rolls back and returns 409 with a reload-and-retry message.
-Records still return `updated_at`; the service sets it to `DbTime.now(clock)` on every change.
+Records still return `updatedAt`; the service sets it to `DbTime.now(clock)` on every change.
 Do not use explicit repository row locks.
 
 ## Permissions
@@ -55,9 +55,11 @@ concern, raise it rather than deciding it here.
 
 ## Secrets and passwords
 
-Passwords and API-client secrets use bcrypt (`BCryptPasswordEncoder`). Session tokens, customer
-verification codes and merchant invitation codes use SHA-256 for lookup; raw values are sent only
-to their intended recipient and are never stored in the corresponding lookup column.
+Passwords and API-client secrets use bcrypt (`BCryptPasswordEncoder`); this covers a merchant
+user's generated initial/reset password too, which is never stored or logged as plaintext — only
+handed once to `MerchantUserCredentialsNotifier` for delivery. Session tokens and customer
+verification codes use SHA-256 for lookup; raw values are sent only to their intended recipient
+and are never stored in the corresponding lookup column.
 
 ## Authentication: this service is the platform's Central Authentication
 

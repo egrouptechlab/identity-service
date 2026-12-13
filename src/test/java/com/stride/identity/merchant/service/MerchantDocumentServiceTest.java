@@ -44,7 +44,7 @@ class MerchantDocumentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new MerchantDocumentService(new MerchantLookup(organisations), people, documents, options, profiles,
+        service = new MerchantDocumentService(new MerchantLookup(organisations), new MerchantDocumentOwnership(people), documents, options, profiles,
                 new KybDocumentMapper(), audit, Clock.systemUTC());
         when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(new Organisation()));
         lenient().when(options.permitsDocumentType(DocumentOwnerType.ORGANISATION, "CR12")).thenReturn(true);

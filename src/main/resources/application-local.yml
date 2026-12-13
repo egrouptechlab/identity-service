@@ -1,12 +1,65 @@
-# Local SQL Server identity database used by the Stride onboarding runtime.
+# Local connections and feature settings. Secrets come from environment variables or the
+# optional Git-ignored .local/application-local-secrets.yml (useful for IDE launches).
+# Shared Spring/JPA/JSON defaults are in application-local-base.yml.
+server:
+  port: ${LOCAL_SERVER_PORT:8080}
+
 spring:
+  config:
+    import: optional:file:./.local/application-local-secrets.yml
+  cloud:
+    config:
+      enabled: false
+
+  # The schema is managed by database/identity_mssql_patch.sql, not Hibernate or Flyway.
   datasource:
     url: ${LOCAL_DB_URL:jdbc:sqlserver://localhost:1433;databaseName=identity;encrypt=true;trustServerCertificate=true}
     username: ${LOCAL_DB_USER:sa}
     password: ${LOCAL_DB_PASSWORD:}
+
+  # Opaque sessions, refresh tokens and sign-in lockout state.
   data:
     redis:
       host: ${LOCAL_REDIS_HOST:localhost}
       port: ${LOCAL_REDIS_PORT:6379}
       username: ${LOCAL_REDIS_USERNAME:}
       password: ${LOCAL_REDIS_PASSWORD:}
+
+  # Identity publishes communication.requested. Communication Service owns the consumer queue.
+  rabbitmq:
+    host: ${LOCAL_RABBITMQ_HOST:localhost}
+    port: ${LOCAL_RABBITMQ_PORT:5672}
+    username: ${LOCAL_RABBITMQ_USER:payout}
+    password: ${LOCAL_RABBITMQ_PASSWORD:}
+    virtual-host: ${LOCAL_RABBITMQ_VHOST:/}
+    ssl:
+      enabled: ${LOCAL_RABBITMQ_SSL_ENABLED:false}
+
+stride:
+  auth:
+    client-environment: SANDBOX
+    access-token-ttl: 30m
+    refresh-token-ttl: 7d
+    rotation-grace: 10s
+    lockout-threshold: 5
+    lockout-duration: 15m
+    signed-grants:
+      private-key: ${SIGNED_GRANTS_PRIVATE_KEY:}
+
+  # Manual catalogue delivery uses these peer URLs. Blank targets return NOT_CONFIGURED.
+  reference-sync:
+    collection:
+      base-url: ${COLLECTION_SERVICE_BASE_URL:}
+      token: ${COLLECTION_REFERENCE_SYNC_TOKEN:}
+    payout:
+      base-url: ${PAYOUT_SERVICE_BASE_URL:}
+      token: ${PAYOUT_IDENTITY_SYNC_TOKEN:}
+    finance:
+      base-url: ${FINANCE_SERVICE_BASE_URL:}
+      token: ${FINANCE_REFERENCE_SYNC_TOKEN:}
+
+  communication:
+    exchange: ${COMMUNICATION_EXCHANGE:local.communication}
+    routing-key: communication.requested
+    sender-name: Stride
+    outbox-poll-ms: 30000

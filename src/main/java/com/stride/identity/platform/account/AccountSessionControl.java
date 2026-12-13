@@ -7,7 +7,7 @@ package com.stride.identity.platform.account;
  */
 public interface AccountSessionControl {
 
-    /** Ends every open session of the user, so a change to their access applies at once. */
+    /** Revokes sessions immediately; a Redis failure aborts the caller's database transaction. */
     void endAllSessions(long userAccountId);
 
     /** Clears a sign-in lockout caused by too many wrong passwords. */

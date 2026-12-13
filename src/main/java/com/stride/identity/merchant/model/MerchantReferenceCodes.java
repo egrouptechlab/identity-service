@@ -3,9 +3,11 @@ package com.stride.identity.merchant.model;
 import com.stride.identity.platform.organisation.Organisation;
 
 import java.util.Set;
+import lombok.experimental.UtilityClass;
 
 /** Codes offered in the merchant capture forms, and the sets a request is validated against. */
-public final class MerchantReferenceCodes {
+@UtilityClass
+public class MerchantReferenceCodes {
 
     // Organisation types
     public static final String PRIVATE_COMPANY = "PRIVATE_COMPANY";
@@ -42,6 +44,4 @@ public final class MerchantReferenceCodes {
     public static final String BANK_LETTER = "BANK_LETTER";
     public static final String MEMORANDUM_AND_ARTICLES = "MEMORANDUM_AND_ARTICLES";
 
-    private MerchantReferenceCodes() {
-    }
 }

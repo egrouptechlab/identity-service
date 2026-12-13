@@ -30,6 +30,10 @@ public class UserAccount {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @jakarta.persistence.Version
+    @Column(name = "version_number", nullable = false)
+    private long versionNumber;
+
     @Column(name = "user_type", nullable = false)
     private String userType;
 
@@ -56,6 +60,15 @@ public class UserAccount {
 
     @Column(name = "status", nullable = false)
     private String status;
+
+    @Column(name = "status_description")
+    private String statusDescription;
+
+    @Column(name = "created_at")
+    private java.time.Instant createdAt;
+
+    @Column(name = "updated_at")
+    private java.time.Instant updatedAt;
 
     /** Only an {@code ACTIVE} account may sign in. */
     public boolean canSignIn() {

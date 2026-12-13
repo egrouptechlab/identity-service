@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** A soft-deletable link assigning a person a relationship and optional position at an organisation. */
 @Entity
 @Table(name = "organisation_person")
 @Getter @Setter @NoArgsConstructor

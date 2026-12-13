@@ -4,8 +4,6 @@ import com.stride.identity.merchant.model.KybSubjectType;
 
 import com.stride.identity.merchant.model.DocumentOwnerType;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import java.time.Instant;
 import java.util.List;
 import lombok.Builder;
@@ -14,7 +12,6 @@ import lombok.Getter;
 /** Full merchant profile. The summary fields appear at the top level of the response. */
 @Getter
 @Builder
-@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public class MerchantProfileResponse {
     @JsonUnwrapped private final MerchantRowResponse summary;
     private final String organisationType;
@@ -31,16 +28,13 @@ public class MerchantProfileResponse {
     private final List<Document> documents;
     private final List<Check> checks;
 
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Actor(Long id, String name, Instant at) {}
 
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Address(String addressType, String addressLine1, String addressLine2, String city,
                           String region, String postalCode, String countryCode) {}
 
     @Getter
     @Builder
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public static class PersonLink {
         private final Long linkId;
         private final Long personId;
@@ -57,7 +51,6 @@ public class MerchantProfileResponse {
 
     @Getter
     @Builder
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public static class Document {
         private final Long id;
         private final DocumentOwnerType ownerType;
@@ -76,7 +69,6 @@ public class MerchantProfileResponse {
         private final Instant updatedAt;
     }
 
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Check(Long id, KybSubjectType subjectType, Long subjectId, String subjectName,
                         String provider, String result, String note, String checkedBy, Instant createdAt) {}
 }

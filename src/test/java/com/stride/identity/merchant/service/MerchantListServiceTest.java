@@ -1,5 +1,6 @@
 package com.stride.identity.merchant.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stride.identity.merchant.model.MerchantFeature;
 
 import com.stride.identity.merchant.model.Stage;
@@ -7,6 +8,7 @@ import com.stride.identity.merchant.model.EffectiveStatus;
 
 import com.stride.identity.merchant.dto.MerchantListFilter;
 import com.stride.identity.merchant.dto.MerchantBoardResponse;
+import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.dto.MerchantRowResponse;
 import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.organisation.OrganisationProduct;
@@ -49,6 +51,28 @@ import static org.mockito.Mockito.when;
 @DisplayName("MerchantListService: GET /merchants -- paging, row assembly, totals by stage")
 class MerchantListServiceTest {
 
+    @Test
+    @DisplayName("merchant summary uses camelCase JSON fields")
+    void merchantSummaryKeepsItsJsonFieldNames() {
+        MerchantRowResponse row = MerchantRowResponse.builder()
+                .id(1L)
+                .merchantCode("MRC001")
+                .effectiveStatus(EffectiveStatus.ACTIVE.name())
+                .documentCount(2)
+                .build();
+
+        ObjectMapper mapper = new ObjectMapper();
+        var json = mapper.valueToTree(row);
+
+        assertThat(json.get("merchantCode").asText()).isEqualTo("MRC001");
+        assertThat(json.get("effectiveStatus").asText()).isEqualTo("ACTIVE");
+        assertThat(json.get("documentCount").asLong()).isEqualTo(2);
+        assertThat(json.has("merchant_code")).isFalse();
+
+        var profile = mapper.valueToTree(MerchantProfileResponse.builder().summary(row).build());
+        assertThat(profile.get("merchantCode").asText()).isEqualTo("MRC001");
+    }
+
     @Mock
     private OrganisationRepository organisationRepository;
     @Mock
@@ -66,7 +90,8 @@ class MerchantListServiceTest {
     }
 
     private static MerchantListFilter filter(final String sortField, final boolean descending) {
-        return new MerchantListFilter(null, null, null, null, null, null, 1, 25, sortField, descending);
+        return MerchantListFilter.builder().page(1).pageSize(25).sortField(sortField)
+                .sortDescending(descending).build();
     }
 
     private static Organisation organisation(final long id) throws Exception {
@@ -119,15 +144,15 @@ class MerchantListServiceTest {
 
         assertThat(result.items()).hasSize(1);
         MerchantRowResponse row = result.items().get(0);
-        assertThat(row.id()).isEqualTo(1L);
-        assertThat(row.countryCode()).isEqualTo("KE");
-        assertThat(row.kybStatus()).isEqualTo("ACTIVE");
-        assertThat(row.stage()).isEqualTo(Stage.CONFIGURING.name());
-        assertThat(row.effectiveStatus()).isEqualTo(EffectiveStatus.ACTIVE.name());
-        assertThat(row.documentCount()).isEqualTo(5);
-        assertThat(row.features()).hasSize(1);
-        assertThat(row.features().get(0).feature()).isEqualTo(MerchantFeature.COLLECTION);
-        assertThat(row.merchantCode()).isNull();
+        assertThat(row.getId()).isEqualTo(1L);
+        assertThat(row.getCountryCode()).isEqualTo("KE");
+        assertThat(row.getKybStatus()).isEqualTo("ACTIVE");
+        assertThat(row.getStage()).isEqualTo(Stage.CONFIGURING.name());
+        assertThat(row.getEffectiveStatus()).isEqualTo(EffectiveStatus.ACTIVE.name());
+        assertThat(row.getDocumentCount()).isEqualTo(5);
+        assertThat(row.getFeatures()).hasSize(1);
+        assertThat(row.getFeatures().get(0).feature()).isEqualTo(MerchantFeature.COLLECTION);
+        assertThat(row.getMerchantCode()).isNull();
     }
 
     @Test
@@ -141,9 +166,9 @@ class MerchantListServiceTest {
 
         MerchantRowResponse row = service.list(filter("created_at", true)).items().get(0);
 
-        assertThat(row.kybStatus()).isEqualTo("PENDING");
-        assertThat(row.stage()).isEqualTo(Stage.CAPTURED.name());
-        assertThat(row.documentCount()).isZero();
+        assertThat(row.getKybStatus()).isEqualTo("PENDING");
+        assertThat(row.getStage()).isEqualTo(Stage.CAPTURED.name());
+        assertThat(row.getDocumentCount()).isZero();
     }
 
     @Test

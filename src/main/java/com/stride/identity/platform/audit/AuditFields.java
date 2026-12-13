@@ -1,10 +1,13 @@
 package com.stride.identity.platform.audit;
 
+import lombok.experimental.UtilityClass;
+
 /**
  * Keys used inside {@code audit_log.old_values}/{@code new_values}. Writers and readers (for
  * example {@code MerchantAuditReader}) must use the same key, so both refer to these constants.
  */
-public final class AuditFields {
+@UtilityClass
+public class AuditFields {
 
     public static final String ID = "id";
     public static final String STATUS = "status";
@@ -16,6 +19,4 @@ public final class AuditFields {
     public static final String CLIENT_ID = "client_id";
     public static final String USER_ACCOUNT_ID = "user_account_id";
 
-    private AuditFields() {
-    }
 }

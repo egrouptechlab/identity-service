@@ -5,12 +5,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import lombok.experimental.UtilityClass;
 
 /** Repeatable SHA-256 hashes for Redis lookup keys, so no caller-supplied value is stored as-is. */
-public final class Hashing {
-
-    private Hashing() {
-    }
+@UtilityClass
+public class Hashing {
 
     /** Lower-case hex SHA-256 of the UTF-8 bytes of {@code value}. */
     public static String hashSha256(final String value) {

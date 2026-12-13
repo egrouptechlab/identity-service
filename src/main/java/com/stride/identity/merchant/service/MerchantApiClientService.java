@@ -208,7 +208,7 @@ public class MerchantApiClientService {
 
     private static void validateTokenTtl(final int seconds) {
         if (seconds < MIN_TOKEN_TTL_SECONDS || seconds > MAX_TOKEN_TTL_SECONDS) {
-            throw ValidationException.field("access_token_ttl_seconds",
+            throw ValidationException.field("accessTokenTtlSeconds",
                     "Use " + MIN_TOKEN_TTL_SECONDS + " to " + MAX_TOKEN_TTL_SECONDS + " seconds.");
         }
     }

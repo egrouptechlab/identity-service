@@ -30,7 +30,7 @@ import java.util.UUID;
  * original refresh expiry and leaves in-flight access tokens valid until they expire.
  *
  * <p>Concurrent refreshes share an encrypted successor pair during the configured grace period
- * ({@link AuthProperties#getRotationGrace()}). Reuse of a token after its successor is no longer live
+ * (configured by {@code stride.auth.rotation-grace}). Reuse of a token after its successor is no longer live
  * revokes every session of the user (the signal of a stolen refresh token); revoking a family
  * invalidates every token in that family.</p>
  *

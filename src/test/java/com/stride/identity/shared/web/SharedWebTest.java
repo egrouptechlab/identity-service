@@ -1,8 +1,5 @@
 package com.stride.identity.shared.web;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import com.stride.identity.shared.dto.ApiResponse;
 import com.stride.identity.shared.exception.ErrorCode;
 import com.stride.identity.shared.exception.ForbiddenException;
@@ -254,13 +251,12 @@ class SharedWebTest {
         }
 
         @Test
-        @DisplayName("a body field is named as the client sent it: snake_case and @JsonProperty names, not Java names")
+        @DisplayName("bean validation reports camelCase JSON field names")
         void clientFieldNames() throws Exception {
-            postJson("/probe/snake", "{\"first_name\":\"far too long\"}")
+            postJson("/probe/camel", "{\"firstName\":\"far too long\"}")
                     .andExpect(status().isUnprocessableEntity())
-                    .andExpect(jsonPath("$.errors[?(@.field == 'first_name')].code").value(hasItem("TOO_LONG")))
-                    .andExpect(jsonPath("$.errors[?(@.field == 'is_deleted')].code").value(hasItem("REQUIRED")))
-                    .andExpect(jsonPath("$.errors[?(@.field == 'firstName' || @.field == 'deleted')]").isEmpty());
+                    .andExpect(jsonPath("$.errors[?(@.field == 'firstName')].code").value(hasItem("TOO_LONG")))
+                    .andExpect(jsonPath("$.errors[?(@.field == 'deleted')].code").value(hasItem("REQUIRED")));
         }
 
         @Test
@@ -281,13 +277,12 @@ class SharedWebTest {
                         Integer count, Boolean flag) {
         }
 
-        @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-        record SnakeBody(@Size(max = 5, message = "Too long.") String firstName,
-                         @NotNull(message = "Required.") @JsonProperty("is_deleted") Boolean deleted) {
+        record CamelBody(@Size(max = 5, message = "Too long.") String firstName,
+                         @NotNull(message = "Required.") Boolean deleted) {
         }
 
-        @PostMapping("/probe/snake")
-        ResponseEntity<ApiResponse<SnakeBody>> snake(@Valid @RequestBody final SnakeBody body) {
+        @PostMapping("/probe/camel")
+        ResponseEntity<ApiResponse<CamelBody>> camel(@Valid @RequestBody final CamelBody body) {
             return ApiResponses.ok(body);
         }
 
@@ -319,7 +314,7 @@ class SharedWebTest {
                 case "access-denied" -> new AccessDeniedException("denied");
                 case "not-found" -> new NotFoundException("Not found.");
                 case "validation" -> ValidationException.field("name", "Required.");
-                case "duplicate" -> ValidationException.duplicate("registration_number", "A record with these values already exists.");
+                case "duplicate" -> ValidationException.duplicate("registrationNumber", "A record with these values already exists.");
                 case "concurrent-update" -> new ObjectOptimisticLockingFailureException("Organisation", 1L);
                 case "kyb-blocked" -> new ValidationException(com.stride.identity.shared.exception.ErrorCode.KYB_BLOCKED,
                         "KYB is blocked.", List.of());

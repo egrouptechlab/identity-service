@@ -234,7 +234,7 @@ public class GlobalExceptionHandler {
     /**
      * The dotted path, {@code people.0.email}, as the client sent it: Spring's own
      * {@code people[0].email} converted to dots, with the top-level segment's JSON name
-     * (snake_case, or an {@code @JsonProperty} override) substituted for its Java name.
+     * (normally camelCase, or an {@code @JsonProperty} override) substituted for its Java name.
      */
     private String toClientFieldName(final MethodParameter parameter, final FieldError error) {
         String field = error.getField().replaceAll("\\[(\\d+)\\]", ".$1");

@@ -8,6 +8,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Applies transactional delivery outcomes to outbox rows. Confirmed rows stop retrying; failed
+ * rows receive bounded backoff and become terminal after the configured attempt limit.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j

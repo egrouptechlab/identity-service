@@ -56,7 +56,8 @@ requirement. Collection and Payout setup belong to their own services.
 
 - [ ] Roles must be merchant roles (`MERCHANT_VIEWER`/`MAKER`/`CHECKER`/`ADMIN`), at least one; a staff role → 422 `MERCHANT_ROLE_ONLY`
 - [ ] Merchant users reuse a person by email; a conflicting phone match is rejected
-- [ ] Inviting a user already linked to this merchant → 422 `DUPLICATE`
+- [ ] Adding a user already linked to this merchant → 422 `DUPLICATE`
+- [ ] A new merchant user is `ACTIVE` immediately, with a generated password (bcrypt-hashed) delivered by SMS if a phone number is on file, else email; `password_change_required` starts `true`
 - [ ] Suspend/remove act on this merchant's link and role assignments **only** — never another merchant's link for the same person
 - [ ] Suspend requires a reason
 - [ ] `owner` is derived: `true` iff the person is linked as `BENEFICIAL_OWNER`

@@ -74,8 +74,10 @@ public class MerchantController {
             @RequestParam(defaultValue = DEFAULT_SORT) final String sort) {
         validatePage(page, pageSize);
         String[] fieldAndDirection = parseSort(sort);
-        MerchantListFilter filter = new MerchantListFilter(stage, kybStatus, countryCode, from, to, search, page, pageSize,
-                fieldAndDirection[0], DESCENDING.equals(fieldAndDirection[1]));
+        MerchantListFilter filter = MerchantListFilter.builder()
+                .stage(stage).kybStatus(kybStatus).countryCode(countryCode).from(from).to(to)
+                .search(search).page(page).pageSize(pageSize).sortField(fieldAndDirection[0])
+                .sortDescending(DESCENDING.equals(fieldAndDirection[1])).build();
         return ApiResponses.ok(listService.list(filter));
     }
 

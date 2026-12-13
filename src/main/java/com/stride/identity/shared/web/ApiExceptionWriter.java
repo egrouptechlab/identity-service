@@ -6,6 +6,7 @@ import com.stride.identity.shared.exception.ApiException;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import lombok.experimental.UtilityClass;
 
 /**
  * Writes the {@link ApiResponse} failure envelope straight to the servlet response, for the few
@@ -14,10 +15,8 @@ import java.io.IOException;
  * {@link com.stride.identity.shared.exception.GlobalExceptionHandler} only applies once a
  * controller is being called, so these write the envelope themselves.
  */
-public final class ApiExceptionWriter {
-
-    private ApiExceptionWriter() {
-    }
+@UtilityClass
+public class ApiExceptionWriter {
 
     /** Writes {@code exception}'s status and {@link ApiResponse} envelope directly to {@code response}. */
     public static void write(final HttpServletResponse response, final ObjectMapper objectMapper, final ApiException exception) throws IOException {

@@ -35,7 +35,7 @@ com.stride.identity
 ├── platform/    business capabilities several modules use — small, flat packages:
 │   ├── person/         Person, PersonRepository, PersonService (find-or-create), NewPerson, PersonMapper
 │   ├── organisation/   Organisation and its address, person, user and product rows, their repositories
-│   ├── account/        UserAccount, ApiClient, invitations, their repositories, session control
+│   ├── account/        UserAccount, ApiClient, their repositories, session control
 │   ├── accesscontrol/  Role, Permission, RoleAssignment, ActiveRoleAssignments, the authority resolver, Permissions
 │   ├── reference/      Country, Product, StatusCodes
 │   ├── audit/          AuditLog, AuditWriter, AuditAspect, AuditAction/EntityType/Fields, AuditEntry

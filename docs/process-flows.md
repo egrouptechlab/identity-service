@@ -31,7 +31,7 @@ itself.
 ```mermaid
 flowchart TD
     A[Request arrives] --> B{"Authorization: Bearer &lt;token&gt; present?"}
-    B -- no --> C{Route is public?<br/>login, refresh, client-token,<br/>registration, verification, resend,<br/>invitation completion}
+    B -- no --> C{Route is public?<br/>login, refresh, client-token,<br/>registration, verification, resend}
     C -- yes --> H[Controller runs, anonymous]
     C -- no --> D["401 via SecurityConfig's<br/>authenticationEntryPoint"]
     B -- yes --> E["HeaderAuthFilter looks up<br/>sha256(token) in Redis"]
@@ -100,7 +100,7 @@ sequenceDiagram
         SignInService->>SessionService: openSession(accountId)
         SessionService->>Redis: SET access/refresh/family keys (hashed tokens)
         SessionService-->>SignInService: TokenPairResponse
-        SignInService-->>Client: 200 {access_token, refresh_token, password_change_required}
+        SignInService-->>Client: 200 {accessToken, refreshToken, passwordChangeRequired}
     end
 ```
 
@@ -416,7 +416,7 @@ email; a conflicting phone match is rejected. One person may be linked to severa
 sequenceDiagram
     participant Staff as Staff caller (psp.merchant.edit)
     participant MerchantUserService
-    participant AccountInvitationService
+    participant MerchantUserCredentialsNotifier
     participant AccountSessionControl
 
     Staff->>MerchantUserService: create(merchantId, request, actor)
@@ -425,20 +425,22 @@ sequenceDiagram
     alt account already linked to this merchant
         MerchantUserService-->>Staff: 422 duplicate
     else new account needed
-        MerchantUserService->>AccountInvitationService: issue one-time setup token
-        AccountInvitationService->>AccountInvitationService: hash token; queue communication.requested
-        Note over AccountInvitationService: account remains PENDING until token redemption<br/>and the user sets a password
+        MerchantUserService->>MerchantUserService: generate password; bcrypt-hash it; account is ACTIVE,<br/>passwordChangeRequired = true
+        MerchantUserService->>MerchantUserCredentialsNotifier: sendCredentials(username, password, email, phone)
+        MerchantUserCredentialsNotifier->>MerchantUserCredentialsNotifier: queue communication.requested —<br/>SMS if a phone number is on file, else email
     end
     MerchantUserService->>MerchantUserService: create organisation_user link + role_assignment rows
     MerchantUserService-->>Staff: 201 merchant user
 ```
 
-Every access-affecting change — `changeStatus` (suspend/reactivate), `remove`, and
-`requirePasswordChange` — calls `AccountSessionControl.endAllSessions` (backed by
-`SessionService.revokeAllSessions`) in the same transaction as the change, so a suspended or removed
-user's existing bearer tokens stop working immediately rather than drifting until they expire on
-their own. `unlock` clears a sign-in lockout (§2.2) without touching sessions, since a locked-out
-user has no session to revoke yet.
+Every access-affecting change — role update, `changeStatus` (suspend/reactivate), `remove`,
+`requirePasswordChange`, and `resendCredentials` — revokes Redis sessions during the database
+transaction. If Redis is unavailable, the write fails and the database transaction rolls back.
+Permission checks also read current database roles and membership on each request.
+`resendCredentials` also generates and
+delivers a fresh password the same way `create` does, for a merchant user who lost theirs; it
+requires an `ACTIVE` link. `unlock` clears a sign-in lockout (§2.2) without touching sessions,
+since a locked-out user has no session to revoke yet.
 
 ---
 

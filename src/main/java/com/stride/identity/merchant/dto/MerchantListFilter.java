@@ -1,25 +1,28 @@
 package com.stride.identity.merchant.dto;
 
 import java.time.Instant;
+import lombok.Builder;
+import lombok.Value;
+import lombok.experimental.Accessors;
 
-/**
- * {@code GET /merchants}' query parameters. The controller has already checked {@code page} and
- * {@code pageSize}; the service checks {@code stage} and {@code sortField}.
- */
-public record MerchantListFilter(
-        String stage,
-        String kybStatus,
-        String countryCode,
-        Instant from,
-        Instant to,
-        String search,
-        int page,
-        int pageSize,
-        String sortField,
-        boolean sortDescending) {
+/** Internal, named filters for the merchant list and board queries. */
+@Value
+@Builder
+@Accessors(fluent = true)
+public class MerchantListFilter {
+    String stage;
+    String kybStatus;
+    String countryCode;
+    Instant from;
+    Instant to;
+    String search;
+    int page;
+    int pageSize;
+    String sortField;
+    boolean sortDescending;
 
-    /** The board only filters by search text and country. */
-    public static MerchantListFilter forBoard(final String search, final String countryCode) {
-        return new MerchantListFilter(null, null, countryCode, null, null, search, 1, 1, null, true);
+    /** The board filters by search text and country; paging is handled per column. */
+    public static MerchantListFilter forBoard(String search, String countryCode) {
+        return builder().search(search).countryCode(countryCode).build();
     }
 }

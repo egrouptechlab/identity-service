@@ -56,7 +56,7 @@ place these sets are enforced; validate against the spec's exact list, not again
 | `kyb_status`, `kyb_status_description` | From the merchant's `psp`/`MERCHANT` `organisation_product` row |
 | `stage` | `CAPTURED` (KYB `PENDING`, no documents) → `KYB_IN_REVIEW` (KYB `PENDING`, ≥1 document) → `CONFIGURING` (a feature exists, none live) → `LIVE` (≥1 feature live in its service) |
 | `effective_status` | `CLOSED` if deleted; else organisation status if not `ACTIVE`; else `KYB_PENDING` if KYB isn't `ACTIVE`; else `SUSPENDED` if every feature is suspended; else `ACTIVE` |
-| `created_by`, `kyb_decided_by`, `invited_by` | Actor + time, read back from the matching `audit_log` row (`MERCHANT_CREATED`, latest `KYB_APPROVED`/`KYB_REJECTED`, `MERCHANT_USER_INVITED`) |
+| `created_by`, `kyb_decided_by`, `first_user_created_by` | Actor + time, read back from the matching `audit_log` row (`MERCHANT_CREATED`, latest `KYB_APPROVED`/`KYB_REJECTED`, `MERCHANT_USER_CREATED`) |
 | `features[].synced` | `true` once the feature's owning service has set `identity_synced_at` |
 | `document_count` | Non-deleted documents |
 
@@ -75,5 +75,6 @@ place these sets are enforced; validate against the spec's exact list, not again
 | `COLLECTION_SETTINGS_CHANGED`, `COLLECTION_SERVICE_ADDED`, `COLLECTION_SERVICE_CHANGED`, `PAYBILL_LINKED`, `PAYBILL_LINK_CHANGED` | Collection setup |
 | `COLLECTION_FEE_PLAN_ASSIGNED`, `COLLECTION_FEE_PLAN_ENDED`, `PAYOUT_FEE_PLAN_ASSIGNED`, `PAYOUT_FEE_PLAN_ENDED` | Fee plan windows |
 | `PAYOUT_SETTINGS_CHANGED`, `SETTLEMENT_ACCOUNT_ADDED`, `NAME_ENQUIRY_RUN`, `SETTLEMENT_ACCOUNT_DESIGNATED`, `PAYOUTS_ENABLED`, `PAYOUTS_DISABLED` | Payout setup |
-| `MERCHANT_USER_INVITED`, `MERCHANT_USER_INVITATION_RESENT`, `MERCHANT_USER_ROLES_CHANGED`, `MERCHANT_USER_SUSPENDED`, `MERCHANT_USER_REACTIVATED`, `MERCHANT_USER_REMOVED`, `MERCHANT_USER_UNLOCKED`, `MERCHANT_USER_PASSWORD_CHANGE_REQUIRED` | Merchant users |
+| `MERCHANT_USER_CREATED`, `MERCHANT_USER_CREDENTIALS_RESENT`, `MERCHANT_USER_ROLES_CHANGED`, `MERCHANT_USER_SUSPENDED`, `MERCHANT_USER_REACTIVATED`, `MERCHANT_USER_REMOVED`, `MERCHANT_USER_UNLOCKED`, `MERCHANT_USER_PASSWORD_CHANGE_REQUIRED` | Merchant users |
 | `API_CLIENT_CREATED`, `API_CLIENT_CHANGED`, `API_CLIENT_SECRET_ROTATED`, `API_CLIENT_SUSPENDED`, `API_CLIENT_REACTIVATED`, `API_CLIENT_REVOKED` | API keys |
+| `REFERENCE_DELIVERY_REQUESTED` | Identity catalogue row delivery |

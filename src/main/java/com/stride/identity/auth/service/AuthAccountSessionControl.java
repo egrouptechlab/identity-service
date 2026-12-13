@@ -9,12 +9,12 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class AuthAccountSessionControl implements AccountSessionControl {
 
-    private final SessionService sessionService;
+    private final SessionService sessions;
     private final SignInLockout signInLockout;
 
     @Override
     public void endAllSessions(final long userAccountId) {
-        sessionService.revokeAllSessions(userAccountId);
+        sessions.revokeAllSessions(userAccountId);
     }
 
     @Override

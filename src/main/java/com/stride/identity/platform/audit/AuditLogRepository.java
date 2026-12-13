@@ -8,4 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
     List<AuditLog> findByEntityTypeAndEntityIdAndActionInOrderByCreatedAtAscIdAsc(
             String entityType, Long entityId, Collection<String> actions);
+
+    java.util.Optional<AuditLog> findFirstByEntityTypeAndEntityIdAndActionOrderByCreatedAtAscIdAsc(
+            String entityType, Long entityId, String action);
 }

@@ -2,7 +2,6 @@ package com.stride.identity.merchant.service;
 
 import com.stride.identity.merchant.dto.MerchantUserCreateRequest;
 import com.stride.identity.merchant.mapper.MerchantUserMapper;
-import com.stride.identity.platform.account.AccountInvitationService;
 import com.stride.identity.platform.account.AccountSessionControl;
 import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.accesscontrol.Role;
@@ -34,8 +33,10 @@ class MerchantUserIdentityMatchTest {
         var service = new MerchantUserService(mock(MerchantLookup.class), people,
                 mock(UserAccountRepository.class), mock(OrganisationUserRepository.class),
                 mock(OrganisationPersonRepository.class), roles, mock(RoleAssignmentRepository.class),
-                mock(AccountInvitationService.class), mock(AuditWriter.class), Clock.systemUTC(),
-                mock(AccountSessionControl.class), new MerchantUserMapper());
+                mock(org.springframework.security.crypto.password.PasswordEncoder.class),
+                mock(MerchantUserCredentialsNotifier.class), mock(AuditWriter.class), Clock.systemUTC(),
+                mock(AccountSessionControl.class), new MerchantUserMapper(), mock(com.stride.identity.platform.account.AccountLockoutReader.class),
+                mock(com.stride.identity.platform.audit.AuditLogRepository.class));
         var request = new MerchantUserCreateRequest("Other", null, "User", "other@example.com",
                 "254700000000", null, List.of("MERCHANT_VIEWER"));
 

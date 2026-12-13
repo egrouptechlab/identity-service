@@ -50,9 +50,9 @@ public class MerchantContactService {
     @Transactional
     public MerchantProfileResponse saveAddress(final long merchantId, final MerchantCaptureRequest.Address input, final AccessSession actor) {
         Organisation merchant = merchantLookup.require(merchantId);
-        MerchantInputValidator.requireAddressType("address_type", input.addressType());
+        MerchantInputValidator.requireAddressType("addressType", input.addressType());
         Country country = countryRepository.findByCountryCodeAndDeletedFalse(input.countryCode())
-                .orElseThrow(() -> ValidationException.field("country_code", "Choose a supported country."));
+                .orElseThrow(() -> ValidationException.field("countryCode", "Choose a supported country."));
 
         removeAddressesOfType(merchantId, input.addressType());
         OrganisationAddress address = addressRepository.saveAndFlush(addressMapper.toNewAddress(merchantId, input, country));

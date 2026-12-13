@@ -5,6 +5,10 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import java.time.Instant;
 
+/**
+ * A machine principal owned by an organisation. Stores credential hashes, environment, token
+ * policy, status, and the short-lived previous-secret hash used during credential rotation.
+ */
 @Entity
 @Table(name = "api_client")
 @Getter @Setter @NoArgsConstructor

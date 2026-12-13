@@ -1,14 +1,15 @@
 package com.stride.identity.merchant.dto;
 
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import java.time.Instant;
 import java.util.List;
 import lombok.Builder;
 import lombok.Getter;
 
-/** One merchant user as the portal shows it. {@code id} is the {@code organisation_user} link. */
-@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+/**
+ * One merchant-specific membership, distinct from the user's shared sign-in account. {@code id}
+ * identifies the {@code organisation_user} link; roles and membership status are merchant-scoped,
+ * while account status and lockout belong to the shared account. Ownership and creator are derived.
+ */
 @Getter
 @Builder
 public class MerchantUserResponse {
@@ -27,7 +28,11 @@ public class MerchantUserResponse {
     private final boolean locked;
     private final boolean passwordChangeRequired;
     private final boolean owner;
+    private final CreatedBy createdBy;
     private final List<String> roles;
     private final Instant createdAt;
     private final Instant updatedAt;
+
+    /** The staff member who added this user, when the audit actor is still available. */
+    public record CreatedBy(Long id, String name, Instant at) {}
 }

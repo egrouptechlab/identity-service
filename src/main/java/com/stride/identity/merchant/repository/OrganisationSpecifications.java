@@ -8,6 +8,7 @@ import com.stride.identity.platform.organisation.OrganisationProduct;
 import com.stride.identity.platform.reference.StatusCodes;
 import jakarta.persistence.criteria.Subquery;
 import java.time.Instant;
+import lombok.experimental.UtilityClass;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
@@ -19,10 +20,8 @@ import org.springframework.data.jpa.domain.Specification;
  * matches {@code LIVE}; this stays consistent with what {@code MerchantStatusCalculator} computes
  * per row today, and corrects itself once ONB-07/08 supply that signal.
  */
-public final class OrganisationSpecifications {
-
-    private OrganisationSpecifications() {
-    }
+@UtilityClass
+public class OrganisationSpecifications {
 
     public static Specification<Organisation> notDeleted() {
         return (root, query, cb) -> cb.isFalse(root.get("deleted"));

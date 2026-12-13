@@ -4,6 +4,7 @@ package com.stride.identity.platform.accesscontrol;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.organisation.OrganisationUserRepository;
 import com.stride.identity.platform.account.UserAccountRepository;
+import com.stride.identity.platform.account.StaffChannelAccessRepository;
 import com.stride.identity.platform.reference.StatusCodes;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -25,13 +26,20 @@ public class ActiveRoleAssignments {
     private final RoleAssignmentRepository roleAssignmentRepository;
     private final UserAccountRepository userAccountRepository;
     private final OrganisationUserRepository organisationUserRepository;
+    private final StaffChannelAccessRepository channelAccess;
 
     /** Every live assignment of the user, or none when the account may not use its roles yet. */
     public List<RoleAssignment> forUser(final long userAccountId) {
         boolean accountMayUseRoles = userAccountRepository.findById(userAccountId)
-                .map(UserAccount::canUseRoles)
+                .map(account -> account.canUseRoles() && backOfficeAllowed(account))
                 .orElse(false);
         return accountMayUseRoles ? roleAssignmentRepository.findByUserAccountIdAndDeletedFalseAndRole_DeletedFalse(userAccountId) : List.of();
+    }
+
+    private boolean backOfficeAllowed(UserAccount account) {
+        return !"STAFF".equals(account.getUserType()) || channelAccess
+                .findByUserAccountIdAndChannel(account.getId(), "BACK_OFFICE")
+                .map(access -> !"BLOCKED".equals(access.getStatus())).orElse(true);
     }
 
     /** {@code true} while the user's link to the merchant exists and is {@code ACTIVE}. */

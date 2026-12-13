@@ -1,7 +1,7 @@
 package com.stride.identity.platform.audit;
 
 /**
- * Every {@code audit_log.action} value the Merchant Onboarding API spec's Audit events section
+ * Every {@code audit_log.action} value the platform audit catalogue
  * defines (psp-platform's {@code references/domain.md} -> Audit event catalogue). Written exactly
  * as named here — don't add a value without adding it to that catalogue first.
  */
@@ -34,8 +34,8 @@ public enum AuditAction {
     SETTLEMENT_ACCOUNT_DESIGNATED,
     PAYOUTS_ENABLED,
     PAYOUTS_DISABLED,
-    MERCHANT_USER_INVITED,
-    MERCHANT_USER_INVITATION_RESENT,
+    MERCHANT_USER_CREATED,
+    MERCHANT_USER_CREDENTIALS_RESENT,
     MERCHANT_USER_ROLES_CHANGED,
     MERCHANT_USER_SUSPENDED,
     MERCHANT_USER_REACTIVATED,
@@ -47,5 +47,8 @@ public enum AuditAction {
     API_CLIENT_SECRET_ROTATED,
     API_CLIENT_SUSPENDED,
     API_CLIENT_REACTIVATED,
-    API_CLIENT_REVOKED
+    API_CLIENT_REVOKED,
+    REFERENCE_DELIVERY_REQUESTED,
+    STAFF_CREATED, STAFF_UPDATED, STAFF_STATUS_CHANGED, STAFF_ROLE_ASSIGNED,
+    STAFF_ROLE_REMOVED, STAFF_CHANNEL_CHANGED, STAFF_CREDENTIALS_RESET
 }

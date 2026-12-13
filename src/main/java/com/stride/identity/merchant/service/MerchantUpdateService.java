@@ -38,15 +38,15 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class MerchantUpdateService {
 
-    static final String LEGAL_NAME = "legal_name";
-    static final String TRADING_NAME = "trading_name";
-    static final String ORGANISATION_TYPE = "organisation_type";
-    static final String REGISTRATION_NUMBER = "registration_number";
-    static final String TAX_NUMBER = "tax_number";
+    static final String LEGAL_NAME = "legalName";
+    static final String TRADING_NAME = "tradingName";
+    static final String ORGANISATION_TYPE = "organisationType";
+    static final String REGISTRATION_NUMBER = "registrationNumber";
+    static final String TAX_NUMBER = "taxNumber";
     static final String EMAIL = "email";
-    static final String PHONE_NUMBER = "phone_number";
+    static final String PHONE_NUMBER = "phoneNumber";
     static final String WEBSITE = "website";
-    static final String COUNTRY_CODE = "country_code";
+    static final String COUNTRY_CODE = "countryCode";
 
     private static final int MAX_NAME_LENGTH = 150;
     private static final int MAX_REGISTRATION_NUMBER_LENGTH = 40;

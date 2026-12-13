@@ -3,12 +3,11 @@ package com.stride.identity.shared.web;
 import com.stride.identity.shared.dto.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import lombok.experimental.UtilityClass;
 
 /** Builds success envelopes. Failures are built by {@link com.stride.identity.shared.exception.GlobalExceptionHandler}. */
-public final class ApiResponses {
-
-    private ApiResponses() {
-    }
+@UtilityClass
+public class ApiResponses {
 
     /** A 200 envelope carrying {@code data}, which may be {@code null}. */
     public static <T> ResponseEntity<ApiResponse<T>> ok(final T data) {

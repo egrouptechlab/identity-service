@@ -63,6 +63,8 @@ public class CustomerRegistrationService {
         account.setUsername(email);
         account.setPasswordHash(passwords.encode(request.password()));
         account.setStatus(StatusCodes.PENDING);
+        account.setCreatedAt(clock.instant());
+        account.setUpdatedAt(account.getCreatedAt());
         account = accounts.saveAndFlush(account);
 
         CustomerProfile profile = new CustomerProfile();

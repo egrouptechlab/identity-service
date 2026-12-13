@@ -24,11 +24,18 @@ public class CommunicationOutboxWriter {
     @Value("${stride.communication.sender-name:Stride}") private String senderName;
 
     public void requestEmail(String reference, String email, String message) {
+        queue(reference, new CommunicationMessage.Envelope(null, email, message, "Email"));
+    }
+
+    public void requestSms(String reference, String mobileNumber, String message) {
+        queue(reference, new CommunicationMessage.Envelope(mobileNumber, null, message, "SMS"));
+    }
+
+    private void queue(String reference, CommunicationMessage.Envelope envelope) {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("Communication request requires a transaction");
         }
-        CommunicationMessage payload = new CommunicationMessage(senderName, reference,
-                List.of(new CommunicationMessage.Envelope(null, email, message, "Email")));
+        CommunicationMessage payload = new CommunicationMessage(senderName, reference, List.of(envelope));
         CommunicationOutboxEvent row = new CommunicationOutboxEvent();
         row.setEventId(UUID.randomUUID().toString());
         row.setEventType("communication.requested");

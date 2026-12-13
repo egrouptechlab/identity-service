@@ -12,6 +12,7 @@ import java.security.interfaces.RSAPublicKey;
 import java.time.Clock;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
@@ -41,7 +42,41 @@ class SignedGrantsSignerContractTest {
         assertThat(decoded.getAudience()).containsExactly("psp.collection");
         assertThat(decoded.getClaimAsStringList("roles")).containsExactly("MERCHANT_MAKER");
         assertThat(decoded.<Number>getClaim("organisationId").longValue()).isEqualTo(12L);
+        assertThat(decoded.<Number>getClaim("grantSchemaVersion").intValue()).isEqualTo(2);
+        assertThat(decoded.<List<Map<String, Object>>>getClaim("roleGrants"))
+                .containsExactly(Map.of("role", "MERCHANT_MAKER", "scope", "MERCHANT", "organisationId", 12L));
         assertThatThrownBy(() -> signer.sign(session, "psp.payout.sandbox", snapshot))
                 .isInstanceOf(ValidationException.class);
+    }
+
+    @Test
+    void userCanHoldSameFinanceRoleAtGlobalAndMerchantScopes() throws Exception {
+        var generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        var keys = generator.generateKeyPair();
+        var config = new SignedGrantsConfig();
+        config.setPrivateKey("-----BEGIN PRIVATE KEY-----\n"
+                + Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(keys.getPrivate().getEncoded())
+                + "\n-----END PRIVATE KEY-----");
+        var signer = new SignedGrantsSigner(config, Clock.systemUTC(), new ObjectMapper());
+        var session = new AccessSession(AccessSession.PrincipalType.USER, 42L, "family");
+        var snapshot = new IntrospectionSnapshot(Set.of("FINANCE_TEAM"),
+                new UserGrants(null, List.of(new RoleGrant("FINANCE_TEAM", null),
+                        new RoleGrant("FINANCE_TEAM", 81L),
+                        new RoleGrant("FINANCE_TEAM", 82L))));
+
+        String signed = signer.sign(session, SignedGrantsSigner.AUDIENCE_FINANCE, snapshot);
+        var decoded = NimbusJwtDecoder.withPublicKey((RSAPublicKey) keys.getPublic()).build().decode(signed);
+
+        assertThat(decoded.getSubject()).isEqualTo("USER:42");
+        assertThat(decoded.getAudience()).containsExactly("psp.finance");
+        assertThat(decoded.getClaimAsStringList("roles")).containsExactly("FINANCE_TEAM");
+        assertThat(decoded.<Number>getClaim("grantSchemaVersion").intValue()).isEqualTo(2);
+        assertThat(decoded.<List<Map<String, Object>>>getClaim("roleGrants"))
+                .containsExactly(
+                        Map.of("role", "FINANCE_TEAM", "scope", "GLOBAL"),
+                        Map.of("role", "FINANCE_TEAM", "scope", "MERCHANT", "organisationId", 81L),
+                        Map.of("role", "FINANCE_TEAM", "scope", "MERCHANT", "organisationId", 82L));
+        assertThat((Object) decoded.getClaim("organisationId")).isNull();
     }
 }

@@ -12,6 +12,16 @@ spring:
     template:
       mandatory: true
 stride:
+  reference-sync:
+    collection:
+      base-url: ${COLLECTION_SERVICE_BASE_URL:}
+      token: ${COLLECTION_REFERENCE_SYNC_TOKEN:}
+    payout:
+      base-url: ${PAYOUT_SERVICE_BASE_URL:}
+      token: ${PAYOUT_IDENTITY_SYNC_TOKEN:}
+    finance:
+      base-url: ${FINANCE_SERVICE_BASE_URL:}
+      token: ${FINANCE_REFERENCE_SYNC_TOKEN:}
   communication:
     exchange: ${COMMUNICATION_EXCHANGE:local.communication}
     routing-key: communication.requested
@@ -23,7 +33,7 @@ spring:
   config:
     activate:
       on-profile: local
-    import: classpath:application-local-base.yml
+    import: optional:classpath:application-local-base.yml
   # Disable Config Server for local testing.
   cloud:
     config:

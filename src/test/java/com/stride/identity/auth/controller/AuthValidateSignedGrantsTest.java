@@ -37,7 +37,7 @@ class AuthValidateSignedGrantsTest {
                 new UsernamePasswordAuthenticationToken(session, null, List.of()));
         var controller = new AuthController(mock(SignInService.class), mock(SessionService.class), introspection,
                 new ObjectMapper(), mock(PasswordChangeService.class), signer, mock(ClientCredentialService.class),
-                mock(com.stride.identity.platform.account.AccountInvitationService.class));
+                mock(com.stride.identity.auth.service.CurrentUserService.class));
 
         var response = controller.validate("psp.collection");
 

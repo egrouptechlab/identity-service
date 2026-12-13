@@ -6,15 +6,14 @@ import com.stride.identity.shared.exception.ValidationException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import lombok.experimental.UtilityClass;
 
 /**
  * Checks merchant capture input against the reference lists in {@link MerchantReferenceCodes}.
  * Bean validation on the DTOs already covers required fields, lengths and formats.
  */
-final class MerchantInputValidator {
-
-    private MerchantInputValidator() {
-    }
+@UtilityClass
+class MerchantInputValidator {
 
     static void requireOrganisationType(final String field, final String organisationType) {
         if (!MerchantReferenceCodes.ORGANISATION_TYPES.contains(organisationType)) {
@@ -44,7 +43,7 @@ final class MerchantInputValidator {
             throw ValidationException.field(fieldPrefix + "relationship", "Choose a supported relationship.");
         }
         if (person.idType() != null && !MerchantReferenceCodes.ID_TYPES.contains(person.idType())) {
-            throw ValidationException.field(fieldPrefix + "id_type", "Choose a supported ID type.");
+            throw ValidationException.field(fieldPrefix + "idType", "Choose a supported ID type.");
         }
     }
 }

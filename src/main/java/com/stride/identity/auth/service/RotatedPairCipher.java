@@ -10,6 +10,7 @@ import java.util.HexFormat;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import lombok.experimental.UtilityClass;
 
 /**
  * Seals the successor pair kept for the rotation grace period. For the configured grace window
@@ -18,10 +19,8 @@ import javax.crypto.spec.SecretKeySpec;
  * is encrypted with AES-GCM under a key derived from the old token itself, which only its holder
  * knows: Redis holds ciphertext that only the client presenting the old token can open.
  */
-final class RotatedPairCipher {
-
-    private RotatedPairCipher() {
-    }
+@UtilityClass
+class RotatedPairCipher {
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int IV_BYTES = 12;

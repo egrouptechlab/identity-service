@@ -1,12 +1,11 @@
 package com.stride.identity.shared.util;
 
 import java.util.Locale;
+import lombok.experimental.UtilityClass;
 
 /** Null-safe helpers for cleaning text that arrives in a request. */
-public final class TextValues {
-
-    private TextValues() {
-    }
+@UtilityClass
+public class TextValues {
 
     /** {@code value} without surrounding spaces, or {@code null} when it is {@code null}. */
     public static String trimOrNull(final String value) {

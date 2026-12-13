@@ -23,12 +23,14 @@ If the code is lost or expires, `POST /api/v1/identity/customers/resend-verifica
 `email` and returns `204` for every account state. A pending account receives a replacement code,
 at most once every five minutes. The previous code becomes invalid.
 
-New merchant users receive an invitation code through the same outbox. Their account remains
-`PENDING` until `POST /api/v1/identity/auth/complete-invitation` accepts `token` and `password`
-(12–128 characters), then returns `204`. The invitation expires in 24 hours and can be used once.
-A merchant administrator can call
-`POST /api/v1/merchants/{merchantId}/users/{linkId}/resend-invitation` for a pending user, at most
-once every five minutes. A replacement invalidates the previous code.
+A new merchant user (ONB-09, `POST /api/v1/merchants/{merchantId}/users`) is `ACTIVE` immediately:
+identity generates its password, bcrypt-hashes it for storage, and sends the plaintext once
+through the same outbox — by SMS if the person has a phone number on file, otherwise by email.
+`passwordChangeRequired` starts `true`, so the user can sign in with it right away but gains no
+role permissions until `POST /api/v1/identity/auth/change-password` sets their own. A merchant
+administrator can call
+`POST /api/v1/merchants/{merchantId}/users/{linkId}/resend-credentials` for an active user to
+generate and deliver a fresh password the same way; the previous password stops working at once.
 
 ## Communication contract
 
@@ -59,4 +61,4 @@ Apply `database/identity_mssql_patch.sql` before deployment. Supply `COMMUNICATI
 `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_VHOST`, `RABBITMQ_USERNAME`, and `RABBITMQ_PASSWORD`
 in the stack. Dev and prod use TLS, matching Collection's broker settings.
 The consumer owns the queue binding. Keep outbox access limited because verification codes and
-merchant invitation codes are present in pending message bodies.
+merchant users' generated passwords are present in pending message bodies.

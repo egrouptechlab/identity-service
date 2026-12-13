@@ -8,6 +8,7 @@ import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
 import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.organisation.OrganisationUserRepository;
 import com.stride.identity.platform.account.UserAccount;
+import com.stride.identity.platform.organisation.OrganisationUser;
 import com.stride.identity.auth.dto.IntrospectionSnapshot;
 import com.stride.identity.auth.dto.UserGrants;
 import com.stride.identity.platform.security.AccessSession;
@@ -39,7 +40,8 @@ class IntrospectionServiceTest {
     @BeforeEach
     void setUp() {
         introspectionService = new IntrospectionService(
-                new ActiveRoleAssignments(roleAssignmentRepository, userAccountRepository, organisationUserRepository), clientCredentials);
+                new ActiveRoleAssignments(roleAssignmentRepository, userAccountRepository, organisationUserRepository,
+                        org.mockito.Mockito.mock(com.stride.identity.platform.account.StaffChannelAccessRepository.class)), clientCredentials);
         var account = new UserAccount();
         account.setStatus("ACTIVE");
         org.mockito.Mockito.lenient().when(userAccountRepository.findById(7L)).thenReturn(java.util.Optional.of(account));
@@ -78,6 +80,27 @@ class IntrospectionServiceTest {
                 .thenReturn(List.of(assignmentFor(roleWith("ROLE_MERCHANT")), assignmentFor(roleWith("ROLE_ADMIN"))));
 
         assertThat(introspectionService.snapshotFor(session).roles()).containsExactlyInAnyOrder("ROLE_MERCHANT", "ROLE_ADMIN");
+    }
+
+    @Test
+    void sameFinanceTeamRoleRetainsGlobalAndMerchantAssignmentsForOneUser() throws Exception {
+        Role role = roleWith("FINANCE_TEAM");
+        RoleAssignment global = assignmentFor(role);
+        RoleAssignment merchant = assignmentFor(role);
+        merchant.setOrganisationId(81L);
+        OrganisationUser membership = new OrganisationUser();
+        membership.setStatus("ACTIVE");
+        when(roleAssignmentRepository.findByUserAccountIdAndDeletedFalseAndRole_DeletedFalse(7L))
+                .thenReturn(List.of(global, merchant));
+        when(organisationUserRepository.findByOrganisationIdAndUserAccountIdAndDeletedFalse(81L, 7L))
+                .thenReturn(java.util.Optional.of(membership));
+
+        var snapshot = introspectionService.snapshotFor(userSession(7L));
+
+        assertThat(snapshot.roles()).containsExactly("FINANCE_TEAM");
+        assertThat(snapshot.grants().roleGrants()).containsExactly(
+                new com.stride.identity.auth.dto.RoleGrant("FINANCE_TEAM", null),
+                new com.stride.identity.auth.dto.RoleGrant("FINANCE_TEAM", 81L));
     }
 
     @Test

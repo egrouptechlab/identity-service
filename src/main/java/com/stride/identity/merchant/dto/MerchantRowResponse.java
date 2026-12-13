@@ -1,27 +1,29 @@
 package com.stride.identity.merchant.dto;
 
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import lombok.Builder;
+import lombok.Getter;
 import java.time.Instant;
 import java.util.List;
 
-/** A row returned by the merchant list and board endpoints. */
+/**
+ * Merchant summary shared by the paged list, stage board, and profile response. Stage, effective
+ * status, KYB status, and feature summaries are derived for display rather than editable fields.
+ */
 @Builder(toBuilder = true)
-@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-public record MerchantRowResponse(
-        Long id,
-        String legalName,
-        String tradingName,
-        String registrationNumber,
-        String countryCode,
-        String merchantCode,
-        String status,
-        String kybStatus,
-        String stage,
-        String effectiveStatus,
-        List<MerchantFeatureResponse> features,
-        long documentCount,
-        Instant createdAt,
-        Instant updatedAt) {
+@Getter
+public class MerchantRowResponse {
+    private final Long id;
+    private final String legalName;
+    private final String tradingName;
+    private final String registrationNumber;
+    private final String countryCode;
+    private final String merchantCode;
+    private final String status;
+    private final String kybStatus;
+    private final String stage;
+    private final String effectiveStatus;
+    private final List<MerchantFeatureResponse> features;
+    private final long documentCount;
+    private final Instant createdAt;
+    private final Instant updatedAt;
 }

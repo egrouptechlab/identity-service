@@ -17,7 +17,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
- * Converts merchant user records: an invite request into new {@code person}, {@code user_account},
+ * Converts merchant user records: a create request into new {@code person}, {@code user_account},
  * {@code organisation_user} and {@code role_assignment} rows, and those rows into the response DTO.
  * Pure conversion: no repository calls, no business rules.
  */
@@ -35,13 +35,18 @@ public class MerchantUserMapper {
         return person;
     }
 
-    /** A pending merchant account that becomes active after its invitation is accepted. */
-    public UserAccount toNewUserAccount(final long personId, final String username) {
+    /** An active merchant account carrying its generated initial password; it must be changed at first sign-in. */
+    public UserAccount toNewUserAccount(final long personId, final String username, final String passwordHash,
+                                        final Instant createdAt) {
         UserAccount account = new UserAccount();
         account.setUserType(MerchantCodes.MERCHANT_ROLE);
         account.setPersonId(personId);
         account.setUsername(username);
-        account.setStatus(StatusCodes.PENDING);
+        account.setPasswordHash(passwordHash);
+        account.setPasswordChangeRequired(true);
+        account.setStatus(StatusCodes.ACTIVE);
+        account.setCreatedAt(createdAt);
+        account.setUpdatedAt(createdAt);
         return account;
     }
 
@@ -51,7 +56,7 @@ public class MerchantUserMapper {
         OrganisationUser link = new OrganisationUser();
         link.setOrganisationId(merchantId);
         link.setUserAccountId(userAccountId);
-        link.setJobTitle(jobTitle);
+        link.setJobTitle(TextValues.trimOrNull(jobTitle));
         link.setStatus(StatusCodes.ACTIVE);
         link.setCreatedAt(now);
         link.setUpdatedAt(now);
@@ -72,7 +77,8 @@ public class MerchantUserMapper {
      * @param beneficialOwner  whether the person is linked to the merchant as a beneficial owner
      */
     public MerchantUserResponse toUserResponse(final OrganisationUser link, final UserAccount account, final Person person,
-                                               final List<String> roleCodes, final boolean beneficialOwner) {
+                                               final List<String> roleCodes, final boolean beneficialOwner,
+                                               final boolean locked, final MerchantUserResponse.CreatedBy createdBy) {
         return MerchantUserResponse.builder()
                 .id(link.getId())
                 .userAccountId(account.getId())
@@ -86,9 +92,10 @@ public class MerchantUserMapper {
                 .status(link.getStatus())
                 .statusDescription(link.getStatusDescription())
                 .accountStatus(account.getStatus())
-                .locked(false)
+                .locked(locked)
                 .passwordChangeRequired(account.isPasswordChangeRequired())
                 .owner(beneficialOwner)
+                .createdBy(createdBy)
                 .roles(roleCodes)
                 .createdAt(link.getCreatedAt())
                 .updatedAt(link.getUpdatedAt())

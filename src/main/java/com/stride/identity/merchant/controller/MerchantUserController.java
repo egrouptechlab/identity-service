@@ -34,58 +34,58 @@ public class MerchantUserController {
     private final MerchantUserService merchantUserService;
 
     @GetMapping
-    @PreAuthorize(Permissions.CAN_VIEW_MERCHANT)
+    @PreAuthorize(Permissions.CAN_LIST_MERCHANT_USER)
     public ResponseEntity<ApiResponse<MerchantUserListResponse>> list(@PathVariable final long merchantId) {
         return ApiResponses.ok(merchantUserService.list(merchantId));
     }
 
     @PostMapping
-    @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<ApiResponse<MerchantUserResponse>> create(@PathVariable final long merchantId,
+    @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
+    public ResponseEntity<?> create(@PathVariable final long merchantId,
                                     @AuthenticationPrincipal final AccessSession actor, @Valid @RequestBody final MerchantUserCreateRequest body) {
         return ApiResponses.created(merchantUserService.create(merchantId, body, actor));
     }
 
     @PatchMapping("/{linkId}")
-    @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<ApiResponse<MerchantUserResponse>> update(@PathVariable final long merchantId, @PathVariable final long linkId,
+    @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
+    public ResponseEntity<?> update(@PathVariable final long merchantId, @PathVariable final long linkId,
                                     @AuthenticationPrincipal final AccessSession actor, @Valid @RequestBody final MerchantUserUpdateRequest body) {
         return ApiResponses.ok(merchantUserService.update(merchantId, linkId, body, actor));
     }
 
     @PostMapping("/{linkId}/status")
-    @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<ApiResponse<MerchantUserResponse>> changeStatus(@PathVariable final long merchantId, @PathVariable final long linkId,
+    @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
+    public ResponseEntity<?> changeStatus(@PathVariable final long merchantId, @PathVariable final long linkId,
                                           @AuthenticationPrincipal final AccessSession actor, @Valid @RequestBody final MerchantUserStatusRequest body) {
         return ApiResponses.ok(merchantUserService.changeStatus(merchantId, linkId, body, actor));
     }
 
     @DeleteMapping("/{linkId}")
-    @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<Void> remove(@PathVariable final long merchantId, @PathVariable final long linkId,
-                                       @AuthenticationPrincipal final AccessSession actor) {
+    @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
+    public ResponseEntity<?> remove(@PathVariable final long merchantId, @PathVariable final long linkId,
+                                    @AuthenticationPrincipal final AccessSession actor) {
         merchantUserService.remove(merchantId, linkId, actor);
-        return ResponseEntity.noContent().build();
+        return ApiResponses.ok(null);
     }
 
     @PostMapping("/{linkId}/unlock")
-    @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<ApiResponse<MerchantUserResponse>> unlock(@PathVariable final long merchantId, @PathVariable final long linkId,
-                                                    @AuthenticationPrincipal final AccessSession actor) {
+    @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
+    public ResponseEntity<?> unlock(@PathVariable final long merchantId, @PathVariable final long linkId,
+                                    @AuthenticationPrincipal final AccessSession actor) {
         return ApiResponses.ok(merchantUserService.unlock(merchantId, linkId, actor));
     }
 
-    @PostMapping("/{linkId}/resend-invitation")
-    @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<ApiResponse<MerchantUserResponse>> resendInvitation(@PathVariable final long merchantId,
+    @PostMapping("/{linkId}/resend-credentials")
+    @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
+    public ResponseEntity<?> resendCredentials(@PathVariable final long merchantId,
                             @PathVariable final long linkId, @AuthenticationPrincipal final AccessSession actor) {
-        return ApiResponses.ok(merchantUserService.resendInvitation(merchantId, linkId, actor));
+        return ApiResponses.ok(merchantUserService.resendCredentials(merchantId, linkId, actor));
     }
 
     @PostMapping("/{linkId}/password-change")
-    @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<ApiResponse<MerchantUserResponse>> requirePasswordChange(@PathVariable final long merchantId, @PathVariable final long linkId,
-                                                                   @AuthenticationPrincipal final AccessSession actor) {
+    @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
+    public ResponseEntity<?> requirePasswordChange(@PathVariable final long merchantId, @PathVariable final long linkId,
+                                                   @AuthenticationPrincipal final AccessSession actor) {
         return ApiResponses.ok(merchantUserService.requirePasswordChange(merchantId, linkId, actor));
     }
 }

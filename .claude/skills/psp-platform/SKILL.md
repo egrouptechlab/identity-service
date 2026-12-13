@@ -62,8 +62,9 @@ and permission checks. This service **is** the one thing in the whole platform t
    audit payload carries `*_hash`, `*_enc`, a password, or a client secret outside the one-time
    creation/rotation response (ONB-10). Phone/account numbers in `kyc_document`/`person` are
    returned in full only where the spec says so (staff with `psp.merchant.view`) — never logged.
-   Password and API-client secret hashes use bcrypt; lookup hashes for opaque tokens and one-time
-   verification/invitation codes use SHA-256 — `references/api-conventions.md` → Secrets and passwords.
+   Password and API-client secret hashes use bcrypt, including a merchant user's generated
+   password; lookup hashes for opaque tokens and one-time verification codes use SHA-256 —
+   `references/api-conventions.md` → Secrets and passwords.
 3. **Permission on every route, every time.** `@PreAuthorize` (or the resolved-authority mechanism
    it depends on) matches the controller's required permission code; a missing or wrong code is a
    CRITICAL review finding, not a UI concern to fix later — there is no UI here.

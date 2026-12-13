@@ -48,7 +48,7 @@ A hit → 422 `DUPLICATE` with `data: { "id": <id> }`. Run this inside the same 
 insert (or rely on `uq_organisation_registration` and catch the constraint violation) — never
 check-then-insert across two transactions.
 
-## Person reuse (ONB-03 capture, ONB-09 invite)
+## Person reuse (ONB-03 capture, ONB-09 create)
 
 Look up in this order — the first match wins, never merge multiple matches silently:
 

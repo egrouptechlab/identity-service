@@ -17,6 +17,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Exposes customer registration, email verification, and non-disclosing verification resend
+ * routes. Enrollment is the authenticated route that adds a customer profile to an existing user.
+ */
 @RestController
 @RequestMapping("/identity/customers")
 @RequiredArgsConstructor

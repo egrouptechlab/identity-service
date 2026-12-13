@@ -10,6 +10,10 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * Durable communication request written with the originating business transaction. Rows retain
+ * their serialized payload while delivery metadata tracks retries, confirmation, and exhaustion.
+ */
 @Entity
 @Table(name = "identity_outbox_event")
 @Getter

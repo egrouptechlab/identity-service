@@ -35,9 +35,11 @@ public class SecurityConfig {
 
     private static final String ONBOARDING_ROUTES = "/merchants/**";
     private static final String IDENTITY_ROUTES = "/identity/**";
+    private static final String STAFF_ROUTES = "/staff/**";
+    private static final String ROLE_ROUTES = "/roles";
     private static final String[] PUBLIC_ONBOARDING_ROUTES = {};
     private static final String[] PUBLIC_IDENTITY_ROUTES = {"/identity/auth/login", "/identity/auth/refresh",
-            "/identity/auth/client-token", "/identity/auth/complete-invitation",
+            "/identity/auth/client-token",
             "/identity/customers/register", "/identity/customers/verify", "/identity/customers/resend-verification"};
 
     /** Not a {@code @Component} itself — see its class javadoc for why this has to be a plain {@code @Bean}. */
@@ -64,6 +66,20 @@ public class SecurityConfig {
     public SecurityFilterChain identityAuthFilterChain(final HttpSecurity httpSecurity, final HeaderAuthFilter headerAuthFilter,
                                                        final ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, IDENTITY_ROUTES, PUBLIC_IDENTITY_ROUTES, headerAuthFilter, objectMapper);
+    }
+
+    @Bean
+    @Order(3)
+    public SecurityFilterChain staffFilterChain(final HttpSecurity httpSecurity, final HeaderAuthFilter headerAuthFilter,
+                                                final ObjectMapper objectMapper) throws Exception {
+        return buildChain(httpSecurity, STAFF_ROUTES, new String[0], headerAuthFilter, objectMapper);
+    }
+
+    @Bean
+    @Order(4)
+    public SecurityFilterChain roleFilterChain(final HttpSecurity httpSecurity, final HeaderAuthFilter headerAuthFilter,
+                                               final ObjectMapper objectMapper) throws Exception {
+        return buildChain(httpSecurity, ROLE_ROUTES, new String[0], headerAuthFilter, objectMapper);
     }
 
     /**

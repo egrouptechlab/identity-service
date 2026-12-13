@@ -9,7 +9,6 @@ import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.mapper.KybDocumentMapper;
 import com.stride.identity.merchant.model.KycDocument;
 import com.stride.identity.merchant.repository.KycDocumentRepository;
-import com.stride.identity.platform.organisation.OrganisationPersonRepository;
 import com.stride.identity.platform.audit.AuditAction;
 import com.stride.identity.platform.audit.AuditFields;
 import com.stride.identity.platform.audit.AuditWriter;
@@ -23,7 +22,6 @@ import com.stride.identity.shared.util.DbTime;
 import com.stride.identity.shared.validation.ReasonValidator;
 import java.time.Clock;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -46,7 +44,7 @@ public class MerchantDocumentService {
     private static final String DOCUMENT_NOT_FOUND = "Document not found.";
 
     private final MerchantLookup merchantLookup;
-    private final OrganisationPersonRepository organisationPersonRepository;
+    private final MerchantDocumentOwnership ownership;
     private final KycDocumentRepository kycDocumentRepository;
     private final MerchantOptionsService optionsService;
     private final MerchantProfileService profileService;
@@ -98,23 +96,23 @@ public class MerchantDocumentService {
     /** {@code ORGANISATION} documents have no person; {@code PERSON} documents need a person linked to the merchant. */
     private void validateOwner(final long merchantId, final DocumentUploadRequest request) {
         boolean isPersonDocument = request.ownerType() == DocumentOwnerType.PERSON;
-        if (isPersonDocument && (request.personId() == null || !isLinkedPerson(merchantId, request.personId()))) {
-            throw ValidationException.field("person_id", "Choose a person linked to this merchant.");
+        if (isPersonDocument && (request.personId() == null || !ownership.isLinkedPerson(merchantId, request.personId()))) {
+            throw ValidationException.field("personId", "Choose a person linked to this merchant.");
         }
         if (!isPersonDocument && request.personId() != null) {
-            throw ValidationException.field("person_id", "Leave person_id empty for an organisation document.");
+            throw ValidationException.field("personId", "Leave personId empty for an organisation document.");
         }
     }
 
     private void validateDocumentType(final DocumentUploadRequest request) {
         if (!optionsService.permitsDocumentType(request.ownerType(), request.documentType())) {
-            throw ValidationException.field("document_type", "Choose a supported document type.");
+            throw ValidationException.field("documentType", "Choose a supported document type.");
         }
     }
 
     private static void validateFile(final DocumentUploadRequest.FileReference file) {
         if (!ALLOWED_MIME_TYPES.contains(file.mimeType())) {
-            throw ValidationException.field("file.mime_type", "Use PDF, JPEG or PNG.");
+            throw ValidationException.field("file.mimeType", "Use PDF, JPEG or PNG.");
         }
     }
 
@@ -124,16 +122,10 @@ public class MerchantDocumentService {
         merchantLookup.require(merchantId);
         KycDocument document = kycDocumentRepository.findByIdAndDeletedFalse(documentId)
                 .orElseThrow(() -> new NotFoundException(DOCUMENT_NOT_FOUND));
-        boolean ownedByMerchant = Objects.equals(document.getOrganisationId(), merchantId);
-        boolean ownedByLinkedPerson = document.getPersonId() != null && isLinkedPerson(merchantId, document.getPersonId());
-        if (!ownedByMerchant && !ownedByLinkedPerson) {
+        if (!ownership.belongsToMerchant(document, merchantId)) {
             throw new NotFoundException(DOCUMENT_NOT_FOUND);
         }
         return document;
-    }
-
-    private boolean isLinkedPerson(final long merchantId, final long personId) {
-        return organisationPersonRepository.existsByOrganisationIdAndPerson_IdAndDeletedFalse(merchantId, personId);
     }
 
     private void recordAudit(final AuditAction action, final long merchantId, final long documentId, final String status,

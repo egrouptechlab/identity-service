@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "9c5b6a9e-8c3e-4e4a-9f1a-stride-identity-service",
     "name": "Stride Identity Service",
-    "description": "Shared customer registration and merchant onboarding (identity / Central Authentication).\n\n- Base path: every route is served under `/api/v1` (see `server.servlet.context-path`).\n- Envelope: every JSON response is `{ \"resultCode\": 200, \"success\": true, \"message\": \"OK\", \"data\": ... }`; a failure instead carries `errorCode` and, for field errors, an `errors[]` array.\n- Auth: `Authorization: Bearer <access_token>` on protected routes. `login`, `refresh`, `client-token`, customer registration/verification/resend, and invitation completion are public. Customer enrollment requires a user session. Run **Auth > Login** first for user routes.\n- Permission codes: each request's description names the `psp.*` authority its route requires (`@PreAuthorize` in the controller) — a session without it gets 403 `FORBIDDEN`.\n- Request bodies mostly use `snake_case` keys (`@JsonNaming(SnakeCaseStrategy)` on the DTO); `refresh`/`logout` and `client-token` use camelCase fields.\n- `merchant_id`, `link_id`, `document_id` and `client_id` collection variables are filled in automatically by the create/upload requests' test scripts as you run the flow top-to-bottom; set them by hand to point at existing rows instead.\n- ONB-06, ONB-07 and ONB-08 (feature sync/suspension and Collection/Payout setup proxying) are out of scope for this service and have no routes here.",
+    "description": "Shared customer registration and merchant onboarding (identity / Central Authentication).\n\n- Base path: every route is served under `/api/v1` (see `server.servlet.context-path`).\n- Envelope: every JSON response is `{ \"resultCode\": 200, \"success\": true, \"message\": \"OK\", \"data\": ... }`; a failure instead carries `errorCode` and, for field errors, an `errors[]` array.\n- Auth: `Authorization: Bearer <access_token>` on protected routes. `login`, `refresh`, `client-token`, and customer registration/verification/resend are public. Customer enrollment requires a user session. Run **Auth > Login** first for user routes.\n- Permission codes: each request's description names the `psp.*` authority its route requires (`@PreAuthorize` in the controller) — a session without it gets 403 `FORBIDDEN`.\n- JSON request and response fields use camelCase.\n- `merchant_id`, `link_id`, `document_id` and `client_id` collection variables are filled in automatically by the create/upload requests' test scripts as you run the flow top-to-bottom; set them by hand to point at existing rows instead.\n- ONB-06, ONB-07 and ONB-08 (feature sync/suspension and Collection/Payout setup proxying) are out of scope for this service and have no routes here.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -95,11 +95,6 @@
       "key": "customer_verification_token",
       "value": "",
       "type": "string"
-    },
-    {
-      "key": "invitation_token",
-      "value": "",
-      "type": "string"
     }
   ],
   "item": [
@@ -161,39 +156,21 @@
           ]
         },
         {
-          "name": "Complete merchant invitation",
+          "name": "Current user and grants",
           "request": {
-            "auth": {
-              "type": "noauth"
-            },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"token\": \"{{invitation_token}}\",\n  \"password\": \"{{new_password}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
+            "method": "GET",
             "url": {
-              "raw": "{{base_url}}/identity/auth/complete-invitation",
+              "raw": "{{base_url}}/identity/auth/me",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "identity",
                 "auth",
-                "complete-invitation"
+                "me"
               ]
             },
-            "description": "Public route. Use the one-time code sent by Communication Service; then sign in with the new password."
+            "description": "Requires a user access token. Returns the signed-in account, current global role codes, and permission codes for dashboard navigation."
           }
         },
         {
@@ -279,7 +256,7 @@
                 "refresh"
               ]
             },
-            "description": "Public route (no session needed). `refreshToken` is camelCase in the actual request DTO (it has no `@JsonNaming` override, unlike most other request bodies in this service)."
+            "description": "Public route (no session needed). `refreshToken` uses the shared camelCase JSON convention."
           },
           "event": [
             {
@@ -407,7 +384,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"current_password\": \"\",\n  \"new_password\": \"\"\n}",
+              "raw": "{\n  \"currentPassword\": \"\",\n  \"newPassword\": \"\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -488,7 +465,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"first_name\": \"Ann\",\n  \"last_name\": \"Lee\",\n  \"email\": \"{{customer_email}}\",\n  \"password\": \"{{new_password}}\"\n}",
+              "raw": "{\n  \"firstName\": \"Ann\",\n  \"lastName\": \"Lee\",\n  \"email\": \"{{customer_email}}\",\n  \"password\": \"{{new_password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -743,7 +720,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"legal_name\": \"Acme Traders Ltd\",\n  \"trading_name\": \"Acme Traders\",\n  \"organisation_type\": \"PRIVATE_COMPANY\",\n  \"registration_number\": \"PVT-ABC1234\",\n  \"tax_number\": \"P051234567A\",\n  \"email\": \"ops@acmetraders.example\",\n  \"phone_number\": \"254712345678\",\n  \"website\": \"https://acmetraders.example\",\n  \"country_code\": \"KE\",\n  \"addresses\": [\n    {\n      \"address_type\": \"REGISTERED\",\n      \"address_line1\": \"12 Riverside Drive\",\n      \"address_line2\": \"\",\n      \"city\": \"Nairobi\",\n      \"region\": \"Nairobi\",\n      \"postal_code\": \"00100\",\n      \"country_code\": \"KE\"\n    }\n  ],\n  \"people\": [\n    {\n      \"relationship\": \"DIRECTOR\",\n      \"position_title\": \"Managing Director\",\n      \"first_name\": \"Jane\",\n      \"middle_name\": \"\",\n      \"last_name\": \"Mwangi\",\n      \"id_type\": \"NATIONAL_ID\",\n      \"id_number\": \"12345678\",\n      \"phone_number\": \"254712345679\",\n      \"email\": \"jane.mwangi@acmetraders.example\"\n    }\n  ]\n}",
+              "raw": "{\n  \"legalName\": \"Acme Traders Ltd\",\n  \"tradingName\": \"Acme Traders\",\n  \"organisationType\": \"PRIVATE_COMPANY\",\n  \"registrationNumber\": \"PVT-ABC1234\",\n  \"taxNumber\": \"P051234567A\",\n  \"email\": \"ops@acmetraders.example\",\n  \"phoneNumber\": \"254712345678\",\n  \"website\": \"https://acmetraders.example\",\n  \"countryCode\": \"KE\",\n  \"addresses\": [\n    {\n      \"addressType\": \"REGISTERED\",\n      \"addressLine1\": \"12 Riverside Drive\",\n      \"addressLine2\": \"\",\n      \"city\": \"Nairobi\",\n      \"region\": \"Nairobi\",\n      \"postalCode\": \"00100\",\n      \"countryCode\": \"KE\"\n    }\n  ],\n  \"people\": [\n    {\n      \"relationship\": \"DIRECTOR\",\n      \"positionTitle\": \"Managing Director\",\n      \"firstName\": \"Jane\",\n      \"middleName\": \"\",\n      \"lastName\": \"Mwangi\",\n      \"idType\": \"NATIONAL_ID\",\n      \"idNumber\": \"12345678\",\n      \"phoneNumber\": \"254712345679\",\n      \"email\": \"jane.mwangi@acmetraders.example\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -791,7 +768,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"trading_name\": \"Acme Traders (East Africa)\"\n}",
+              "raw": "{\n  \"tradingName\": \"Acme Traders (East Africa)\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -823,7 +800,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"address_type\": \"OPERATING\",\n  \"address_line1\": \"4th Floor, ABC Place\",\n  \"address_line2\": \"Waiyaki Way\",\n  \"city\": \"Nairobi\",\n  \"region\": \"Nairobi\",\n  \"postal_code\": \"00100\",\n  \"country_code\": \"KE\"\n}",
+              "raw": "{\n  \"addressType\": \"OPERATING\",\n  \"addressLine1\": \"4th Floor, ABC Place\",\n  \"addressLine2\": \"Waiyaki Way\",\n  \"city\": \"Nairobi\",\n  \"region\": \"Nairobi\",\n  \"postalCode\": \"00100\",\n  \"countryCode\": \"KE\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -856,7 +833,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"relationship\": \"BENEFICIAL_OWNER\",\n  \"position_title\": \"\",\n  \"first_name\": \"John\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Otieno\",\n  \"id_type\": \"PASSPORT\",\n  \"id_number\": \"A1234567\",\n  \"phone_number\": \"254712345680\",\n  \"email\": \"john.otieno@acmetraders.example\"\n}",
+              "raw": "{\n  \"relationship\": \"BENEFICIAL_OWNER\",\n  \"positionTitle\": \"\",\n  \"firstName\": \"John\",\n  \"middleName\": \"\",\n  \"lastName\": \"Otieno\",\n  \"idType\": \"PASSPORT\",\n  \"idNumber\": \"A1234567\",\n  \"phoneNumber\": \"254712345680\",\n  \"email\": \"john.otieno@acmetraders.example\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -887,8 +864,8 @@
                   "    const people = body && body.data && body.data.people;",
                   "    if (Array.isArray(people) && people.length > 0) {",
                   "        const last = people[people.length - 1];",
-                  "        pm.collectionVariables.set('link_id', String(last.link_id));",
-                  "        console.log('Stored link_id (person) =', last.link_id);",
+                  "        pm.collectionVariables.set('link_id', String(last.linkId));",
+                  "        console.log('Stored link_id (person) =', last.linkId);",
                   "    }",
                   "}"
                 ]
@@ -965,7 +942,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"owner_type\": \"ORGANISATION\",\n  \"person_id\": null,\n  \"document_type\": \"CERTIFICATE_OF_INCORPORATION\",\n  \"document_number\": \"CPR/2020/123456\",\n  \"file\": {\n    \"url\": \"https://storage.example.com/kyb/acme-traders/certificate-of-incorporation.pdf\",\n    \"mime_type\": \"application/pdf\",\n    \"size_bytes\": 245678\n  }\n}",
+              "raw": "{\n  \"ownerType\": \"ORGANISATION\",\n  \"personId\": null,\n  \"documentType\": \"CERTIFICATE_OF_INCORPORATION\",\n  \"documentNumber\": \"CPR/2020/123456\",\n  \"file\": {\n    \"url\": \"https://storage.example.com/kyb/acme-traders/certificate-of-incorporation.pdf\",\n    \"mimeType\": \"application/pdf\",\n    \"sizeBytes\": 245678\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1072,7 +1049,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"subject_type\": \"ORGANISATION\",\n  \"subject_id\": \"{{merchant_id}}\",\n  \"mode\": \"MANUAL\",\n  \"result\": \"PASS\",\n  \"note\": \"Verified against the companies registry portal.\"\n}",
+              "raw": "{\n  \"subjectType\": \"ORGANISATION\",\n  \"subjectId\": \"{{merchant_id}}\",\n  \"mode\": \"MANUAL\",\n  \"result\": \"PASS\",\n  \"note\": \"Verified against the companies registry portal.\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1128,7 +1105,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"first_name\": \"Grace\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Kamau\",\n  \"email\": \"grace.kamau@acmetraders.example\",\n  \"phone_number\": \"254712345681\",\n  \"job_title\": \"Finance Manager\",\n  \"roles\": [\"MERCHANT_MAKER\"]\n}",
+              "raw": "{\n  \"firstName\": \"Grace\",\n  \"middleName\": \"\",\n  \"lastName\": \"Kamau\",\n  \"email\": \"grace.kamau@acmetraders.example\",\n  \"phoneNumber\": \"254712345681\",\n  \"jobTitle\": \"Finance Manager\",\n  \"roles\": [\"MERCHANT_MAKER\"]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1146,7 +1123,7 @@
                 "users"
               ]
             },
-            "description": "Email is the username. A new account stays pending until the user redeems the one-time invitation and sets a password. `roles` accepts MERCHANT_VIEWER, MERCHANT_MAKER, MERCHANT_CHECKER, MERCHANT_ADMIN. Requires psp.merchant.edit. On 201 the test script stores `link_id`."
+            "description": "Creates an ACTIVE merchant user with passwordChangeRequired=true. A new account receives its username and generated initial password by SMS when a phone number is on file, otherwise email. There is no invitation or acceptance step. Requires psp.merchant.edit or merchant.user.manage. On 201 the test script stores link_id and user_updated_at."
           },
           "event": [
             {
@@ -1157,6 +1134,7 @@
                   "if (pm.response.code === 201) {",
                   "    const body = pm.response.json();",
                   "    if (body && body.data && body.data.id) {",
+                  "        pm.collectionVariables.set('user_updated_at', body.data.updatedAt);",
                   "        pm.collectionVariables.set('link_id', String(body.data.id));",
                   "        console.log('Stored link_id (merchant user) =', body.data.id);",
                   "    }",
@@ -1178,7 +1156,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"roles\": [\"MERCHANT_MAKER\", \"MERCHANT_CHECKER\"],\n  \"job_title\": \"Senior Finance Manager\"\n}",
+              "raw": "{\n  \"roles\": [\n    \"MERCHANT_MAKER\",\n    \"MERCHANT_CHECKER\"\n  ],\n  \"jobTitle\": \"Senior Finance Manager\",\n  \"updatedAt\": \"{{user_updated_at}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1197,8 +1175,22 @@
                 "{{link_id}}"
               ]
             },
-            "description": "Only the fields sent change. Requires psp.merchant.edit."
-          }
+            "description": "Send the current updatedAt from the list or create response; stale edits return 409. Requires psp.merchant.edit or merchant.user.manage."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('user_updated_at', body.data.updatedAt);",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Change user status",
@@ -1212,7 +1204,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"action\": \"SUSPEND\",\n  \"reason\": \"Staff left the organisation.\"\n}",
+              "raw": "{\n  \"action\": \"SUSPEND\",\n  \"reason\": \"Staff left the organisation.\",\n  \"updatedAt\": \"{{user_updated_at}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1232,8 +1224,22 @@
                 "status"
               ]
             },
-            "description": "`action` is SUSPEND or REACTIVATE. Requires psp.merchant.edit."
-          }
+            "description": "SUSPEND and REACTIVATE both require a reason and the current updatedAt. Requires psp.merchant.edit or merchant.user.manage."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('user_updated_at', body.data.updatedAt);",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Remove user",
@@ -1251,7 +1257,7 @@
                 "{{link_id}}"
               ]
             },
-            "description": "204 No Content. Requires psp.merchant.edit."
+            "description": "200 JSON envelope with data: null. Requires psp.merchant.edit or merchant.user.manage."
           }
         },
         {
@@ -1295,12 +1301,12 @@
           }
         },
         {
-          "name": "Resend merchant invitation",
+          "name": "Resend merchant user credentials",
           "request": {
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/merchants/{{merchant_id}}/users/{{link_id}}/resend-invitation",
+              "raw": "{{base_url}}/merchants/{{merchant_id}}/users/{{link_id}}/resend-credentials",
               "host": [
                 "{{base_url}}"
               ],
@@ -1309,10 +1315,10 @@
                 "{{merchant_id}}",
                 "users",
                 "{{link_id}}",
-                "resend-invitation"
+                "resend-credentials"
               ]
             },
-            "description": "Requires psp.merchant.edit. Pending accounts receive a replacement code after a five-minute cooldown."
+            "description": "Requires psp.merchant.edit. Generates a new password and re-delivers it by SMS or email; the old password stops working at once."
           }
         }
       ]
@@ -1350,7 +1356,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Acme Traders sandbox integration\",\n  \"environment\": \"SANDBOX\",\n  \"access_token_ttl_seconds\": 3600,\n  \"roles\": [\"MERCHANT_MAKER\"]\n}",
+              "raw": "{\n  \"name\": \"Acme Traders sandbox integration\",\n  \"environment\": \"SANDBOX\",\n  \"accessTokenTtlSeconds\": 3600,\n  \"roles\": [\"MERCHANT_MAKER\"]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1381,7 +1387,7 @@
                   "    const client = body && body.data && body.data.client;",
                   "    if (client && client.id) {",
                   "        pm.collectionVariables.set('client_id', String(client.id));",
-                  "        pm.collectionVariables.set('public_client_id', client.client_id);",
+                  "        pm.collectionVariables.set('public_client_id', client.clientId);",
                   "        console.log('Stored client_id =', client.id, ' copy the one-time client secret securely.');",
                   "    }",
                   "}"
@@ -1402,7 +1408,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Acme Traders sandbox integration (v2)\",\n  \"access_token_ttl_seconds\": 1800,\n  \"roles\": [\"MERCHANT_VIEWER\", \"MERCHANT_MAKER\"]\n}",
+              "raw": "{\n  \"name\": \"Acme Traders sandbox integration (v2)\",\n  \"accessTokenTtlSeconds\": 1800,\n  \"roles\": [\"MERCHANT_VIEWER\", \"MERCHANT_MAKER\"]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1544,6 +1550,347 @@
               ]
             },
             "description": "Also checks the database and Redis, since sign-in and every request's session need both."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff and roles",
+      "item": [
+        {
+          "name": "List staff",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/staff",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "staff"
+              ]
+            },
+            "description": "Requires psp.staff.manage."
+          }
+        },
+        {
+          "name": "List roles",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/roles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "roles"
+              ]
+            },
+            "description": "Requires psp.staff.manage."
+          }
+        },
+        {
+          "name": "Create staff",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/staff",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "staff"
+              ]
+            },
+            "description": "Creates an ACTIVE account with passwordChangeRequired=true and emails the username and a generated initial password. There is no invitation or acceptance step. Requires psp.staff.manage.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Amina\",\n  \"middleName\": null,\n  \"lastName\": \"Otieno\",\n  \"username\": \"amina.otieno\",\n  \"email\": \"amina.otieno@example.com\",\n  \"phoneNumber\": \"254700000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('staff_id', String(body.data.id));",
+                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('staff_updated_at', body.data.updatedAt);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update staff",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{base_url}}/staff/{{staff_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "staff",
+                "{{staff_id}}"
+              ]
+            },
+            "description": "Requires psp.staff.manage.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Amina\",\n  \"middleName\": null,\n  \"lastName\": \"Otieno\",\n  \"updatedAt\": \"{{staff_updated_at}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('staff_id', String(body.data.id));",
+                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('staff_updated_at', body.data.updatedAt);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change staff status",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/staff/{{staff_id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "staff",
+                "{{staff_id}}",
+                "status"
+              ]
+            },
+            "description": "Requires psp.staff.manage.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SUSPENDED\",\n  \"reason\": \"Account access review\",\n  \"updatedAt\": \"{{staff_updated_at}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('staff_id', String(body.data.id));",
+                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('staff_updated_at', body.data.updatedAt);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assign staff role",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/staff/{{staff_id}}/roles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "staff",
+                "{{staff_id}}",
+                "roles"
+              ]
+            },
+            "description": "Requires psp.staff.manage.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleCode\": \"FINANCE_TEAM\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('staff_id', String(body.data.id));",
+                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('staff_updated_at', body.data.updatedAt);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove staff role",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/staff/{{staff_id}}/roles/{{role_code}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "staff",
+                "{{staff_id}}",
+                "roles",
+                "{{role_code}}"
+              ]
+            },
+            "description": "Requires psp.staff.manage."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('staff_id', String(body.data.id));",
+                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('staff_updated_at', body.data.updatedAt);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change back office access",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/staff/{{staff_id}}/channel-access",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "staff",
+                "{{staff_id}}",
+                "channel-access"
+              ]
+            },
+            "description": "Requires psp.staff.manage.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"channel\": \"BACK_OFFICE\",\n  \"status\": \"BLOCKED\",\n  \"reason\": \"Account access review\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('staff_id', String(body.data.id));",
+                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('staff_updated_at', body.data.updatedAt);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reset staff credentials",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/staff/{{staff_id}}/reset-credentials",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "staff",
+                "{{staff_id}}",
+                "reset-credentials"
+              ]
+            },
+            "description": "Requires psp.staff.manage. Another administrator resets an active staff account. The old password and sessions stop working; a new temporary password is emailed.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Account recovery requested\",\n  \"updatedAt\": \"{{staff_updated_at}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         }
       ]

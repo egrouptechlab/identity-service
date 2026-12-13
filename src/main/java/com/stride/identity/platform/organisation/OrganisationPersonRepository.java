@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import java.util.List;
 import java.util.Optional;
 
+/** Loads and persists organisation-to-person links. */
 public interface OrganisationPersonRepository extends JpaRepository<OrganisationPerson, Long> {
     boolean existsByOrganisationIdAndPerson_IdAndDeletedFalse(Long organisationId, Long personId);
 

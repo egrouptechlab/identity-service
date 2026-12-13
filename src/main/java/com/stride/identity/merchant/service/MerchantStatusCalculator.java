@@ -6,6 +6,7 @@ import com.stride.identity.merchant.model.EffectiveStatus;
 import com.stride.identity.merchant.model.FeatureState;
 import com.stride.identity.platform.reference.StatusCodes;
 import java.util.List;
+import lombok.experimental.UtilityClass;
 
 /**
  * {@code stage} and {@code effective_status}: derived on every read, never stored, never accepted
@@ -18,10 +19,8 @@ import java.util.List;
  * and a {@code REJECTED} merchant — both read as {@code CONFIGURING}, the closest named stage,
  * rather than inventing a fifth one.</p>
  */
-public final class MerchantStatusCalculator {
-
-    private MerchantStatusCalculator() {
-    }
+@UtilityClass
+public class MerchantStatusCalculator {
 
     public static Stage stage(final String kybStatus, final int documentCount, final List<FeatureState> features) {
         if (StatusCodes.PENDING.equals(kybStatus)) {

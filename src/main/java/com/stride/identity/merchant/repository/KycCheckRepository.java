@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import java.util.List;
 
+/** Loads and persists KYB check records. */
 public interface KycCheckRepository extends JpaRepository<KycCheck, Long> {
     @Query("""
             select kc from KycCheck kc where kc.deleted = false and

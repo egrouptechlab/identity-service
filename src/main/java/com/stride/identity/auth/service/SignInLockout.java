@@ -1,6 +1,7 @@
 package com.stride.identity.auth.service;
 
 import com.stride.identity.auth.config.AuthProperties;
+import com.stride.identity.platform.account.AccountLockoutReader;
 import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.LockedException;
 import com.stride.identity.shared.redis.RedisKeys;
@@ -19,7 +20,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @RequiredArgsConstructor
-public class SignInLockout {
+public class SignInLockout implements AccountLockoutReader {
 
     private final RedisUtil redisUtil;
     private final AuthProperties properties;
@@ -40,6 +41,12 @@ public class SignInLockout {
         if (redisUtil.get(RedisKeys.signInLock(subject)) != null) {
             throw new LockedException("Sign-in is temporarily locked. Try again later.");
         }
+    }
+
+    /** Whether the account currently has a sign-in lockout, for management screens. */
+    @Override
+    public boolean isLocked(final long userAccountId, final String username) {
+        return redisUtil.get(RedisKeys.signInLock(subjectFor(userAccountId, username))) != null;
     }
 
     /**

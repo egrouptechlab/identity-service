@@ -12,7 +12,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Direct username/password sign-in straight into a session. Customer accounts must first confirm
- * their email and become ACTIVE; invited merchant users must set a password before sign-in.
+ * their email and become ACTIVE; a new merchant user signs in with its generated password right
+ * away, flagged to change it before its roles take effect.
  *
  * <p><b>Not revealing accounts.</b> An unknown username, a wrong password and an account that can't
  * sign in all draw the same 403 and count against the same {@link SignInLockout} failure streak —

@@ -4,6 +4,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Shared identity and contact details for an individual linked to a customer, merchant, or user
+ * account. KYC identifiers and contact data live here so modules can reuse one person record.
+ */
 @Entity
 @Table(name = "person")
 @Getter @Setter @NoArgsConstructor

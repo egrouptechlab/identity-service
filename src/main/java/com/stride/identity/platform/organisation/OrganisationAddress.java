@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** A soft-deletable address of a specific type, owned by an organisation and tied to a country. */
 @Entity
 @Table(name = "organisation_address")
 @Getter @Setter @NoArgsConstructor

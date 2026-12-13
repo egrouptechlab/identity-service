@@ -2,7 +2,8 @@
 
 The backend for shared customer registration and merchant onboarding: sign-in, merchant capture,
 KYB documents/checks and decision, merchant users, and API-client credentials for Collection and
-Payout. The current customer and communication contract is
+Payout. It also serves back office staff management at `/staff` and the role catalogue at
+`/roles`. The current customer and communication contract is
 [`docs/customer-registration.md`](docs/customer-registration.md); onboarding delivery status is
 [`docs/onboarding-delivery-status.md`](docs/onboarding-delivery-status.md). The schema cheat sheet is
 [`.claude/skills/psp-platform/references/schema.md`](.claude/skills/psp-platform/references/schema.md),
@@ -14,10 +15,21 @@ here, and Collection and Payout trust the signed grants it issues.
 
 Customers can create a pending shared identity account through `POST /identity/customers/register`
 and activate it with `POST /identity/customers/verify`; existing users can sign in and call
-`POST /identity/customers/enroll` on the same account. New merchant users complete a one-time
-invitation through `POST /identity/auth/complete-invitation`. Identity records email requests in
-a transactional outbox and publishes `communication.requested` to Communication Service through
-RabbitMQ. See [`docs/customer-registration.md`](docs/customer-registration.md) for the contract.
+`POST /identity/customers/enroll` on the same account. A new merchant user is active immediately:
+`POST /merchants/{id}/users` generates a unique initial password and delivers the username and
+password by SMS (if a phone
+number is on file) or email, and the account must change it at first sign-in. Identity records
+these email/SMS requests in a transactional outbox and publishes `communication.requested` to
+Communication Service through RabbitMQ. See
+[`docs/customer-registration.md`](docs/customer-registration.md) for the customer contract.
+
+Merchant user role and status edits require the current `updatedAt` returned by the list route.
+Apply the manual SQL Server patch before running this version; it adds account/link versions and
+staff channel access, and removes the old write-replay table. An existing staff account needs a
+global `STAFF_ADMIN` assignment before the new staff administration routes can be used.
+Account and API-client changes revoke Redis sessions during the database write; a Redis failure
+fails that write. Manual reference delivery returns peer outcomes directly and records its
+requester in `audit_log`.
 
 Merchant API clients exchange their client ID and secret at `POST /identity/auth/client-token`.
 This returns a bearer access token without a refresh token. The gateway uses that bearer token
@@ -76,7 +88,7 @@ for where a new class goes and the naming rules.
 - Write JavaDocs for non-obvious behavior, especially authorization, retry, and transaction rules.
   Comments should explain why a rule exists, not repeat what the next line does.
 - Log outcomes with stable identifiers and useful error types. Never log passwords, access tokens,
-  verification codes, invitation codes, or communication payloads.
+  verification codes, or communication payloads.
 - Add tests for behavior and failure cases. Run `./gradlew build` before handing over a change.
 
 ## Configuration
@@ -85,7 +97,7 @@ Pick the profile with `SPRING_PROFILES_ACTIVE` (`local` when unset).
 
 | Profile | Where its settings come from |
 |---|---|
-| `local` | `application-local.yml` and `application-local-base.yml` in this repo |
+| `local` | `application-local.yml` for connections and local auth; `application-local-base.yml` for shared framework defaults |
 | `dev`, `prod` | Config Server (`stride-config-repo`); see *Central configuration* below |
 
 **No credential is ever committed to this repository.** The committed config files hold only
@@ -94,20 +106,32 @@ and in dev and prod from GitHub Environment secrets (sent to Portainer by the de
 Server. `docker/service.yml` lists every variable a stack sets; `docker/stack.*.env` hold only
 non-secret values, and `docker/*.secrets.env` and `.env` files are gitignored.
 
-`local` connects to the local SQL Server `identity` database, Redis and RabbitMQ. Set
-`LOCAL_DB_PASSWORD` in your environment; `LOCAL_DB_URL` and `LOCAL_DB_USER` default to localhost
-and `sa`, Redis defaults to `localhost:6379`, and RabbitMQ defaults to `localhost:5672`.
-`/identity/auth/validate` also needs
-`SIGNED_GRANTS_PRIVATE_KEY` (a PKCS#8 RSA key; generate a throwaway one locally).
+`local` connects to the SQL Server `identity` database at `localhost:1433`, Redis at
+`localhost:6379`, and RabbitMQ at `localhost:5672` using the `/` virtual host. Runtime settings
+are listed in `application-local.yml`. Copy `.env.example` to the Git-ignored `.env.local`, fill in
+the SQL Server and RabbitMQ passwords, and generate a throwaway PKCS#8 RSA key. Signed grant
+validation needs that key. Reference delivery also needs each target's base URL and service token;
+leave a target blank until the peer service is available.
+For IDE launches from the project root, the local profile also loads the Git-ignored
+`.local/application-local-secrets.yml` when present. Put local database and broker credentials
+there if the IDE does not inherit `.env.local`.
 
 Dev and prod use Collection's TLS RabbitMQ broker and virtual host. The identity stack requires
 `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_VHOST`, `RABBITMQ_USERNAME`, and `RABBITMQ_PASSWORD`
 from the deployment environment.
 
 ```bash
-export LOCAL_DB_PASSWORD='<local SQL Server password>'
+cp .env.example .env.local
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .local-signed-grants-private.pem
+# Fill LOCAL_DB_PASSWORD and LOCAL_RABBITMQ_PASSWORD in .env.local.
+set -a; source .env.local; set +a
 ./gradlew bootRun
+curl http://localhost:8081/actuator/health/readiness
 ```
+
+Start Redis before running the app. If you use Docker, `redis:7-alpine` on host port 6379 works.
+RabbitMQ must have the `local.communication` exchange and a consumer binding before notification
+messages can be delivered; the app can start without the consumer.
 
 ### Schema
 
@@ -122,6 +146,23 @@ validate it — schema checks run through the manual patch and integration check
 MySQL migration scripts under `src/main/resources/db/migration` are retained only as historical
 source material; Flyway itself is disabled (`spring.flyway.enabled: false`) and isn't even a
 build dependency.
+
+The patch also seeds all 249 ISO 3166-1 countries and territories into
+`dbo.country_catalogue` as stable code and name rows. `dbo.country` remains the operational
+subset: a row there requires a configured currency and phone format and can be offered in
+merchant capture or delivered to Collection and Payout. The catalogue seed is idempotent and
+does not change existing operational country rows.
+
+### Back office current user
+
+The back office reads `GET /api/v1/identity/auth/me` with the user's access token. It returns
+the account profile, current global role codes, and permission codes. The dashboard uses these
+grants for navigation and action visibility. An account that still must change its initial
+password has an empty permission list until `POST /identity/auth/change-password` succeeds.
+An administrator can recover another active staff account through
+`POST /api/v1/staff/{id}/reset-credentials` with a reason and the account's `updatedAt` value.
+Identity ends that account's sessions and emails a new temporary password. The staff member
+must change it when they next sign in.
 
 ### Signed peer grants
 
@@ -138,6 +179,7 @@ change.
 ## Run locally
 
 ```bash
+set -a; source .env.local; set +a
 ./gradlew bootRun
 ```
 
@@ -160,9 +202,9 @@ A Postman collection covering the implemented `/identity/auth/**`,
 `/identity/customers/**`, and `/merchants/**` routes plus the three health routes above lives at
 [`postman/stride-identity-service.postman_collection.json`](postman/stride-identity-service.postman_collection.json).
 Import it, set the `username`/`password` collection variables to a seeded account, and run
-**Auth → Login** first for protected requests: its test script stores `access_token`/`refresh_token`
-automatically. Registration, verification, resend, client-token, and invitation completion are
-public requests; customer enrollment requires a user session. Requests that create a merchant,
+**Auth → Login** first for protected requests: its test script stores `accessToken`/`refreshToken`
+automatically. Registration, verification, resend, and client-token are public requests; customer
+enrollment requires a user session. Requests that create a merchant,
 person, document, merchant user or API client store the resulting id (`merchant_id`, `link_id`,
 `document_id`, `client_id`) the same way, so the rest of the flow can be run top to bottom without
 copying ids by hand. ONB-06, 07 and 08 have no routes here (see the scope note above) and so no
@@ -231,7 +273,8 @@ The service bootstraps from `src/main/resources/application.yml`. With
 `stride-identity-service/application.yml` plus `application-<profile>.yml` from
 `stride-config-repo`. The client fails startup if Config Server is unavailable.
 
-The `local` profile does not contact Config Server. Its `application-local.yml`
-remains in this service. Set local database and broker credentials with the
-`LOCAL_*` variables documented in that file. Database migrations remain disabled.
-Shared defaults needed by local runs are in `application-local-base.yml`; this file is imported only by the local profile.
+The `local` profile does not contact Config Server. Its `application-local.yml` holds local
+database, Redis, RabbitMQ, and sandbox authentication settings. Set credentials with the
+`LOCAL_*` variables documented there, and provide `SIGNED_GRANTS_PRIVATE_KEY` when testing signed
+grants. `application-local-base.yml` holds shared framework defaults and is imported only by the
+local profile. Database migrations remain disabled.

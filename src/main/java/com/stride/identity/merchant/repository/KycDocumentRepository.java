@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import java.util.List;
 import java.util.Optional;
 
+/** Loads and persists KYB and identity documents. */
 public interface KycDocumentRepository extends JpaRepository<KycDocument, Long> {
     Optional<KycDocument> findByIdAndDeletedFalse(Long id);
 

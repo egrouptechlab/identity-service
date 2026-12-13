@@ -3,9 +3,11 @@ package com.stride.identity.merchant.model;
 import com.stride.identity.platform.accesscontrol.Role;
 
 import java.util.Set;
+import lombok.experimental.UtilityClass;
 
 /** Role and environment codes used by merchant users and API clients. */
-public final class MerchantAccessCodes {
+@UtilityClass
+public class MerchantAccessCodes {
 
     /** Roles a merchant's own users can hold. */
     public static final String MERCHANT_ADMIN = "MERCHANT_ADMIN";
@@ -22,6 +24,4 @@ public final class MerchantAccessCodes {
     public static final String LIVE = "LIVE";
     public static final Set<String> ENVIRONMENTS = Set.of(SANDBOX, LIVE);
 
-    private MerchantAccessCodes() {
-    }
 }

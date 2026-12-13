@@ -6,16 +6,15 @@ import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.platform.organisation.OrganisationProduct;
 import java.util.List;
 import java.util.Optional;
+import lombok.experimental.UtilityClass;
 
 /**
  * A merchant's {@code organisation_product} rows mean two things: the KYB row
  * ({@code psp}/{@code MERCHANT}) and one row per {@link MerchantFeature}. Rows for any other
  * product are neither, and are ignored. These helpers tell them apart.
  */
-final class MerchantProducts {
-
-    private MerchantProducts() {
-    }
+@UtilityClass
+class MerchantProducts {
 
     static boolean isKyb(final OrganisationProduct product) {
         return MerchantCodes.PSP_PRODUCT.equals(product.getProduct().getCode())

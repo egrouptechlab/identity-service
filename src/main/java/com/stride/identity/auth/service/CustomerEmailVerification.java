@@ -11,6 +11,10 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * One customer's current email-verification challenge. Only the token hash is stored; expiry,
+ * consumption, and optimistic versioning protect one-time redemption and concurrent resends.
+ */
 @Entity
 @Table(name = "customer_email_verification")
 @Getter

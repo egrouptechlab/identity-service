@@ -1,10 +1,13 @@
 package com.stride.identity.shared.util;
 
+import lombok.experimental.UtilityClass;
+
 /**
  * Plain-language text returned to the user in error responses, for messages used in more than
  * one place by the shared web plumbing. A message used at a single call site stays inline there.
  */
-public final class UserMessages {
+@UtilityClass
+public class UserMessages {
 
     public static final String NOT_FOUND = "Not found.";
     public static final String NO_PERMISSION = "You do not have permission to do this.";
@@ -15,6 +18,4 @@ public final class UserMessages {
     public static final String SESSION_ENDED = "Your session has ended. Please sign in again.";
     public static final String SERVICE_UNAVAILABLE = "The service is temporarily unavailable. Please try again.";
 
-    private UserMessages() {
-    }
 }

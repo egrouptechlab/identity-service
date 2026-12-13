@@ -5,27 +5,26 @@ import com.stride.identity.merchant.model.DocumentOwnerType;
 import com.stride.identity.merchant.dto.MerchantOptionsResponse;
 import com.stride.identity.merchant.dto.MerchantOptionsResponse.Option;
 import com.stride.identity.merchant.model.MerchantReferenceCodes;
+import com.stride.identity.platform.reference.CountryRepository;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Service;
+import lombok.RequiredArgsConstructor;
 
 /**
- * {@code GET /merchants/options}: the choices the portal's capture forms offer. Fixed here until
- * an identity reference catalogue owns these values.
+ * {@code GET /merchants/options}: the choices the portal's capture forms offer. Countries come
+ * from Identity's catalogue; the other choices are fixed merchant reference codes.
  */
 @Service
+@RequiredArgsConstructor
 public class MerchantOptionsService {
+
+    private final CountryRepository countries;
 
     /** Keys of {@link MerchantOptionsResponse#documentTypes()}: the document owner type in lower case. */
     static final String ORGANISATION_DOCUMENTS = "organisation";
     static final String PERSON_DOCUMENTS = "person";
-
-    private static final List<Option> COUNTRIES = List.of(
-            new Option("KE", "Kenya"),
-            new Option("UG", "Uganda"),
-            new Option("TZ", "Tanzania"),
-            new Option("RW", "Rwanda"));
 
     private static final List<Option> ORGANISATION_TYPES = List.of(
             new Option(MerchantReferenceCodes.PRIVATE_COMPANY, "Private limited company"),
@@ -63,15 +62,20 @@ public class MerchantOptionsService {
             new Option(MerchantReferenceCodes.PASSPORT, "Passport"),
             new Option(MerchantReferenceCodes.KRA_PIN_CERTIFICATE, "KRA PIN certificate"));
 
-    private static final MerchantOptionsResponse OPTIONS = new MerchantOptionsResponse(COUNTRIES, ORGANISATION_TYPES, ADDRESS_TYPES,
-            RELATIONSHIPS, ID_TYPES, Map.of(ORGANISATION_DOCUMENTS, ORGANISATION_DOCUMENT_TYPES, PERSON_DOCUMENTS, PERSON_DOCUMENT_TYPES));
+    private static final Map<String, List<Option>> DOCUMENT_TYPES = Map.of(
+            ORGANISATION_DOCUMENTS, ORGANISATION_DOCUMENT_TYPES,
+            PERSON_DOCUMENTS, PERSON_DOCUMENT_TYPES);
 
     public MerchantOptionsResponse options() {
-        return OPTIONS;
+        List<Option> countryOptions = countries.findByDeletedFalseOrderByCountryCodeAsc().stream()
+                .map(country -> new Option(country.getCountryCode(), country.getName()))
+                .toList();
+        return new MerchantOptionsResponse(countryOptions, ORGANISATION_TYPES, ADDRESS_TYPES,
+                RELATIONSHIPS, ID_TYPES, DOCUMENT_TYPES);
     }
 
     public boolean permitsDocumentType(final DocumentOwnerType ownerType, final String documentType) {
-        List<Option> allowed = OPTIONS.documentTypes().get(ownerType.name().toLowerCase(Locale.ROOT));
+        List<Option> allowed = DOCUMENT_TYPES.get(ownerType.name().toLowerCase(Locale.ROOT));
         return allowed != null && allowed.stream().anyMatch(option -> option.code().equals(documentType));
     }
 }

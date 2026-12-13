@@ -24,7 +24,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Creates the short-lived, signed "grants" token that Collection and Payout trust instead of
+ * Creates the short-lived, signed "grants" token that Collection, Payout and Finance trust instead of
  * calling this service on every request.
  *
  * <h2>What it is</h2>
@@ -43,15 +43,17 @@ import org.springframework.stereotype.Component;
  * <h2>Claims</h2>
  * Standard: {@code iss}, {@code sub} ({@code USER:42}), {@code aud}, {@code iat}, {@code nbf},
  * {@code exp}, {@code jti}. Stride-specific: {@code roles} (sorted role codes),
- * {@code roleGrants} ({@code [{role, scope}]}, scope {@code GLOBAL} or {@code MERCHANT}) and
- * {@code organisationId} (set only when every merchant grant is for one merchant).
+ * {@code grantSchemaVersion} (2), {@code roleGrants} ({@code [{role, scope, organisationId?}]},
+ * scope {@code GLOBAL} or {@code MERCHANT}) and legacy top-level {@code organisationId} (set
+ * only when every merchant grant is for one merchant).
  */
 @Component
 public class SignedGrantsSigner {
 
     public static final String AUDIENCE_COLLECTION = "psp.collection";
     public static final String AUDIENCE_PAYOUT = "psp.payout";
-    private static final Set<String> ALLOWED_AUDIENCES = Set.of(AUDIENCE_COLLECTION, AUDIENCE_PAYOUT);
+    public static final String AUDIENCE_FINANCE = "psp.finance";
+    private static final Set<String> ALLOWED_AUDIENCES = Set.of(AUDIENCE_COLLECTION, AUDIENCE_PAYOUT, AUDIENCE_FINANCE);
 
     static final String ISSUER = "stride-onboarding";
     static final Duration TOKEN_LIFETIME = Duration.ofSeconds(60);
@@ -73,6 +75,7 @@ public class SignedGrantsSigner {
         static final String TOKEN_ID = "jti";
         static final String ROLES = "roles";
         static final String ROLE_GRANTS = "roleGrants";
+        static final String GRANT_SCHEMA_VERSION = "grantSchemaVersion";
         static final String ORGANISATION_ID = "organisationId";
         static final String GRANT_ROLE = "role";
         static final String GRANT_SCOPE = "scope";
@@ -93,7 +96,7 @@ public class SignedGrantsSigner {
     }
 
     /**
-     * @param audience the peer that will receive the token: {@link #AUDIENCE_COLLECTION} or {@link #AUDIENCE_PAYOUT}
+     * @param audience the peer that will receive the token: Collection, Payout or Finance
      * @param snapshot the roles and grants already resolved for {@code session}
      * @return the signed JWT, ready for the {@code X-User-Grants-Signed} header
      * @throws ValidationException         422 for any other audience
@@ -108,7 +111,8 @@ public class SignedGrantsSigner {
 
     private static void requireAllowedAudience(final String audience) {
         if (!ALLOWED_AUDIENCES.contains(audience)) {
-            throw ValidationException.field("audience", "Use " + AUDIENCE_COLLECTION + " or " + AUDIENCE_PAYOUT + ".");
+            throw ValidationException.field("audience", "Use " + AUDIENCE_COLLECTION + ", "
+                    + AUDIENCE_PAYOUT + " or " + AUDIENCE_FINANCE + ".");
         }
     }
 
@@ -130,15 +134,19 @@ public class SignedGrantsSigner {
         claims.put(Claims.EXPIRES_AT, issuedAt.plus(TOKEN_LIFETIME).getEpochSecond());
         claims.put(Claims.TOKEN_ID, UUID.randomUUID().toString());
         claims.put(Claims.ROLES, snapshot.roles().stream().sorted().toList());
+        claims.put(Claims.GRANT_SCHEMA_VERSION, 2);
         claims.put(Claims.ROLE_GRANTS, snapshot.grants().roleGrants().stream().map(SignedGrantsSigner::toPeerGrant).toList());
         claims.put(Claims.ORGANISATION_ID, snapshot.grants().organisationId());
         return claims;
     }
 
-    /** The peer's grant shape is {@code {role, scope}}; it has no organisation id field. */
+    /** Preserve each assignment's scope and merchant ID so equal role codes remain distinct. */
     private static Map<String, Object> toPeerGrant(final RoleGrant grant) {
-        String scope = grant.organisationId() == null ? SCOPE_GLOBAL : SCOPE_MERCHANT;
-        return Map.of(Claims.GRANT_ROLE, grant.role(), Claims.GRANT_SCOPE, scope);
+        if (grant.organisationId() == null) {
+            return Map.of(Claims.GRANT_ROLE, grant.role(), Claims.GRANT_SCOPE, SCOPE_GLOBAL);
+        }
+        return Map.of(Claims.GRANT_ROLE, grant.role(), Claims.GRANT_SCOPE, SCOPE_MERCHANT,
+                Claims.ORGANISATION_ID, grant.organisationId());
     }
 
     private String createJwt(final Map<String, Object> claims, final PrivateKey signingKey) {

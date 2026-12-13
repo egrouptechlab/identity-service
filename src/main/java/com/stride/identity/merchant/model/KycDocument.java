@@ -12,11 +12,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import java.time.Instant;
 
-/**
- * `identity.sql`'s `kyc_document` table. Only the columns ONB-01 needs (stage derivation, the
- * profile's {@code document_count}); ONB-04 adds the rest (type, file, status, review) when it
- * builds the upload/review routes.
- */
+/** A KYB document linked to a merchant or one of its people, with its review outcome. */
 @Entity
 @Table(name = "kyc_document")
 @Getter

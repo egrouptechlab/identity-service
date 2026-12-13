@@ -1,9 +1,11 @@
 package com.stride.identity.merchant.model;
 
 import java.util.Set;
+import lombok.experimental.UtilityClass;
 
 /** How a KYB check is recorded, and the results a check can have. */
-public final class KybCheckCodes {
+@UtilityClass
+public class KybCheckCodes {
 
     /** A staff member records the result by hand; also stored as the check's provider. */
     public static final String MANUAL = "MANUAL";
@@ -16,6 +18,4 @@ public final class KybCheckCodes {
     public static final String ERROR = "ERROR";
     public static final Set<String> RESULTS = Set.of(PASS, FAIL, REVIEW, ERROR);
 
-    private KybCheckCodes() {
-    }
 }

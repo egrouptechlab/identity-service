@@ -1,18 +1,17 @@
 package com.stride.identity.shared.validation;
 
 import com.stride.identity.shared.exception.ValidationException;
+import lombok.experimental.UtilityClass;
 
 /**
  * The one rule every "reason" or "note" field shares: rejecting, suspending, revoking or noting
  * something needs a short human explanation of 3 to 255 characters.
  */
-public final class ReasonValidator {
+@UtilityClass
+public class ReasonValidator {
 
     public static final int MIN_LENGTH = 3;
     public static final int MAX_LENGTH = 255;
-
-    private ReasonValidator() {
-    }
 
     /**
      * @return the reason without surrounding spaces

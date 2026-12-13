@@ -14,7 +14,6 @@ import com.stride.identity.merchant.model.KycDocument;
 import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.merchant.repository.KycCheckRepository;
 import com.stride.identity.merchant.repository.KycDocumentRepository;
-import com.stride.identity.platform.organisation.OrganisationPersonRepository;
 import com.stride.identity.platform.audit.AuditAction;
 import com.stride.identity.platform.audit.AuditFields;
 import com.stride.identity.platform.audit.AuditWriter;
@@ -40,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MerchantCheckService {
 
     private final MerchantLookup merchantLookup;
-    private final OrganisationPersonRepository organisationPersonRepository;
+    private final MerchantDocumentOwnership ownership;
     private final KycDocumentRepository kycDocumentRepository;
     private final KycCheckRepository kycCheckRepository;
     private final CheckProvider checkProvider;
@@ -71,14 +70,14 @@ public class MerchantCheckService {
 
     private void requireSubjectBelongsToMerchant(final long merchantId, final KybSubjectType subjectType, final long subjectId) {
         if (subjectId <= 0) {
-            throw ValidationException.field("subject_id", "Choose a valid subject.");
+            throw ValidationException.field("subjectId", "Choose a valid subject.");
         }
         switch (subjectType) {
             case ORGANISATION -> {
-                if (subjectId != merchantId) throw ValidationException.field("subject_id", "Choose this merchant.");
+                if (subjectId != merchantId) throw ValidationException.field("subjectId", "Choose this merchant.");
             }
             case PERSON -> {
-                if (!isLinkedPerson(merchantId, subjectId)) throw ValidationException.field("subject_id", "Choose a linked person.");
+                if (!ownership.isLinkedPerson(merchantId, subjectId)) throw ValidationException.field("subjectId", "Choose a linked person.");
             }
             case DOCUMENT -> requireMerchantDocument(merchantId, subjectId);
         }
@@ -87,16 +86,10 @@ public class MerchantCheckService {
     /** A document belongs to the merchant directly, or to one of its linked people. */
     private void requireMerchantDocument(final long merchantId, final long documentId) {
         KycDocument document = kycDocumentRepository.findByIdAndDeletedFalse(documentId).orElse(null);
-        boolean belongsToMerchant = document != null && (document.getOrganisationId() != null
-                ? document.getOrganisationId() == merchantId
-                : document.getPersonId() != null && isLinkedPerson(merchantId, document.getPersonId()));
+        boolean belongsToMerchant = document != null && ownership.belongsToMerchant(document, merchantId);
         if (!belongsToMerchant) {
-            throw ValidationException.field("subject_id", "Choose this merchant's document.");
+            throw ValidationException.field("subjectId", "Choose this merchant's document.");
         }
-    }
-
-    private boolean isLinkedPerson(final long merchantId, final long personId) {
-        return organisationPersonRepository.existsByOrganisationIdAndPerson_IdAndDeletedFalse(merchantId, personId);
     }
 
     private static CheckResult manualResult(final KybCheckRequest request) {
