@@ -17,7 +17,6 @@ public class OtpVerifyRequest {
     /** A challenge id as issued by login: a UUID. */
     public static final String CHALLENGE_ID_PATTERN = "^[0-9a-fA-F-]{36}$";
     public static final String CHALLENGE_NOT_VALID = "This sign-in is not valid. Sign in again.";
-    /** A sign-in code, shared by request validation and the {@code stride.auth.fixed-code} startup check. */
     public static final String CODE_PATTERN = "^\\d{6}$";
 
     @NotBlank(message = CHALLENGE_NOT_VALID) @Pattern(regexp = CHALLENGE_ID_PATTERN, message = CHALLENGE_NOT_VALID) String challengeId;

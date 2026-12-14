@@ -43,8 +43,6 @@ stride:
     rotation-grace: 10s
     lockout-threshold: 5
     lockout-duration: 15m
-    # Test code for local sign-in; startup fails if this is set outside the local and dev profiles.
-    fixed-code: "123456"
     signed-grants:
       private-key: ${SIGNED_GRANTS_PRIVATE_KEY:}
 

@@ -175,6 +175,22 @@ class SessionServiceTest {
     }
 
     @Test
+    @DisplayName("ending a family deletes its current refresh token")
+    void endingAFamilyDeletesItsCurrentRefreshToken() {
+        when(redis.getAndDelete(RedisKeys.sessionFamily("fam-1"))).thenReturn("refresh-hash-1");
+        sessionService.logout(new AccessSession(AccessSession.PrincipalType.USER, 42L, "fam-1"), "some-refresh-token", false);
+        verify(redis).delete(RedisKeys.refreshSession("refresh-hash-1"));
+    }
+
+    @Test
+    @DisplayName("ending an API client's family deletes no refresh token")
+    void endingAClientFamilyDeletesNoRefreshToken() {
+        when(redis.getAndDelete(RedisKeys.sessionFamily("fam-c"))).thenReturn(RedisUtil.MARKER);
+        sessionService.logoutClient(new AccessSession(AccessSession.PrincipalType.API_CLIENT, 9L, "fam-c"), false);
+        verify(redis, never()).delete(anyString());
+    }
+
+    @Test
     @DisplayName("logout with allDevices revokes every family")
     void logoutWithAllDevicesRevokesEveryFamily() {
         var current = new AccessSession(AccessSession.PrincipalType.USER, 42L, "fam-1");
@@ -187,7 +203,7 @@ class SessionServiceTest {
     /** Makes {@code redis.getAndDelete} on the refresh token's hash return a live, unexpired session. */
     private void stubRefreshSessionLookup(final String refreshToken, final long userAccountId, final String familyId) {
         String hash = Hashing.hashSha256(refreshToken);
-        SessionService.RefreshSession session = new SessionService.RefreshSession(userAccountId, familyId, NOW.plus(Duration.ofDays(6)));
+        RefreshSession session = new RefreshSession(userAccountId, familyId, NOW.plus(Duration.ofDays(6)));
         when(redis.getAndDelete(RedisKeys.refreshSession(hash))).thenReturn(toJson(session));
     }
 

@@ -10,7 +10,7 @@ import lombok.experimental.UtilityClass;
  *   <caption>Redis session keys</caption>
  *   <tr><th>Key</th><th>Value</th><th>Owner</th></tr>
  *   <tr><td>{@code auth:access:<hash(token)>}</td><td>access session JSON (the {@code AccessSession} record)</td><td>auth</td></tr>
- *   <tr><td>{@code auth:family:<familyId>}</td><td>{@code SessionFamily} JSON (the family's current refresh hash and expiry) -- not a bare marker</td><td>auth</td></tr>
+ *   <tr><td>{@code auth:family:<familyId>}</td><td>the hash of the family's current refresh token, so revoking the family deletes it; {@code 1} for an API client's family, which has none</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:refresh:<hash(refreshToken)>}</td><td>{@code RefreshSession} JSON (user, family, refresh expiry)</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:rotated:<hash(refreshToken)>}</td><td>the rotated token pair, AES-GCM sealed under the spent token</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:refresh-lock:<hash(refreshToken)>}</td><td>the rotating request's lock-owner id</td><td>auth</td></tr>
@@ -19,7 +19,8 @@ import lombok.experimental.UtilityClass;
  *   <tr><td>{@code central-auth:client-families:<apiClientId>}</td><td>a set of the API client's live family ids</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:signin-failures:<subject>}</td><td>a failed-sign-in counter</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:signin-lock:<subject>}</td><td>marker: sign-in is locked for this subject</td><td>auth</td></tr>
- *   <tr><td>{@code central-auth:challenge:<challengeId>}</td><td>sign-in challenge: {@code <userId>:<code hash>}</td><td>auth</td></tr>
+ *   <tr><td>{@code central-auth:challenge:<challengeId>}</td><td>sign-in challenge: the user account id it is for</td><td>auth</td></tr>
+ *   <tr><td>{@code central-auth:challenge:<challengeId>:code}</td><td>hash of the challenge's current code</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:challenge:<challengeId>:wrong}</td><td>wrong-code counter</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:challenge:<challengeId>:resends}</td><td>resend counter</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:challenge:<challengeId>:cooldown}</td><td>resend cooldown marker</td><td>auth</td></tr>
@@ -72,6 +73,10 @@ public class RedisKeys {
         return "central-auth:challenge:" + challengeId;
     }
 
+    public static String challengeCode(final String challengeId) {
+        return challenge(challengeId) + ":code";
+    }
+
     public static String challengeWrongCount(final String challengeId) {
         return challenge(challengeId) + ":wrong";
     }
@@ -86,7 +91,7 @@ public class RedisKeys {
 
     /** Every key of one sign-in challenge, to close it in one delete. */
     public static String[] allChallengeKeys(final String challengeId) {
-        return new String[] {challenge(challengeId), challengeWrongCount(challengeId),
+        return new String[] {challenge(challengeId), challengeCode(challengeId), challengeWrongCount(challengeId),
                 challengeResends(challengeId), challengeResendCooldown(challengeId)};
     }
 

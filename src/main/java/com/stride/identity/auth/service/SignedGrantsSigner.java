@@ -21,7 +21,6 @@ import java.util.Date;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import lombok.experimental.UtilityClass;
 import org.springframework.stereotype.Component;
 
 /**
@@ -58,17 +57,6 @@ public class SignedGrantsSigner {
     static final String SCOPE_GLOBAL = "GLOBAL";
     static final String SCOPE_MERCHANT = "MERCHANT";
     private static final JWSHeader HEADER = new JWSHeader.Builder(JWSAlgorithm.RS256).type(JOSEObjectType.JWT).build();
-
-    /** Stride-specific claim names, as the peer verifier reads them; the standard ones come from Nimbus. */
-    @UtilityClass
-    static class Claims {
-        static final String ROLES = "roles";
-        static final String ROLE_GRANTS = "roleGrants";
-        static final String GRANT_SCHEMA_VERSION = "grantSchemaVersion";
-        static final String ORGANISATION_ID = "organisationId";
-        static final String GRANT_ROLE = "role";
-        static final String GRANT_SCOPE = "scope";
-    }
 
     /** {@code null} when no key is configured (local development); signing then fails with 503. */
     private final RSASSASigner rsaSigner;
@@ -118,19 +106,19 @@ public class SignedGrantsSigner {
                 .notBeforeTime(Date.from(issuedAt))
                 .expirationTime(Date.from(issuedAt.plus(TOKEN_LIFETIME)))
                 .jwtID(UUID.randomUUID().toString())
-                .claim(Claims.ROLES, snapshot.roles().stream().sorted().toList())
-                .claim(Claims.GRANT_SCHEMA_VERSION, 2)
-                .claim(Claims.ROLE_GRANTS, snapshot.grants().roleGrants().stream().map(SignedGrantsSigner::toPeerGrant).toList())
-                .claim(Claims.ORGANISATION_ID, snapshot.grants().organisationId())
+                .claim(SignedGrantsClaims.ROLES, snapshot.roles().stream().sorted().toList())
+                .claim(SignedGrantsClaims.GRANT_SCHEMA_VERSION, 2)
+                .claim(SignedGrantsClaims.ROLE_GRANTS, snapshot.grants().roleGrants().stream().map(SignedGrantsSigner::toPeerGrant).toList())
+                .claim(SignedGrantsClaims.ORGANISATION_ID, snapshot.grants().organisationId())
                 .build();
     }
 
     /** Preserve each assignment's scope and merchant ID so equal role codes remain distinct. */
     private static Map<String, Object> toPeerGrant(final RoleGrant grant) {
         if (grant.organisationId() == null) {
-            return Map.of(Claims.GRANT_ROLE, grant.role(), Claims.GRANT_SCOPE, SCOPE_GLOBAL);
+            return Map.of(SignedGrantsClaims.GRANT_ROLE, grant.role(), SignedGrantsClaims.GRANT_SCOPE, SCOPE_GLOBAL);
         }
-        return Map.of(Claims.GRANT_ROLE, grant.role(), Claims.GRANT_SCOPE, SCOPE_MERCHANT,
-                Claims.ORGANISATION_ID, grant.organisationId());
+        return Map.of(SignedGrantsClaims.GRANT_ROLE, grant.role(), SignedGrantsClaims.GRANT_SCOPE, SCOPE_MERCHANT,
+                SignedGrantsClaims.ORGANISATION_ID, grant.organisationId());
     }
 }

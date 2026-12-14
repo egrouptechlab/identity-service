@@ -2,7 +2,7 @@ package com.stride.identity.merchant.service;
 
 import com.stride.identity.merchant.model.KybDecision;
 
-import com.stride.identity.merchant.model.AuditActor;
+import com.stride.identity.merchant.model.MerchantProfileActors;
 import com.stride.identity.merchant.dto.KybDecisionRequest;
 import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.model.KycDocument;
@@ -58,8 +58,8 @@ class KybDecisionServiceTest {
     }
 
     private void creator(long id) {
-        when(auditReader.profileActors(12L)).thenReturn(List.of(new AuditActor("MERCHANT_CREATED",
-                MerchantProfileResponse.Actor.builder().id(id).name("Creator").at(version).build())));
+        when(auditReader.profileActors(12L)).thenReturn(MerchantProfileActors.builder()
+                .createdBy(MerchantProfileResponse.Actor.builder().id(id).name("Creator").at(version).build()).build());
     }
 
     @Test

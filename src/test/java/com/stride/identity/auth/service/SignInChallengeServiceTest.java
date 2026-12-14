@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -36,7 +38,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 class SignInChallengeServiceTest {
 
     private static final String CHALLENGE = "11111111-1111-1111-1111-111111111111";
-    private static final String STORED = "7:" + Hashing.hashSha256(CHALLENGE + ":123456");
+    private static final String CODE_HASH = Hashing.hashSha256(CHALLENGE + ":123456");
 
     @Mock private UserAccountRepository users;
     @Mock private RedisUtil redis;
@@ -60,12 +62,14 @@ class SignInChallengeServiceTest {
 
         assertThat(result.getMaskedPhone()).isEqualTo("********5678");
         assertThat(result.getMaskedEmail()).isEqualTo("am*****@stride.example");
-        verify(redis).set(eq(RedisKeys.challenge(result.getChallengeId())), anyString(), eq(properties.getChallengeTtl()));
+        String challengeId = result.getChallengeId();
+        verify(redis).set(RedisKeys.challenge(challengeId), "7", properties.getChallengeTtl());
+        verify(redis).set(RedisKeys.challengeCode(challengeId), Hashing.hashSha256(challengeId + ":123456"),
+                properties.getChallengeTtl());
     }
 
     @Test
-    void usesTheFixedCodeWhenOneIsConfigured() {
-        properties.setFixedCode("123456");
+    void sendsTheStaticCode() {
         UserAccount account = account();
         when(notifier.sendCode(account, "123456")).thenReturn(person(null, "amina@stride.example"));
 
@@ -80,12 +84,15 @@ class SignInChallengeServiceTest {
         when(notifier.sendCode(eq(account), anyString())).thenThrow(new IllegalStateException("no person"));
 
         assertThatThrownBy(() -> service.open(account)).isInstanceOf(IllegalStateException.class);
-        verify(redis).delete(anyString());
+        ArgumentCaptor<String> storedKeys = ArgumentCaptor.forClass(String.class);
+        verify(redis, times(2)).set(storedKeys.capture(), anyString(), any());
+        String challengeId = storedKeys.getAllValues().getFirst().substring(RedisKeys.challenge("").length());
+        verify(redis).delete(RedisKeys.allChallengeKeys(challengeId));
     }
 
     @Test
     void aWrongCodeCountsDownAndThenClosesTheChallenge() {
-        when(redis.get(RedisKeys.challenge(CHALLENGE))).thenReturn(STORED);
+        openChallenge(CODE_HASH);
         when(redis.increment(eq(RedisKeys.challengeWrongCount(CHALLENGE)), any())).thenReturn(1L, 5L);
 
         assertThatThrownBy(() -> service.verify(CHALLENGE, "000000"))
@@ -98,8 +105,8 @@ class SignInChallengeServiceTest {
     void theRightCodeOpensTheSessionOnce() {
         UserAccount account = account();
         TokenPairResponse pair = new TokenPairResponse("a", Instant.EPOCH, "r", Instant.EPOCH, true);
-        when(redis.get(RedisKeys.challenge(CHALLENGE))).thenReturn(STORED);
-        when(redis.getAndDelete(RedisKeys.challenge(CHALLENGE))).thenReturn(STORED);
+        openChallenge(CODE_HASH);
+        when(redis.getAndDelete(RedisKeys.challenge(CHALLENGE))).thenReturn("7");
         when(users.findById(7L)).thenReturn(Optional.of(account));
         when(sessions.openSession(account)).thenReturn(pair);
 
@@ -108,7 +115,7 @@ class SignInChallengeServiceTest {
 
     @Test
     void aCodeIssuedForAnotherChallengeDoesNotWork() {
-        when(redis.get(RedisKeys.challenge(CHALLENGE))).thenReturn("7:" + Hashing.hashSha256("other-challenge:123456"));
+        openChallenge(Hashing.hashSha256("other-challenge:123456"));
         when(redis.increment(eq(RedisKeys.challengeWrongCount(CHALLENGE)), any())).thenReturn(1L);
 
         assertThatThrownBy(() -> service.verify(CHALLENGE, "123456")).isInstanceOf(ForbiddenException.class);
@@ -116,7 +123,7 @@ class SignInChallengeServiceTest {
 
     @Test
     void aSecondUseOfTheSameChallengeIsGone() {
-        when(redis.get(RedisKeys.challenge(CHALLENGE))).thenReturn(STORED);
+        openChallenge(CODE_HASH);
         when(redis.getAndDelete(RedisKeys.challenge(CHALLENGE))).thenReturn(null);
 
         assertThatThrownBy(() -> service.verify(CHALLENGE, "123456")).isInstanceOf(GoneException.class);
@@ -130,7 +137,7 @@ class SignInChallengeServiceTest {
 
     @Test
     void resendWithinTheCooldownIsRateLimited() {
-        when(redis.get(RedisKeys.challenge(CHALLENGE))).thenReturn(STORED);
+        when(redis.get(RedisKeys.challenge(CHALLENGE))).thenReturn("7");
         when(redis.setIfAbsent(eq(RedisKeys.challengeResendCooldown(CHALLENGE)), anyString(), any())).thenReturn(false);
 
         assertThatThrownBy(() -> service.resend(CHALLENGE))
@@ -142,7 +149,7 @@ class SignInChallengeServiceTest {
     @Test
     void resendIssuesAFreshCodeAndClearsTheWrongCount() {
         UserAccount account = account();
-        when(redis.get(RedisKeys.challenge(CHALLENGE))).thenReturn(STORED);
+        when(redis.get(RedisKeys.challenge(CHALLENGE))).thenReturn("7");
         when(redis.setIfAbsent(eq(RedisKeys.challengeResendCooldown(CHALLENGE)), anyString(), any())).thenReturn(true);
         when(redis.increment(eq(RedisKeys.challengeResends(CHALLENGE)), any())).thenReturn(1L);
         when(users.findById(7L)).thenReturn(Optional.of(account));
@@ -151,6 +158,11 @@ class SignInChallengeServiceTest {
 
         verify(redis).delete(RedisKeys.challengeWrongCount(CHALLENGE));
         verify(notifier).sendCode(eq(account), anyString());
+    }
+
+    private void openChallenge(final String codeHash) {
+        when(redis.get(RedisKeys.challenge(CHALLENGE))).thenReturn("7");
+        when(redis.get(RedisKeys.challengeCode(CHALLENGE))).thenReturn(codeHash);
     }
 
     private static UserAccount account() {

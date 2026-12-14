@@ -3,6 +3,7 @@ package com.stride.identity.merchant.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.stride.identity.merchant.dto.MerchantProfileResponse;
+import com.stride.identity.merchant.model.EditableMerchantField;
 import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.reference.CountryRepository;
 import com.stride.identity.platform.organisation.OrganisationRepository;
@@ -21,8 +22,6 @@ import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiConsumer;
-import java.util.function.Function;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -58,21 +57,17 @@ public class MerchantUpdateService {
     private static final Pattern E164_DIGITS = Pattern.compile("[1-9][0-9]{1,14}");
     private static final String HTTPS_PREFIX = "https://";
 
-    /** One editable field: how to read its current value (for the audit row) and how to set a new one. */
-    private record EditableField(Function<Organisation, Object> currentValue, BiConsumer<Organisation, String> setter) {
-    }
-
     /** Request field name -> how to edit it. A field not in this map can't be changed here. */
-    private final Map<String, EditableField> editableFields = Map.of(
-            LEGAL_NAME, new EditableField(Organisation::getLegalName, this::setLegalName),
-            TRADING_NAME, new EditableField(Organisation::getTradingName, this::setTradingName),
-            ORGANISATION_TYPE, new EditableField(Organisation::getOrganisationType, this::setOrganisationType),
-            REGISTRATION_NUMBER, new EditableField(Organisation::getRegistrationNumber, this::setRegistrationNumber),
-            TAX_NUMBER, new EditableField(Organisation::getTaxNumber, this::setTaxNumber),
-            EMAIL, new EditableField(Organisation::getEmail, this::setEmail),
-            PHONE_NUMBER, new EditableField(Organisation::getPhoneNumber, this::setPhoneNumber),
-            WEBSITE, new EditableField(Organisation::getWebsite, this::setWebsite),
-            COUNTRY_CODE, new EditableField(merchant -> merchant.getCountry().getCountryCode(), this::setCountry));
+    private final Map<String, EditableMerchantField> editableFields = Map.of(
+            LEGAL_NAME, new EditableMerchantField(Organisation::getLegalName, this::setLegalName),
+            TRADING_NAME, new EditableMerchantField(Organisation::getTradingName, this::setTradingName),
+            ORGANISATION_TYPE, new EditableMerchantField(Organisation::getOrganisationType, this::setOrganisationType),
+            REGISTRATION_NUMBER, new EditableMerchantField(Organisation::getRegistrationNumber, this::setRegistrationNumber),
+            TAX_NUMBER, new EditableMerchantField(Organisation::getTaxNumber, this::setTaxNumber),
+            EMAIL, new EditableMerchantField(Organisation::getEmail, this::setEmail),
+            PHONE_NUMBER, new EditableMerchantField(Organisation::getPhoneNumber, this::setPhoneNumber),
+            WEBSITE, new EditableMerchantField(Organisation::getWebsite, this::setWebsite),
+            COUNTRY_CODE, new EditableMerchantField(merchant -> merchant.getCountry().getCountryCode(), this::setCountry));
 
     private final MerchantLookup merchantLookup;
     private final OrganisationRepository organisationRepository;
@@ -92,9 +87,9 @@ public class MerchantUpdateService {
         for (Map.Entry<String, JsonNode> entry : body.properties()) {
             String fieldName = entry.getKey();
             String newValue = readText(fieldName, entry.getValue());
-            EditableField field = editableFields.get(fieldName);
-            oldValues.put(fieldName, field.currentValue().apply(merchant));
-            field.setter().accept(merchant, newValue);
+            EditableMerchantField field = editableFields.get(fieldName);
+            oldValues.put(fieldName, field.getCurrentValue().apply(merchant));
+            field.getSetter().accept(merchant, newValue);
             newValues.put(fieldName, newValue);
         }
 

@@ -1,6 +1,5 @@
 package com.stride.identity.auth.service;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stride.identity.auth.config.AuthProperties;
@@ -58,16 +57,6 @@ public class SessionService {
     private final ObjectMapper objectMapper;
     private final UserAccountRepository userAccountRepository;
 
-    /** What a refresh token hash maps to: the user, the family it belongs to, and when the session ends. */
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    record RefreshSession(long userAccountId, String familyId, Instant refreshExpireAt) {
-    }
-
-    /** One sign-in's session: the hash of its current refresh token, so revoking the family can delete it. */
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    record SessionFamily(long userAccountId, String refreshHash, Instant refreshExpireAt) {
-    }
-
     /** Opens a new session family for a user who just passed the sign-in check. */
     public TokenPairResponse openSession(final long userAccountId) {
         return issueTokens(userAccountId, UUID.randomUUID().toString(), clock.instant().plus(properties.getRefreshTokenTtl()));
@@ -85,7 +74,7 @@ public class SessionService {
         Instant expiresAt = clock.instant().plus(lifetime);
         String familyId = UUID.randomUUID().toString();
         String accessToken = generateToken();
-        redis.set(RedisKeys.sessionFamily(familyId), toJson(new SessionFamily(0L, null, expiresAt)), lifetime);
+        redis.set(RedisKeys.sessionFamily(familyId), RedisUtil.MARKER, lifetime);
         redis.set(RedisKeys.accessSession(Hashing.hashSha256(accessToken)),
                 toJson(new AccessSession(AccessSession.PrincipalType.API_CLIENT, apiClientId, familyId)), lifetime);
         redis.addToSet(RedisKeys.clientFamilies(apiClientId), familyId, CLIENT_FAMILY_INDEX_TTL);
@@ -141,18 +130,18 @@ public class SessionService {
     private TokenPairResponse rotate(final String refreshToken, final String refreshHash) {
         RefreshSession session = spendRefreshToken(refreshHash);
 
-        UserAccount account = userAccountRepository.findById(session.userAccountId())
+        UserAccount account = userAccountRepository.findById(session.getUserAccountId())
                 .filter(UserAccount::canSignIn).orElse(null);
         if (account == null) {
-            revokeFamily(session.familyId());
+            revokeFamily(session.getFamilyId());
             throw new UnauthorizedException(UserMessages.SESSION_ENDED);
         }
-        TokenPairResponse issued = issueTokens(session.userAccountId(), session.familyId(), session.refreshExpireAt());
+        TokenPairResponse issued = issueTokens(session.getUserAccountId(), session.getFamilyId(), session.getRefreshExpireAt());
         TokenPairResponse rotatedPair = new TokenPairResponse(issued.accessToken(), issued.accessExpireAt(),
                 issued.refreshToken(), issued.refreshExpireAt(), account.isPasswordChangeRequired());
-        Duration untilExpiry = Duration.between(clock.instant(), session.refreshExpireAt());
+        Duration untilExpiry = Duration.between(clock.instant(), session.getRefreshExpireAt());
         redis.set(RedisKeys.rotatedRefresh(refreshHash), RotatedPairCipher.seal(refreshToken, toJson(rotatedPair)), properties.getRotationGrace());
-        redis.set(RedisKeys.spentRefresh(refreshHash), String.valueOf(session.userAccountId()), untilExpiry);
+        redis.set(RedisKeys.spentRefresh(refreshHash), String.valueOf(session.getUserAccountId()), untilExpiry);
         return rotatedPair;
     }
 
@@ -169,7 +158,7 @@ public class SessionService {
         }
         // The key can outlive refreshExpireAt by a few ms (clock drift); a zero or negative TTL
         // would make Redis reject the later writes with a 500.
-        if (!session.refreshExpireAt().isAfter(clock.instant())) {
+        if (!session.getRefreshExpireAt().isAfter(clock.instant())) {
             throw new UnauthorizedException(UserMessages.SESSION_ENDED);
         }
         return session;
@@ -193,8 +182,8 @@ public class SessionService {
 
         String sessionJson = redis.get(RedisKeys.refreshSession(Hashing.hashSha256(refreshToken)));
         fromJson(sessionJson, RefreshSession.class)
-                .filter(session -> session.userAccountId() == current.principalId())
-                .ifPresent(session -> revokeFamily(session.familyId()));
+                .filter(session -> session.getUserAccountId() == current.principalId())
+                .ifPresent(session -> revokeFamily(session.getFamilyId()));
     }
 
     /** Ends one machine token, or all tokens belonging to the same API client. */
@@ -219,10 +208,10 @@ public class SessionService {
 
     private void revokeFamily(final String familyId) {
         if (familyId == null) return;
-        String familyJson = redis.getAndDelete(RedisKeys.sessionFamily(familyId));
-        fromJson(familyJson, SessionFamily.class)
-                .filter(family -> family.refreshHash() != null)
-                .ifPresent(family -> redis.delete(RedisKeys.refreshSession(family.refreshHash())));
+        String currentRefreshHash = redis.getAndDelete(RedisKeys.sessionFamily(familyId));
+        if (currentRefreshHash != null && !RedisUtil.MARKER.equals(currentRefreshHash)) {
+            redis.delete(RedisKeys.refreshSession(currentRefreshHash));
+        }
     }
 
     private TokenPairResponse issueTokens(final long userAccountId, final String familyId, final Instant refreshExpireAt) {
@@ -238,7 +227,7 @@ public class SessionService {
                 toJson(new AccessSession(AccessSession.PrincipalType.USER, userAccountId, familyId)),
                 Duration.between(now, accessExpireAt));
         redis.set(RedisKeys.refreshSession(refreshHash), toJson(new RefreshSession(userAccountId, familyId, refreshExpireAt)), refreshTtl);
-        redis.set(RedisKeys.sessionFamily(familyId), toJson(new SessionFamily(userAccountId, refreshHash, refreshExpireAt)), refreshTtl);
+        redis.set(RedisKeys.sessionFamily(familyId), refreshHash, refreshTtl);
         redis.addToSet(RedisKeys.userFamilies(userAccountId), familyId, properties.getRefreshTokenTtl());
 
         return new TokenPairResponse(accessToken, accessExpireAt, refreshToken, refreshExpireAt);

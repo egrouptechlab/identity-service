@@ -1,9 +1,9 @@
 package com.stride.identity.merchant.service;
 
+import java.util.Optional;
 import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.merchant.model.KybDecision;
 
-import com.stride.identity.merchant.model.AuditActor;
 import com.stride.identity.merchant.dto.KybDecisionRequest;
 import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.model.KybCheckCodes;
@@ -87,11 +87,9 @@ public class KybDecisionService {
         if (!actor.isUser()) {
             throw new ForbiddenException("Only a signed-in back-office user can decide KYB.");
         }
-        AuditActor creation = auditReader.profileActors(merchantId).stream()
-                .filter(entry -> AuditAction.MERCHANT_CREATED.name().equals(entry.action()))
-                .findFirst()
+        MerchantProfileResponse.Actor creator = Optional.ofNullable(auditReader.profileActors(merchantId).getCreatedBy())
                 .orElseThrow(() -> new IllegalStateException("Merchant creation audit row is missing"));
-        if (Objects.equals(creation.actor().getId(), actor.principalId())) {
+        if (Objects.equals(creator.getId(), actor.principalId())) {
             throw ForbiddenException.makerChecker("The person who captured this merchant cannot decide its KYB.");
         }
     }

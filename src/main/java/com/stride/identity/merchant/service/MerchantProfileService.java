@@ -1,10 +1,9 @@
 package com.stride.identity.merchant.service;
 
-import com.stride.identity.merchant.model.AuditActor;
+import com.stride.identity.merchant.model.MerchantProfileActors;
 import com.stride.identity.merchant.dto.MerchantFeatureResponse;
 import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.dto.MerchantRowResponse;
-import com.stride.identity.merchant.model.SubjectActor;
 import com.stride.identity.merchant.mapper.KybCheckMapper;
 import com.stride.identity.merchant.mapper.KybDocumentMapper;
 import com.stride.identity.merchant.mapper.MerchantAddressMapper;
@@ -19,10 +18,8 @@ import com.stride.identity.platform.organisation.OrganisationPerson;
 import com.stride.identity.platform.organisation.OrganisationProduct;
 import com.stride.identity.platform.organisation.OrganisationAddressRepository;
 import com.stride.identity.platform.organisation.OrganisationProductRepository;
-import com.stride.identity.platform.audit.AuditAction;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -38,8 +35,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class MerchantProfileService {
 
-    private static final Set<String> KYB_DECISIONS = Set.of(AuditAction.KYB_APPROVED.name(), AuditAction.KYB_REJECTED.name());
-
     private final MerchantLookup merchantLookup;
     private final OrganisationProductRepository organisationProductRepository;
     private final OrganisationAddressRepository addressRepository;
@@ -52,26 +47,21 @@ public class MerchantProfileService {
     private final KybDocumentMapper documentMapper;
     private final KybCheckMapper checkMapper;
 
-    /** Who did what, read once from the audit log for the whole profile. */
-    private record Actors(MerchantProfileResponse.Actor createdBy, MerchantProfileResponse.Actor kybDecidedBy,
-                          Map<Long, String> uploadedBy, Map<Long, String> reviewedBy, Map<Long, String> checkedBy) {
-    }
-
     @Transactional(readOnly = true)
     public MerchantProfileResponse get(final long merchantId) {
         Organisation merchant = merchantLookup.require(merchantId);
         List<OrganisationProduct> products = organisationProductRepository.findByOrganisationIdInAndDeletedFalse(List.of(merchantId));
         KybRecords records = kybRecordLoader.load(merchantId);
-        Actors actors = readActors(merchantId);
+        MerchantProfileActors actors = auditReader.profileActors(merchantId);
         Map<Long, String> personNames = personNames(records.personLinks());
         Map<Long, KycDocument> documentsById = records.documents().stream()
                 .collect(Collectors.toMap(KycDocument::getId, Function.identity()));
 
         return MerchantProfileResponse.builder()
-                .summary(summary(merchant, products, actors.createdBy()))
+                .summary(summary(merchant, products, actors.getCreatedBy()))
                 .taxNumber(merchant.getTaxNumber())
                 .website(merchant.getWebsite())
-                .kybDecidedBy(actors.kybDecidedBy())
+                .kybDecidedBy(actors.getKybDecidedBy())
                 .addresses(addressRepository.findByOrganisationIdAndDeletedFalseOrderByIdAsc(merchantId).stream()
                         .map(addressMapper::toAddressResponse).toList())
                 .people(records.personLinks().stream().map(merchantPersonMapper::toPersonLinkResponse).toList())
@@ -92,53 +82,27 @@ public class MerchantProfileService {
         return listService.rowFor(merchant).toBuilder().features(features).createdBy(createdBy).build();
     }
 
-    private Actors readActors(final long merchantId) {
-        List<AuditActor> merchantEvents = auditReader.profileActors(merchantId);
-        List<SubjectActor> subjectEvents = auditReader.subjectActors(merchantId);
-        MerchantProfileResponse.Actor createdBy = merchantEvents.stream()
-                .filter(event -> AuditAction.MERCHANT_CREATED.name().equals(event.action()))
-                .map(AuditActor::actor)
-                .findFirst().orElse(null);
-        MerchantProfileResponse.Actor latestKybDecision = merchantEvents.stream()
-                .filter(event -> KYB_DECISIONS.contains(event.action()))
-                .map(AuditActor::actor)
-                .reduce((earlier, later) -> later).orElse(null);
-        return new Actors(createdBy, latestKybDecision,
-                namesBySubject(subjectEvents, AuditAction.DOCUMENT_UPLOADED),
-                namesBySubject(subjectEvents, AuditAction.DOCUMENT_REVIEWED),
-                namesBySubject(subjectEvents, AuditAction.CHECK_RECORDED));
-    }
-
-    /** Subject id -> name of whoever last did {@code action} to it. */
-    private static Map<Long, String> namesBySubject(final List<SubjectActor> events, final AuditAction action) {
-        return events.stream()
-                .filter(event -> action.name().equals(event.action()) && event.subjectId() != null && event.name() != null)
-                .collect(Collectors.toMap(SubjectActor::subjectId, SubjectActor::name, (earlier, later) -> later));
-    }
-
     private Map<Long, String> personNames(final List<OrganisationPerson> personLinks) {
         return personLinks.stream().collect(Collectors.toMap(link -> link.getPerson().getId(),
                 link -> link.getPerson().fullName(), (first, second) -> first));
     }
 
-
-
     private MerchantProfileResponse.Document toDocument(final KycDocument document, final Organisation merchant,
-                                                   final Map<Long, String> personNames, final Actors actors) {
+                                                   final Map<Long, String> personNames, final MerchantProfileActors actors) {
         String ownerName = document.getOrganisationId() == null ? personNames.get(document.getPersonId()) : merchant.getTradingName();
         return documentMapper.toDocumentResponse(document, ownerName,
-                actors.uploadedBy().get(document.getId()), actors.reviewedBy().get(document.getId()));
+                actors.getUploadedBy().get(document.getId()), actors.getReviewedBy().get(document.getId()));
     }
 
     private MerchantProfileResponse.Check toCheck(final KycCheck check, final Organisation merchant, final Map<Long, String> personNames,
-                                             final Map<Long, KycDocument> documentsById, final Actors actors) {
+                                             final Map<Long, KycDocument> documentsById, final MerchantProfileActors actors) {
         String subjectName = switch (check.subjectType()) {
             case ORGANISATION -> merchant.getTradingName();
             case PERSON -> personNames.get(check.subjectId());
             case DOCUMENT -> documentsById.containsKey(check.subjectId()) ? documentsById.get(check.subjectId()).getDocumentType() : null;
         };
         // Only a manual check was done by a person; a provider check has no "checked by".
-        String checkedBy = KybCheckCodes.MANUAL.equals(check.getProvider()) ? actors.checkedBy().get(check.getId()) : null;
+        String checkedBy = KybCheckCodes.MANUAL.equals(check.getProvider()) ? actors.getCheckedBy().get(check.getId()) : null;
         return checkMapper.toCheckResponse(check, subjectName, checkedBy);
     }
 }
