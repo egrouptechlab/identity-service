@@ -19,6 +19,10 @@ import lombok.experimental.UtilityClass;
  *   <tr><td>{@code central-auth:client-families:<apiClientId>}</td><td>a set of the API client's live family ids</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:signin-failures:<subject>}</td><td>a failed-sign-in counter</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:signin-lock:<subject>}</td><td>marker: sign-in is locked for this subject</td><td>auth</td></tr>
+ *   <tr><td>{@code central-auth:challenge:<challengeId>}</td><td>sign-in challenge: {@code <userId>:<code hash>}</td><td>auth</td></tr>
+ *   <tr><td>{@code central-auth:challenge:<challengeId>:wrong}</td><td>wrong-code counter</td><td>auth</td></tr>
+ *   <tr><td>{@code central-auth:challenge:<challengeId>:resends}</td><td>resend counter</td><td>auth</td></tr>
+ *   <tr><td>{@code central-auth:challenge:<challengeId>:cooldown}</td><td>resend cooldown marker</td><td>auth</td></tr>
  * </table>
  */
 @UtilityClass
@@ -62,6 +66,28 @@ public class RedisKeys {
 
     public static String signInLock(final String subject) {
         return "central-auth:signin-lock:" + subject;
+    }
+
+    public static String challenge(final String challengeId) {
+        return "central-auth:challenge:" + challengeId;
+    }
+
+    public static String challengeWrongCount(final String challengeId) {
+        return challenge(challengeId) + ":wrong";
+    }
+
+    public static String challengeResends(final String challengeId) {
+        return challenge(challengeId) + ":resends";
+    }
+
+    public static String challengeResendCooldown(final String challengeId) {
+        return challenge(challengeId) + ":cooldown";
+    }
+
+    /** Every key of one sign-in challenge, to close it in one delete. */
+    public static String[] allChallengeKeys(final String challengeId) {
+        return new String[] {challenge(challengeId), challengeWrongCount(challengeId),
+                challengeResends(challengeId), challengeResendCooldown(challengeId)};
     }
 
 }

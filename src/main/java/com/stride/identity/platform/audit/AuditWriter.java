@@ -9,14 +9,13 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Writes {@code audit_log} rows inside the caller's transaction, so a row commits or rolls back
- * with the change it describes. Every service write that changes rows calls {@link #record}, which
+ * with the change it describes; a caller without one gets its own. Every service write that changes rows calls {@link #record}, which
  * also logs the action and ids (never the old or new values) as the write's troubleshooting trail.
  *
  * <ul>
@@ -34,11 +33,7 @@ public class AuditWriter {
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
-    /**
-     * @throws org.springframework.transaction.IllegalTransactionStateException when called outside
-     *         a transaction, which would let the audit row and the change commit separately
-     */
-    @Transactional(propagation = Propagation.MANDATORY)
+    @Transactional
     public void record(final AuditEntry entry) {
         try {
             auditLogs.saveAndFlush(toAuditLog(entry));

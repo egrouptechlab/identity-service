@@ -25,7 +25,7 @@ spring:
       username: ${LOCAL_REDIS_USERNAME:}
       password: ${LOCAL_REDIS_PASSWORD:}
 
-  # Identity publishes communication.requested. Communication Service owns the consumer queue.
+  # Identity publishes communication.requested and creates the communication queue if it is missing.
   rabbitmq:
     host: ${LOCAL_RABBITMQ_HOST:localhost}
     port: ${LOCAL_RABBITMQ_PORT:5672}
@@ -43,6 +43,8 @@ stride:
     rotation-grace: 10s
     lockout-threshold: 5
     lockout-duration: 15m
+    # Test code for local sign-in; startup fails if this is set outside the local and dev profiles.
+    fixed-code: "123456"
     signed-grants:
       private-key: ${SIGNED_GRANTS_PRIVATE_KEY:}
 
@@ -61,5 +63,6 @@ stride:
   communication:
     exchange: ${COMMUNICATION_EXCHANGE:local.communication}
     routing-key: communication.requested
-    sender-name: Stride
+    queue: ${stride.communication.exchange}.requests.v1
+    sender-name: Stride Pay
     outbox-poll-ms: 30000

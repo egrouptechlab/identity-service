@@ -1,6 +1,9 @@
 package com.stride.identity.reference;
 
+import com.stride.identity.platform.audit.AuditAction;
 import com.stride.identity.platform.audit.AuditEntityType;
+import com.stride.identity.platform.audit.AuditEntry;
+import com.stride.identity.platform.audit.AuditWriter;
 import com.stride.identity.platform.paymentservice.PaymentServiceClient;
 import com.stride.identity.platform.paymentservice.PaymentServiceSettings;
 import com.stride.identity.platform.reference.Country;
@@ -31,13 +34,13 @@ public class ReferenceDeliveryService {
     private final CurrencyRepository currencyRepository;
     private final PaymentServiceSettings paymentServices;
     private final PaymentServiceClient paymentServiceClient;
-    private final ReferenceDeliveryAudit audit;
+    private final AuditWriter audit;
 
     public ReferenceDeliveryResult deliverCurrency(String code, AccessSession actor) {
         Currency currency = currencyRepository.findByCurrencyCode(code)
                 .orElseThrow(() -> new NotFoundException("Currency not found."));
         ReferenceCurrencyCopy copy = toCopy(currency);
-        audit.recordRequest(AuditEntityType.CURRENCY, copy.getId(), code, actor);
+        recordRequest(AuditEntityType.CURRENCY, copy.getId(), code, actor);
         Map<String, String> outcomes = sendCurrency(copy);
         log.info("[Reference][Deliver] currency delivery finished: code={}, outcomes={}", code, outcomes);
         return new ReferenceDeliveryResult("CURRENCY", code, outcomes, Map.of());
@@ -47,7 +50,7 @@ public class ReferenceDeliveryService {
         Country country = countryRepository.findWithCurrencyByCountryCodeAndDeletedFalse(code)
                 .orElseThrow(() -> new NotFoundException("Country not found."));
         ReferenceCountryCopy copy = toCopy(country);
-        audit.recordRequest(AuditEntityType.COUNTRY, copy.getId(), code, actor);
+        recordRequest(AuditEntityType.COUNTRY, copy.getId(), code, actor);
         Map<String, String> currencyResults = sendCurrency(toCopy(country.getCurrency()));
         Map<String, String> countryResults = new LinkedHashMap<>();
         countryResults.put("collection", PaymentServiceClient.DELIVERED.equals(currencyResults.get("collection"))
@@ -102,5 +105,15 @@ public class ReferenceDeliveryService {
     private static Byte checkedByte(int value) {
         if (value <= 0 || value > Byte.MAX_VALUE) throw new IllegalStateException("national number length is invalid");
         return (byte) value;
+    }
+
+    /** Commits the actor, reference entity and code before any peer call starts. */
+    private void recordRequest(String entityType, long entityId, String code, AccessSession actor) {
+        audit.record(AuditEntry.performedBy(actor)
+                .action(AuditAction.REFERENCE_DELIVERY_REQUESTED)
+                .entityType(entityType)
+                .entityId(entityId)
+                .newValues(Map.of("code", code))
+                .build());
     }
 }

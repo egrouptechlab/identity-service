@@ -74,6 +74,11 @@ public class UserAccount {
         return StatusCodes.ACTIVE.equals(status);
     }
 
+    /** A back-office (staff) account, which signs in with a password and then a code. */
+    public boolean isBackOffice() {
+        return AccountCodes.BACK_OFFICE_USER_TYPE.equals(userType);
+    }
+
     /** Roles and permissions apply only to an active account that has set its own password. */
     public boolean canUseRoles() {
         return canSignIn() && !passwordChangeRequired;

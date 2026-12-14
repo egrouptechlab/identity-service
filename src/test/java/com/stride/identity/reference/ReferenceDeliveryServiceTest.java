@@ -2,12 +2,15 @@ package com.stride.identity.reference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.stride.identity.platform.audit.AuditAction;
 import com.stride.identity.platform.audit.AuditEntityType;
+import com.stride.identity.platform.audit.AuditWriter;
 import com.stride.identity.platform.paymentservice.PaymentServiceClient;
 import com.stride.identity.platform.paymentservice.PaymentServiceSettings;
 import com.stride.identity.platform.reference.Country;
@@ -34,7 +37,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 class ReferenceDeliveryServiceTest {
     @Mock CountryRepository countryRepository;
     @Mock CurrencyRepository currencyRepository;
-    @Mock ReferenceDeliveryAudit audit;
+    @Mock AuditWriter audit;
     private final AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7L, "family");
     private final ObjectMapper json = new ObjectMapper();
     private final Map<String, JsonNode> bodies = new ConcurrentHashMap<>();
@@ -77,7 +80,8 @@ class ReferenceDeliveryServiceTest {
 
         assertThat(result.getCurrency()).containsEntry("collection", "NOT_CONFIGURED")
                 .containsEntry("payout", "NOT_CONFIGURED").containsEntry("finance", "NOT_CONFIGURED");
-        verify(audit).recordRequest(AuditEntityType.CURRENCY, 1L, "KES", actor);
+        verify(audit).record(argThat(entry -> entry.getAction() == AuditAction.REFERENCE_DELIVERY_REQUESTED
+                && AuditEntityType.CURRENCY.equals(entry.getEntityType()) && entry.getEntityId() == 1L));
     }
 
     @Test
@@ -113,7 +117,8 @@ class ReferenceDeliveryServiceTest {
         assertThat(body.get("alpha3Code").asText()).isEqualTo("KEN");
         assertThat(body.get("currencyCode").asText()).isEqualTo("KES");
         assertThat(body.get("nationalNumberLength").asInt()).isEqualTo(9);
-        verify(audit).recordRequest(AuditEntityType.COUNTRY, 3L, "KE", actor);
+        verify(audit).record(argThat(entry -> entry.getAction() == AuditAction.REFERENCE_DELIVERY_REQUESTED
+                && AuditEntityType.COUNTRY.equals(entry.getEntityType()) && entry.getEntityId() == 3L));
     }
 
     private void configureAll() {

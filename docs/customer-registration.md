@@ -43,7 +43,7 @@ Identity publishes to the stage's `<stage>.communication` exchange with routing 
   "event": "communication.requested",
   "payload": {
     "data": {
-      "senderName": "Stride",
+      "senderName": "Stride Pay",
       "referenceNumber": "customer-registration:42:unique-request-id",
       "envelope": [{"mobileNumber": null, "email": "customer@example.com", "message": "...", "notificationType": "Email"}]
     }

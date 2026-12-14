@@ -7,11 +7,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class MerchantUserCredentialsNotifierTest {
@@ -21,6 +23,7 @@ class MerchantUserCredentialsNotifierTest {
 
     @BeforeEach void setup() {
         notifier = new MerchantUserCredentialsNotifier(communication);
+        doCallRealMethod().when(communication).requestSmsOrEmail(any(), any(), any(), any());
     }
 
     @Test void sendsByMobileNumberWhenOneIsOnFile() {
@@ -28,7 +31,7 @@ class MerchantUserCredentialsNotifierTest {
 
         verify(communication).requestSms(startsWith("merchant-user-credentials:42:"), eq("254700000000"),
                 contains("Tr0ub4dor!xyz"));
-        verifyNoMoreInteractions(communication);
+        verify(communication, never()).requestEmail(any(), any(), any());
     }
 
     @Test void fallsBackToEmailWhenNoMobileNumberIsOnFile() {
@@ -36,7 +39,7 @@ class MerchantUserCredentialsNotifierTest {
 
         verify(communication).requestEmail(startsWith("merchant-user-credentials:42:"), eq("ann@example.com"),
                 contains("Tr0ub4dor!xyz"));
-        verifyNoMoreInteractions(communication);
+        verify(communication, never()).requestSms(any(), any(), any());
     }
 
     @Test void fallsBackToEmailWhenMobileNumberIsBlank() {
@@ -44,6 +47,6 @@ class MerchantUserCredentialsNotifierTest {
 
         verify(communication).requestEmail(startsWith("merchant-user-credentials:42:"), eq("ann@example.com"),
                 contains("Tr0ub4dor!xyz"));
-        verifyNoMoreInteractions(communication);
+        verify(communication, never()).requestSms(any(), any(), any());
     }
 }

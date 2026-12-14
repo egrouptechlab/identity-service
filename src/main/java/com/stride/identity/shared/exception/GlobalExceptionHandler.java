@@ -18,6 +18,7 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.core.MethodParameter;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -68,7 +69,9 @@ public class GlobalExceptionHandler {
             log.info("[API][Error] status={}, errorCode={}, method={}, route={}, message={}",
                     status.value(), exception.getErrorCode(), request.getMethod(), routeOf(request), exception.getMessage());
         }
-        return ResponseEntity.status(status).body(new ApiResponse<>(status.value(), false, exception.getMessage(),
+        ResponseEntity.BodyBuilder builder = ResponseEntity.status(status);
+        exception.getRetryAfter().ifPresent(wait -> builder.header(HttpHeaders.RETRY_AFTER, String.valueOf(wait.toSeconds())));
+        return builder.body(new ApiResponse<>(status.value(), false, exception.getMessage(),
                 exception.getData(), exception.getErrorCode(), exception.getErrors()));
     }
 

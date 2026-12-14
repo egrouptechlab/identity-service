@@ -73,6 +73,13 @@ public class SessionService {
         return issueTokens(userAccountId, UUID.randomUUID().toString(), clock.instant().plus(properties.getRefreshTokenTtl()));
     }
 
+    /** Opens a session for an account that just signed in, flagged when it must still change its password. */
+    public TokenPairResponse openSession(final UserAccount account) {
+        TokenPairResponse pair = openSession(account.getId());
+        return new TokenPairResponse(pair.accessToken(), pair.accessExpireAt(), pair.refreshToken(), pair.refreshExpireAt(),
+                account.isPasswordChangeRequired());
+    }
+
     /** Issues a machine token without a refresh token. Its family allows immediate revocation. */
     public ClientAccessTokenResponse openClientSession(final long apiClientId, final Duration lifetime) {
         Instant expiresAt = clock.instant().plus(lifetime);

@@ -41,6 +41,7 @@ public class SecurityConfig {
     private static final String ACTUATOR_ROUTES = "/actuator/**";
     private static final String[] PUBLIC_ONBOARDING_ROUTES = {};
     private static final String[] PUBLIC_IDENTITY_ROUTES = {"/identity/auth/login", "/identity/auth/refresh",
+            "/identity/auth/otp/verify", "/identity/auth/otp/resend",
             "/identity/auth/client-token",
             "/identity/customers/register", "/identity/customers/verify", "/identity/customers/resend-verification"};
     /** The Docker health check and the Prometheus scraper call these without a session. */

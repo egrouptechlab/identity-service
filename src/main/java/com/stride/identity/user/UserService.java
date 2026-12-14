@@ -332,7 +332,7 @@ public class UserService {
 
     private UserAccount requireUser(long id) {
         return accounts.findById(id)
-                .filter(account -> AccountCodes.BACK_OFFICE_USER_TYPE.equals(account.getUserType()))
+                .filter(UserAccount::isBackOffice)
                 .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
     }
 

@@ -29,4 +29,17 @@ public class TextValues {
         }
         return phone.length() <= 4 ? "****" : "*".repeat(phone.length() - 4) + phone.substring(phone.length() - 4);
     }
+
+    /** An email with all but the first one or two characters of its name starred, or {@code null} when blank. */
+    public static String maskEmail(final String email) {
+        if (email == null || email.isBlank()) {
+            return null;
+        }
+        int atIndex = email.indexOf('@');
+        if (atIndex < 1) {
+            return "*****";
+        }
+        int visibleLength = atIndex > 2 ? 2 : 1;
+        return email.substring(0, visibleLength) + "*****" + email.substring(atIndex);
+    }
 }

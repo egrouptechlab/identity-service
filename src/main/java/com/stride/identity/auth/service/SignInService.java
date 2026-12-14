@@ -1,6 +1,6 @@
 package com.stride.identity.auth.service;
 
-import com.stride.identity.auth.dto.TokenPairResponse;
+import com.stride.identity.auth.dto.LoginOutcome;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.shared.exception.ForbiddenException;
@@ -11,7 +11,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 /**
- * Direct username/password sign-in straight into a session. Customer accounts must first confirm
+ * Username/password sign-in. A back-office (STAFF) account's password opens a code challenge
+ * ({@link SignInChallengeService}); every other account goes straight into a session. Customer accounts must first confirm
  * their email and become ACTIVE; a new merchant user signs in with its generated password right
  * away, flagged to change it before its roles take effect.
  *
@@ -40,9 +41,10 @@ public class SignInService {
 
     private final SessionService sessionService;
     private final SignInLockout lockout;
+    private final SignInChallengeService challenges;
 
     /**
-     * Checks the username and password and, on success, opens a session directly.
+     * Checks the username and password and, on success, opens a session directly, or a code challenge for a back-office account.
      *
      * @throws LockedException    423 while sign-in is already locked for this identifier, or when
      *                            an unknown username, a wrong password, or an account that can't
@@ -50,7 +52,7 @@ public class SignInService {
      * @throws ForbiddenException 403 for an unknown username, a wrong password, or an account that
      *                            can't sign in, below the lockout threshold
      */
-    public TokenPairResponse login(final String username, final String password) {
+    public LoginOutcome login(final String username, final String password) {
         Optional<UserAccount> account = userAccountRepository.findByUsername(username);
         String subject = lockout.subjectFor(account.map(UserAccount::getId).orElse(null), username);
         lockout.requireNotLocked(subject);
@@ -63,8 +65,10 @@ public class SignInService {
         }
 
         lockout.clearFailures(subject);
-        TokenPairResponse pair = sessionService.openSession(account.get().getId());
-        return new TokenPairResponse(pair.accessToken(), pair.accessExpireAt(), pair.refreshToken(), pair.refreshExpireAt(),
-                account.get().isPasswordChangeRequired());
+        // Back-office accounts need a second step: the password only opens a challenge.
+        if (account.get().isBackOffice()) {
+            return challenges.open(account.get());
+        }
+        return sessionService.openSession(account.get());
     }
 }

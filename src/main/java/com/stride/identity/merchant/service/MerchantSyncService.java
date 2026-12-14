@@ -9,11 +9,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Sends a merchant to Collection, Payout and Finance through their REST APIs
@@ -30,20 +30,17 @@ public class MerchantSyncService {
     private final MerchantMapper merchantMapper;
     private final PaymentServiceSettings paymentServices;
     private final PaymentServiceClient paymentServiceClient;
+    private final ApplicationEventPublisher events;
 
     /** Reads the merchant now, inside the caller's transaction, and sends it after that transaction commits. */
-    @Transactional(propagation = Propagation.MANDATORY)
+    @Transactional
     public void sendAfterCommit(final Organisation merchant) {
-        MerchantSyncRequest request = merchantMapper.toSyncRequest(merchant);
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                send(request);
-            }
-        });
+        events.publishEvent(merchantMapper.toSyncRequest(merchant));
     }
 
-    private void send(final MerchantSyncRequest request) {
+    /** Sends the merchant read by {@link #sendAfterCommit} to each service; a rolled-back change never gets here. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void send(final MerchantSyncRequest request) {
         String path = MERCHANTS_PATH + request.getOrganisationId();
         Map<String, String> results = new LinkedHashMap<>();
         results.put("collection", paymentServiceClient.put(paymentServices.getCollection(), path, request));

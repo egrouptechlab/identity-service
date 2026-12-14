@@ -39,7 +39,7 @@ public class ActiveRoleAssignments {
     }
 
     private boolean backOfficeAllowed(UserAccount account) {
-        return !AccountCodes.BACK_OFFICE_USER_TYPE.equals(account.getUserType()) || channelAccess
+        return !account.isBackOffice() || channelAccess
                 .findByUserAccountIdAndChannel(account.getId(), AccountCodes.BACK_OFFICE_CHANNEL)
                 .map(access -> !AccountCodes.CHANNEL_BLOCKED.equals(access.getStatus())).orElse(true);
     }

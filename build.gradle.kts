@@ -73,11 +73,9 @@ dependencies {
     implementation("org.springframework.cloud:spring-cloud-starter-config")
     implementation("io.micrometer:micrometer-registry-prometheus")
 
-    // AOP — required for @Auditable (AuditAspect)
-    implementation("org.springframework.boot:spring-boot-starter-aop")
-
-    // Security (opaque tokens in Redis; no JWT)
+    // Security: opaque session tokens in Redis; Nimbus (via oauth2-jose) signs the RS256 grants JWT for peers
     implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.security:spring-security-oauth2-jose")
 
     // JSON Handling
     implementation("com.fasterxml.jackson.core:jackson-databind")
@@ -93,7 +91,6 @@ dependencies {
     // Testing
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.security:spring-security-test")
-    testImplementation("org.springframework.security:spring-security-oauth2-jose")
     // Architecture rules (ArchitectureTest): module dependencies stay one-way
     testImplementation("com.tngtech.archunit:archunit-junit5:1.4.1")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

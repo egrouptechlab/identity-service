@@ -8,23 +8,35 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.annotation.Transactional;
 
-/** Records a communication request in the caller's database transaction. */
+/**
+ * Records a communication request in the caller's database transaction, or in its own when the
+ * caller has none, and publishes it once that transaction commits.
+ */
 @Component
+@Transactional
 @RequiredArgsConstructor
 public class CommunicationOutboxWriter {
     private final CommunicationOutboxRepository repository;
-    private final CommunicationOutboxPublisher publisher;
+    private final ApplicationEventPublisher events;
     private final ObjectMapper json;
     private final Clock clock;
-    @Value("${stride.communication.sender-name:Stride}") private String senderName;
+    private final CommunicationSettings settings;
 
     public void requestEmail(String reference, String email, String message) {
         queue(reference, new CommunicationMessage.Envelope(null, email, message, "Email"));
+    }
+
+    /** By SMS when a phone number is on file, otherwise by email. */
+    public void requestSmsOrEmail(String reference, String mobileNumber, String email, String message) {
+        if (mobileNumber != null && !mobileNumber.isBlank()) {
+            requestSms(reference, mobileNumber, message);
+        } else {
+            requestEmail(reference, email, message);
+        }
     }
 
     public void requestSms(String reference, String mobileNumber, String message) {
@@ -32,10 +44,7 @@ public class CommunicationOutboxWriter {
     }
 
     private void queue(String reference, CommunicationMessage.Envelope envelope) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new IllegalStateException("Communication request requires a transaction");
-        }
-        CommunicationMessage payload = new CommunicationMessage(senderName, reference, List.of(envelope));
+        CommunicationMessage payload = new CommunicationMessage(settings.getSenderName(), reference, List.of(envelope));
         CommunicationOutboxEvent row = new CommunicationOutboxEvent();
         row.setEventId(UUID.randomUUID().toString());
         row.setEventType("communication.requested");
@@ -46,9 +55,7 @@ public class CommunicationOutboxWriter {
         } catch (JsonProcessingException error) {
             throw new IllegalStateException("Communication payload serialization failed", error);
         }
-        Long id = repository.saveAndFlush(row).getId();
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override public void afterCommit() { publisher.publish(id); }
-        });
+        // CommunicationOutboxPublisher sends it once this transaction commits.
+        events.publishEvent(repository.saveAndFlush(row));
     }
 }

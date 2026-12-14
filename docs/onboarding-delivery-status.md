@@ -158,5 +158,7 @@ interchangeable. They are not part of the Identity merchant snapshot.
   and KYC remain product-owned and must be specified before customer access to a product is granted.
 - Communication requests use the same `communication.requested` payload and RabbitMQ exchange as
   Collection. Identity stores an `identity_outbox_event` row in the business transaction and retries
-  unconfirmed or unroutable messages. Configure the stage-specific broker and exchange before deployment.
+  unconfirmed or unroutable messages. Like Collection, it creates the exchange and
+  `<exchange>.requests.v1` queue (with its dead-letter queue) at startup when they are missing, and
+  leaves existing ones as they are. Configure the stage-specific broker and exchange before deployment.
 - The legacy MERL code was removed on 2026-11-25; every class now lives under `com.stride.identity`.

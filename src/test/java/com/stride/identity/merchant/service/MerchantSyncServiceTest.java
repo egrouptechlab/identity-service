@@ -2,6 +2,7 @@ package com.stride.identity.merchant.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.stride.identity.merchant.dto.MerchantSyncRequest;
 import com.stride.identity.merchant.mapper.MerchantMapper;
 import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.paymentservice.PaymentServiceClient;
@@ -18,17 +19,22 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(OutputCaptureExtension.class)
 class MerchantSyncServiceTest {
     private final ObjectMapper json = new ObjectMapper();
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final PaymentServiceSettings paymentServices = new PaymentServiceSettings();
     private final List<String> requests = new CopyOnWriteArrayList<>();
     private final Map<String, JsonNode> bodies = new ConcurrentHashMap<>();
@@ -46,24 +52,22 @@ class MerchantSyncServiceTest {
             exchange.close();
         });
         server.start();
-        service = new MerchantSyncService(new MerchantMapper(), paymentServices, new PaymentServiceClient());
-        TransactionSynchronizationManager.initSynchronization();
+        service = new MerchantSyncService(new MerchantMapper(), paymentServices, new PaymentServiceClient(), events);
     }
 
     @AfterEach
     void stop() {
-        TransactionSynchronizationManager.clearSynchronization();
         server.stop(0);
     }
 
     @Test
-    void sendsTheMerchantToEachServiceOnlyAfterCommit() {
+    void sendsTheMerchantToEachConfiguredService() {
         configure(paymentServices.getCollection(), "collection-test-token");
         configure(paymentServices.getFinance(), "finance-test-token");
 
         service.sendAfterCommit(merchant());
         assertThat(requests).isEmpty();
-        commit();
+        sendAnnouncedRequest();
 
         assertThat(requests).containsExactlyInAnyOrder(
                 "PUT /internal/identity/merchants/12 collection-test-token",
@@ -80,27 +84,24 @@ class MerchantSyncServiceTest {
     }
 
     @Test
+    void sendsOnlyAfterTheChangeCommits() throws Exception {
+        TransactionalEventListener listener = MerchantSyncService.class.getMethod("send", MerchantSyncRequest.class)
+                .getAnnotation(TransactionalEventListener.class);
+        assertThat(listener.phase()).isEqualTo(TransactionPhase.AFTER_COMMIT);
+        assertThat(listener.fallbackExecution()).isFalse();
+    }
+
+    @Test
     void refusalIsLoggedWithTheServiceAndNeverThrown(CapturedOutput output) {
         configure(paymentServices.getCollection(), "collection-test-token");
         configure(paymentServices.getPayout(), "payout-test-token");
 
         service.sendAfterCommit(merchant());
-        commit();
+        sendAnnouncedRequest();
 
         assertThat(output).contains("[MerchantSync][Send] merchant not sent to every service")
                 .contains("payout=HTTP_422").contains("collection=DELIVERED").contains("finance=NOT_CONFIGURED")
                 .doesNotContain("ops@acme.example");
-    }
-
-    @Test
-    void rolledBackChangeSendsNothing() {
-        configure(paymentServices.getCollection(), "collection-test-token");
-
-        service.sendAfterCommit(merchant());
-        TransactionSynchronizationManager.getSynchronizations()
-                .forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
-
-        assertThat(requests).isEmpty();
     }
 
     private void configure(PaymentServiceSettings.Endpoint endpoint, String token) {
@@ -108,8 +109,11 @@ class MerchantSyncServiceTest {
         endpoint.setToken(token);
     }
 
-    private static void commit() {
-        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+    /** Stands in for Spring delivering the event after commit: sends what {@code sendAfterCommit} announced. */
+    private void sendAnnouncedRequest() {
+        ArgumentCaptor<MerchantSyncRequest> announced = ArgumentCaptor.forClass(MerchantSyncRequest.class);
+        verify(events).publishEvent(announced.capture());
+        service.send(announced.getValue());
     }
 
     private static Organisation merchant() {

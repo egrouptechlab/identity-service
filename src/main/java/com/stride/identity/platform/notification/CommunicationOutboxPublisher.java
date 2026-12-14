@@ -3,9 +3,6 @@ package com.stride.identity.platform.notification;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.RequiredArgsConstructor;
@@ -14,14 +11,15 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Publishes committed outbox rows to RabbitMQ: right after commit, and again from a timed sweep for
+ * Publishes committed outbox rows to RabbitMQ: right after commit (an event from
+ * {@link CommunicationOutboxWriter}), and again from a timed sweep for
  * rows still unpublished. A row counts as published only on a positive broker confirm of a routed message.
  */
 @Component
@@ -29,23 +27,21 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class CommunicationOutboxPublisher {
     private final RabbitTemplate rabbit;
-    private final CommunicationOutboxRepository repository;
     private final CommunicationOutboxState state;
     private final ObjectMapper json;
-    private final Clock clock;
+    private final CommunicationSettings settings;
     private final AtomicBoolean sweeping = new AtomicBoolean();
-    @Value("${stride.communication.exchange}") private String exchange;
-    @Value("${stride.communication.routing-key:communication.requested}") private String routingKey;
 
+    /** Publishes a just-saved row once its transaction commits, without holding up the caller. */
     @Async
-    public void publish(Long id) { repository.findById(id).ifPresent(this::deliver); }
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void publish(CommunicationOutboxEvent row) { deliver(row); }
 
     @Scheduled(fixedDelayString = "${stride.communication.outbox-poll-ms:30000}")
     public void publishPending() {
         if (!sweeping.compareAndSet(false, true)) return;
         try {
-            repository.findDue(10, LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC), PageRequest.of(0, 100))
-                    .forEach(this::deliver);
+            state.findDue().forEach(this::deliver);
         } finally {
             sweeping.set(false);
         }
@@ -65,7 +61,7 @@ public class CommunicationOutboxPublisher {
             properties.setHeader("event_type", row.getEventType());
             properties.setHeader("event_id", row.getEventId());
             CorrelationData correlation = new CorrelationData(row.getEventId());
-            rabbit.send(exchange, routingKey, new Message(json.writeValueAsBytes(envelope), properties), correlation);
+            rabbit.send(settings.getExchange(), settings.getRoutingKey(), new Message(json.writeValueAsBytes(envelope), properties), correlation);
             if (!correlation.getFuture().get(5, TimeUnit.SECONDS).isAck() || correlation.getReturned() != null) {
                 state.markFailed(row.getId(), "broker did not confirm a routed message");
                 log.warn("[IdentityOutbox][Publish] broker did not confirm a routed message: eventId={}, eventType={}",

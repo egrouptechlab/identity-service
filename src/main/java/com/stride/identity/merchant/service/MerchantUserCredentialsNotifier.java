@@ -24,10 +24,6 @@ public class MerchantUserCredentialsNotifier {
         String reference = "merchant-user-credentials:" + userAccountId + ":" + UUID.randomUUID();
         String message = "Your Stride merchant portal username is " + username + " and your initial password is "
                 + password + ". You'll be asked to set a new password when you sign in.";
-        if (phoneNumber != null && !phoneNumber.isBlank()) {
-            communication.requestSms(reference, phoneNumber, message);
-        } else {
-            communication.requestEmail(reference, email, message);
-        }
+        communication.requestSmsOrEmail(reference, phoneNumber, email, message);
     }
 }

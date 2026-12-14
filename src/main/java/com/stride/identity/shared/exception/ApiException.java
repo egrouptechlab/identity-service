@@ -4,7 +4,9 @@ import com.stride.identity.shared.dto.FieldErrorDto;
 import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Base for every error the API reports on purpose. Carries the HTTP status, the optional
@@ -34,5 +36,10 @@ public abstract class ApiException extends RuntimeException {
         this.errorCode = errorCode;
         this.errors = errors == null || errors.isEmpty() ? null : List.copyOf(errors);
         this.data = data;
+    }
+
+    /** How long the caller should wait before trying again, sent as {@code Retry-After}; empty by default. */
+    public Optional<Duration> getRetryAfter() {
+        return Optional.empty();
     }
 }

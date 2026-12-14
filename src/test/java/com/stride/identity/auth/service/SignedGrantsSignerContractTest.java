@@ -1,6 +1,5 @@
 package com.stride.identity.auth.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stride.identity.auth.config.SignedGrantsConfig;
 import com.stride.identity.auth.dto.IntrospectionSnapshot;
 import com.stride.identity.auth.dto.RoleGrant;
@@ -30,7 +29,7 @@ class SignedGrantsSignerContractTest {
         config.setPrivateKey("-----BEGIN PRIVATE KEY-----\n"
                 + Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(keys.getPrivate().getEncoded())
                 + "\n-----END PRIVATE KEY-----");
-        var signer = new SignedGrantsSigner(config, Clock.systemUTC(), new ObjectMapper());
+        var signer = new SignedGrantsSigner(config, Clock.systemUTC());
         var session = new AccessSession(AccessSession.PrincipalType.API_CLIENT, 9L, "family");
         var snapshot = new IntrospectionSnapshot(Set.of("MERCHANT_MAKER"),
                 new UserGrants(12L, List.of(new RoleGrant("MERCHANT_MAKER", 12L))));
@@ -58,7 +57,7 @@ class SignedGrantsSignerContractTest {
         config.setPrivateKey("-----BEGIN PRIVATE KEY-----\n"
                 + Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(keys.getPrivate().getEncoded())
                 + "\n-----END PRIVATE KEY-----");
-        var signer = new SignedGrantsSigner(config, Clock.systemUTC(), new ObjectMapper());
+        var signer = new SignedGrantsSigner(config, Clock.systemUTC());
         var session = new AccessSession(AccessSession.PrincipalType.USER, 42L, "family");
         var snapshot = new IntrospectionSnapshot(Set.of("FINANCE_TEAM"),
                 new UserGrants(null, List.of(new RoleGrant("FINANCE_TEAM", null),

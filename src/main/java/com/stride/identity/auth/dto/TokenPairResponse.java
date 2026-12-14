@@ -7,7 +7,7 @@ import java.time.Instant;
  * out, so a stray log statement never prints a live credential.
  */
 public record TokenPairResponse(String accessToken, Instant accessExpireAt, String refreshToken, Instant refreshExpireAt,
-                                   boolean passwordChangeRequired) {
+                                   boolean passwordChangeRequired) implements LoginOutcome {
 
     public TokenPairResponse(String accessToken, Instant accessExpireAt, String refreshToken, Instant refreshExpireAt) {
         this(accessToken, accessExpireAt, refreshToken, refreshExpireAt, false);

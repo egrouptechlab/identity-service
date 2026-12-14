@@ -1,24 +1,34 @@
 package com.stride.identity.platform.notification;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Applies delivery outcomes to outbox rows. A published row stops retrying. A failed row retries with
- * bounded backoff and becomes terminal after {@value #MAX_ATTEMPTS} attempts.
+ * Applies delivery outcomes to outbox rows. A published row stops retrying. A failed row is retried
+ * every {@link #RETRY_DELAY} and becomes terminal after {@value #MAX_ATTEMPTS} attempts (about three hours).
  */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class CommunicationOutboxState {
-    static final int MAX_ATTEMPTS = 10;
+    static final int MAX_ATTEMPTS = 36;
+    static final Duration RETRY_DELAY = Duration.ofMinutes(5);
     private final CommunicationOutboxRepository repository;
     private final Clock clock;
+
+    /** Up to 100 unpublished rows whose next attempt is due and that still have attempts left. */
+    @Transactional(readOnly = true)
+    public List<CommunicationOutboxEvent> findDue() {
+        return repository.findDue(MAX_ATTEMPTS, now(), PageRequest.of(0, 100));
+    }
 
     @Transactional
     public void markPublished(Long id) {
@@ -45,7 +55,7 @@ public class CommunicationOutboxState {
             }
             return;
         }
-        row.setNextAttemptAt(now().plusSeconds(Math.min(3600, 30L << Math.min(attempts - 1, 7))));
+        row.setNextAttemptAt(now().plus(RETRY_DELAY));
     }
 
     private LocalDateTime now() {

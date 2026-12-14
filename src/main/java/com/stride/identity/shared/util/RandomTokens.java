@@ -27,6 +27,15 @@ public class RandomTokens {
         return password.toString();
     }
 
+    /** {@code length} random digits, for a code read off an SMS or email. */
+    public static String digits(final int length) {
+        StringBuilder digits = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            digits.append(RANDOM.nextInt(10));
+        }
+        return digits.toString();
+    }
+
     /** {@code byteCount} random bytes as lower-case hex. */
     public static String hex(final int byteCount) {
         return HexFormat.of().formatHex(randomBytes(byteCount));

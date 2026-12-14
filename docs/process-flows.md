@@ -40,7 +40,7 @@ flowchart TD
     F --> G["@PreAuthorize(Permissions.CAN_X)<br/>evaluated against resolved authorities"]
     G -- missing permission --> I["403 via SecurityConfig's<br/>accessDeniedHandler"]
     G -- granted --> H
-    H --> J[Service method runs,<br/>@Auditable + @Transactional]
+    H --> J[Service method runs,<br/>@Transactional, AuditWriter.record]
     J --> K["ApiResponse envelope written<br/>(success or GlobalExceptionHandler failure)"]
 ```
 
@@ -494,18 +494,14 @@ or vice versa.
 ```mermaid
 sequenceDiagram
     participant Controller
-    participant AuditAspect
-    participant Service as "@Auditable @Transactional service method"
+    participant Service as "@Transactional service method"
     participant AuditWriter
     participant DB as audit_log table
 
-    Controller->>AuditAspect: call service.method(...)
-    AuditAspect->>AuditAspect: bind AuditContext(performedBy)\nvia ScopedValue, outermost call only
-    AuditAspect->>Service: proceed()
+    Controller->>Service: call service.method(..., actor)
     Service->>Service: business logic + entity writes
-    Service->>AuditWriter: record(AuditEntry...)
-    AuditWriter->>AuditWriter: resolve user_account_id:\nentry's own value, else AuditContext, else null (system)
-    AuditWriter->>DB: saveAndFlush (same transaction, MANDATORY propagation)
+    Service->>AuditWriter: record(AuditEntry.performedBy(actor)...)
+    AuditWriter->>DB: saveAndFlush (joins the service's transaction)
     alt write fails
         AuditWriter-->>Service: exception propagates — the whole transaction rolls back
     else write succeeds
@@ -513,14 +509,10 @@ sequenceDiagram
     end
 ```
 
-Two mechanical details that are easy to get wrong when adding a new audited action:
-
-- **`AuditAspect` is ordered `HIGHEST_PRECEDENCE`** specifically so it wraps the `@Transactional`
-  proxy, not the other way around — the context has to exist before the transaction starts, so a row
-  flushed at commit time still has an actor to read.
-- **`AuditWriter.record` requires `Propagation.MANDATORY`** — calling it outside an existing
-  transaction is a bug (`IllegalTransactionStateException`), not a silently-skipped write, because
-  the whole point is that the audit row and the business change live or die together.
+The actor is set on the entry itself (`AuditEntry.performedBy(actor)`); no entry means a system write.
+`AuditWriter.record` is `@Transactional`: it joins the caller's transaction, which is what keeps the
+row and the change together, so call it from the service method that makes the change. A caller
+without a transaction (an on-demand reference delivery, for example) gets one of its own.
 
 ---
 

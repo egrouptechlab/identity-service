@@ -45,7 +45,7 @@ class AuditWriterTest {
     @Test
     void writesTheAuditRowInTheCallersTransaction() throws Exception {
         Transactional transaction = AuditWriter.class.getMethod("record", AuditEntry.class).getAnnotation(Transactional.class);
-        assertThat(transaction.propagation()).isEqualTo(Propagation.MANDATORY);
+        assertThat(transaction.propagation()).isEqualTo(Propagation.REQUIRED);
 
         writer.record(AuditEntry.builder().action(AuditAction.MERCHANT_CREATED).entityType("organisation")
                 .entityId(3L).newValues(Map.of("status", "PENDING")).build());

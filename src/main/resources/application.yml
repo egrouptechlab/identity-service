@@ -25,7 +25,9 @@ stride:
   communication:
     exchange: ${COMMUNICATION_EXCHANGE:local.communication}
     routing-key: communication.requested
-    sender-name: Stride
+    # Created at startup, with its dead-letter queue, when missing (CommunicationQueueSetup).
+    queue: ${stride.communication.exchange}.requests.v1
+    sender-name: Stride Pay
 ---
 # Local profile: load service defaults without Config Server.
 spring:

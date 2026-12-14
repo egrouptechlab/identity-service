@@ -46,11 +46,14 @@ class SignInServiceTest {
     @Mock
     private SignInLockout lockout;
 
+    @Mock
+    private SignInChallengeService challenges;
+
     private SignInService signInService;
 
     @BeforeEach
     void setUp() {
-        signInService = new SignInService(userAccountRepository, passwordEncoder, sessionService, lockout);
+        signInService = new SignInService(userAccountRepository, passwordEncoder, sessionService, lockout, challenges);
     }
 
     @Test
@@ -90,7 +93,7 @@ class SignInServiceTest {
         var account = activeAccount("alice", "hashed"); // account.id() == 7L
         when(userAccountRepository.findByUsername("alice")).thenReturn(Optional.of(account));
         when(passwordEncoder.matches("right", "hashed")).thenReturn(true);
-        when(sessionService.openSession(7L)).thenReturn(aTokenPair());
+        when(sessionService.openSession(account)).thenReturn(aTokenPair());
 
         var result = signInService.login("alice", "right");
 

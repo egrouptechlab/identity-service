@@ -7,6 +7,7 @@ import com.stride.identity.auth.dto.ClientAccessTokenResponse;
 import com.stride.identity.auth.dto.CurrentUserResponse;
 import com.stride.identity.auth.dto.ClientCredentialsRequest;
 import com.stride.identity.auth.dto.IntrospectionSnapshot;
+import com.stride.identity.auth.dto.LoginOutcome;
 import com.stride.identity.auth.dto.LoginRequest;
 import com.stride.identity.auth.dto.RefreshTokenRequest;
 import com.stride.identity.auth.dto.TokenPairResponse;
@@ -61,7 +62,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<TokenPairResponse>> login(@RequestBody @Valid final LoginRequest body) {
+    public ResponseEntity<ApiResponse<LoginOutcome>> login(@RequestBody @Valid final LoginRequest body) {
         return ApiResponses.ok(signInService.login(body.username(), body.password()));
     }
 
