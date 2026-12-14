@@ -63,14 +63,12 @@ spring:
   flyway:
     enabled: false
 
-# The actuator listens on its own port, which the stack doesn't publish: only containers on the
-# service's Docker network (the Prometheus scraper, the health check) reach it, at
-# http://<container>:8081/actuator/... (no /api/v1). Health shows no details, so database and Redis
-# names never leak. Liveness only says the app is running; readiness also needs the database and
+# The actuator shares the API's port and prefix, at http://<container>:8080/api/v1/actuator/...
+# (the Docker health check and the Prometheus scraper). Health, info and Prometheus are public;
+# metrics and per-component health need a session (SecurityConfig). Health shows no details, so
+# database and Redis names never leak. Liveness only says the app is running; readiness also needs the database and
 # Redis, as sign-in and every request's session do.
 management:
-  server:
-    port: ${MANAGEMENT_PORT:8081}
   endpoints:
     web:
       exposure:

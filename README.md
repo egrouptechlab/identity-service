@@ -126,7 +126,7 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .local-signed-
 # Fill LOCAL_DB_PASSWORD and LOCAL_RABBITMQ_PASSWORD in .env.local.
 set -a; source .env.local; set +a
 ./gradlew bootRun
-curl http://localhost:8081/actuator/health/readiness
+curl http://localhost:8080/api/v1/actuator/health/readiness
 ```
 
 Start Redis before running the app. If you use Docker, `redis:7-alpine` on host port 6379 works.
@@ -185,9 +185,9 @@ set -a; source .env.local; set +a
 ./gradlew bootRun
 ```
 
-The API is served under `/api/v1` on port 8080. The actuator has its own port, 8081, which the stacks don't publish, and has no `/api/v1` prefix:
+The API is served under `/api/v1` on port 8080, and so is the actuator, at `/api/v1/actuator`:
 
-| Route on port 8081 | Token | Result |
+| Route under `/api/v1` | Token | Result |
 |---|---|---|
 | `/actuator/health` | no | `{"status":"UP"}`, or 503 when any component is down |
 | `/actuator/health/liveness` | no | the app is running; ignores the database and Redis |
@@ -241,8 +241,8 @@ name. Values come from two places:
 - **Secret** (usernames, passwords, keys): GitHub → Settings → Environments → `development` /
   `production` → Environment secrets, named exactly as in `service.yml`.
 
-The app listens on 8080 inside the container; `PORT` is the host port mapped to it. The actuator
-listens on 8081, which isn't published.
+The app listens on 8080 inside the container, actuator included; `PORT` is the host port mapped
+to it.
 
 | Stack | `ENV` | `PORT` | Profile | Image tag | GitHub Environment |
 |---|---|---|---|---|---|

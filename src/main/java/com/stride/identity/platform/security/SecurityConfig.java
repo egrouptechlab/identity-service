@@ -21,8 +21,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 /**
  * Authentication and authorization: one stateless chain per route prefix ({@code /merchants/**},
- * {@code /identity/**}, {@code /users/**}, {@code /roles}, {@code /audit-logs/**}), each
- * authenticating with {@link HeaderAuthFilter}. A new prefix needs its own chain, or its routes
+ * {@code /identity/**}, {@code /users/**}, {@code /roles}, {@code /audit-logs/**}, {@code /actuator/**}),
+ * each authenticating with {@link HeaderAuthFilter}. A new prefix needs its own chain, or its routes
  * reach the controller unauthenticated.
  *
  * <p>Fine-grained permission checks are {@code @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)}
@@ -38,10 +38,14 @@ public class SecurityConfig {
     private static final String USER_ROUTES = "/users/**";
     private static final String ROLE_ROUTES = "/roles";
     private static final String AUDIT_ROUTES = "/audit-logs/**";
+    private static final String ACTUATOR_ROUTES = "/actuator/**";
     private static final String[] PUBLIC_ONBOARDING_ROUTES = {};
     private static final String[] PUBLIC_IDENTITY_ROUTES = {"/identity/auth/login", "/identity/auth/refresh",
             "/identity/auth/client-token",
             "/identity/customers/register", "/identity/customers/verify", "/identity/customers/resend-verification"};
+    /** The Docker health check and the Prometheus scraper call these without a session. */
+    private static final String[] PUBLIC_ACTUATOR_ROUTES = {"/actuator/health", "/actuator/health/liveness",
+            "/actuator/health/readiness", "/actuator/info", "/actuator/prometheus"};
 
     /** Not a {@code @Component} itself — see its class javadoc for why this has to be a plain {@code @Bean}. */
     @Bean
@@ -90,6 +94,17 @@ public class SecurityConfig {
     public SecurityFilterChain auditFilterChain(final HttpSecurity httpSecurity, final HeaderAuthFilter headerAuthFilter,
                                                 final ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, AUDIT_ROUTES, new String[0], headerAuthFilter, objectMapper);
+    }
+
+    /**
+     * {@code /actuator/**}: health, info and Prometheus are public for the health check and the
+     * scraper; metrics and per-component health need a session.
+     */
+    @Bean
+    @Order(6)
+    public SecurityFilterChain actuatorFilterChain(final HttpSecurity httpSecurity, final HeaderAuthFilter headerAuthFilter,
+                                                   final ObjectMapper objectMapper) throws Exception {
+        return buildChain(httpSecurity, ACTUATOR_ROUTES, PUBLIC_ACTUATOR_ROUTES, headerAuthFilter, objectMapper);
     }
 
     /**

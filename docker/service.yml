@@ -23,7 +23,7 @@ services:
     image: egrouptechlab/apps:stride-identity-service-${ENV:-dev}
     container_name: stride-identity-service-${ENV:-dev}
     ports:
-      - "${PORT:?PORT must be set}:8080"  # the app listens on 8080; the actuator's 8081 stays unpublished
+      - "${PORT}:8080"  # the app (and its actuator, under /api/v1/actuator) listens on 8080
     labels:
       logging: "promtail"
       service: stride-identity-service-${ENV:-dev}
@@ -99,7 +99,7 @@ services:
       - stride-identity-service-network
       - observability   # lets the observability stack's Prometheus/Promtail reach this container
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health/readiness"]
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/v1/actuator/health/readiness"]
       interval: 30s
       timeout: 10s
       retries: 3
