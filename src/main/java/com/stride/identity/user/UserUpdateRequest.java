@@ -2,6 +2,7 @@ package com.stride.identity.user;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import lombok.Builder;
@@ -17,6 +18,6 @@ public class UserUpdateRequest {
     @Size(max = 80) String middleName;
     @Size(max = 80) String lastName;
     @Email @Size(max = 254) String email;
-    String phoneNumber;
+    @Pattern(regexp = "[1-9][0-9]{7,14}", message = "Use digits with the country code, e.g. 254712345678.") String phoneNumber;
     @NotNull Instant updatedAt;
 }
