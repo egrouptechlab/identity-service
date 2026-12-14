@@ -6,6 +6,8 @@ import com.stride.identity.merchant.dto.MerchantCaptureRequest;
 import com.stride.identity.merchant.dto.MerchantFeatureResponse;
 import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.dto.MerchantRowResponse;
+import com.stride.identity.merchant.dto.MerchantSyncRequest;
+import com.stride.identity.merchant.model.MerchantProgress;
 import com.stride.identity.merchant.model.MerchantRowCounts;
 import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.platform.organisation.Organisation;
@@ -15,7 +17,6 @@ import com.stride.identity.platform.reference.Product;
 import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.shared.util.TextValues;
 import java.time.Instant;
-import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
@@ -61,9 +62,8 @@ public class MerchantMapper {
      * @param stage           the derived onboarding stage
      * @param effectiveStatus the derived effective status
      */
-    public MerchantRowResponse toMerchantRowResponse(final Organisation merchant, final OrganisationProduct kyb, final String stage,
-                                           final String effectiveStatus, final List<MerchantFeatureResponse> features,
-                                           final MerchantRowCounts counts, final MerchantProfileResponse.Actor createdBy) {
+    public MerchantRowResponse toMerchantRowResponse(final Organisation merchant, final MerchantProgress progress,
+                                                     final MerchantRowCounts counts, final MerchantProfileResponse.Actor createdBy) {
         return MerchantRowResponse.builder()
                 .id(merchant.getId())
                 .legalName(merchant.getLegalName())
@@ -77,11 +77,11 @@ public class MerchantMapper {
                 .merchantCode(null)
                 .status(merchant.getStatus())
                 .statusDescription(merchant.getStatusDescription())
-                .kybStatus(kyb == null ? StatusCodes.PENDING : kyb.getStatus())
-                .kybStatusDescription(kyb == null ? null : kyb.getStatusDescription())
-                .stage(stage)
-                .effectiveStatus(effectiveStatus)
-                .features(features)
+                .kybStatus(progress.getKybStatus())
+                .kybStatusDescription(progress.getKybStatusDescription())
+                .stage(progress.getStage().name())
+                .effectiveStatus(progress.getEffectiveStatus().name())
+                .features(progress.getFeatures())
                 .documentCount(counts.getDocuments())
                 .documentsAwaitingReview(counts.getDocumentsAwaitingReview())
                 .peopleCount(counts.getPeople())
@@ -108,5 +108,19 @@ public class MerchantMapper {
         String productCode = feature.getProduct().getCode();
         return MerchantFeature.fromProductCode(productCode)
                 .orElseThrow(() -> new IllegalArgumentException("Not a merchant feature: " + productCode));
+    }
+
+    /** The merchant as the payment services receive it; call it inside the transaction, as its currency loads lazily. */
+    public MerchantSyncRequest toSyncRequest(final Organisation merchant) {
+        Country country = merchant.getCountry();
+        return MerchantSyncRequest.builder()
+                .organisationId(merchant.getId())
+                .tradingName(merchant.getTradingName())
+                .email(merchant.getEmail())
+                .countryId(country.getId())
+                .countryCode(country.getCountryCode().trim())
+                .currencyCode(country.getCurrency().getCurrencyCode().trim())
+                .identityStatus(merchant.getStatus())
+                .build();
     }
 }

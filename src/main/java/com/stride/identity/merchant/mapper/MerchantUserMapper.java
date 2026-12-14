@@ -8,12 +8,13 @@ import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.merchant.model.MerchantCodes;
+import com.stride.identity.merchant.model.MerchantUserAccess;
+import com.stride.identity.merchant.model.MerchantUserRecord;
 import com.stride.identity.platform.person.NewPerson;
 import com.stride.identity.platform.person.Person;
 import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.shared.util.TextValues;
 import java.time.Instant;
-import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
@@ -72,14 +73,12 @@ public class MerchantUserMapper {
         return assignment;
     }
 
-    /**
-     * @param roleCodes        the user's role codes at this merchant
-     * @param beneficialOwner  whether the person is linked to the merchant as a beneficial owner
-     */
-    public MerchantUserResponse toUserResponse(final OrganisationUser link, final UserAccount account, final Person person,
-                                               final List<String> roleCodes, final List<String> permissionCodes,
-                                               final boolean beneficialOwner, final boolean locked,
-                                               final MerchantUserResponse.CreatedBy createdBy) {
+    /** @param beneficialOwner whether the person is linked to the merchant as a beneficial owner */
+    public MerchantUserResponse toUserResponse(final MerchantUserRecord user, final MerchantUserAccess access,
+                                               final boolean beneficialOwner, final MerchantUserResponse.CreatedBy createdBy) {
+        OrganisationUser link = user.getLink();
+        UserAccount account = user.getAccount();
+        Person person = user.getPerson();
         return MerchantUserResponse.builder()
                 .id(link.getId())
                 .userAccountId(account.getId())
@@ -95,12 +94,12 @@ public class MerchantUserMapper {
                 .statusDescription(link.getStatusDescription())
                 .accountStatus(account.getStatus())
                 .accountStatusDescription(account.getStatusDescription())
-                .locked(locked)
+                .locked(access.isLocked())
                 .passwordChangeRequired(account.isPasswordChangeRequired())
                 .owner(beneficialOwner)
                 .createdBy(createdBy)
-                .roles(roleCodes)
-                .permissions(permissionCodes)
+                .roles(access.getRoleCodes())
+                .permissions(access.getPermissionCodes())
                 .createdAt(link.getCreatedAt())
                 .updatedAt(link.getUpdatedAt())
                 .build();

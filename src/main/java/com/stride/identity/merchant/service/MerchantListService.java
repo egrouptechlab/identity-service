@@ -5,10 +5,10 @@ import com.stride.identity.merchant.model.EffectiveStatus;
 
 import com.stride.identity.merchant.model.FeatureState;
 import com.stride.identity.merchant.dto.MerchantBoardResponse;
-import com.stride.identity.merchant.dto.MerchantFeatureResponse;
 import com.stride.identity.merchant.dto.MerchantListFilter;
 import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.dto.MerchantRowResponse;
+import com.stride.identity.merchant.model.MerchantProgress;
 import com.stride.identity.merchant.model.MerchantRowCounts;
 import com.stride.identity.platform.account.AccountDirectory;
 import com.stride.identity.platform.audit.AuditAction;
@@ -168,6 +168,11 @@ public class MerchantListService {
 
     private MerchantRowResponse toRow(final Organisation organisation, final List<OrganisationProduct> products,
                                       final MerchantRowCounts counts, final MerchantProfileResponse.Actor createdBy) {
+        return merchantMapper.toMerchantRowResponse(organisation, progress(organisation, products, counts), counts, createdBy);
+    }
+
+    private MerchantProgress progress(final Organisation organisation, final List<OrganisationProduct> products,
+                                      final MerchantRowCounts counts) {
         OrganisationProduct kyb = MerchantProducts.findKyb(products).orElse(null);
         String kybStatus = kyb == null ? StatusCodes.PENDING : kyb.getStatus();
         long documentCount = counts.getDocuments();
@@ -181,9 +186,13 @@ public class MerchantListService {
         EffectiveStatus effectiveStatus = MerchantStatusCalculator.effectiveStatus(organisation.isDeleted(), organisation.getStatus(),
                 kybStatus, featureStates);
 
-        List<MerchantFeatureResponse> featureResponses = features.stream().map(merchantMapper::toFeatureSummaryResponse).toList();
-        return merchantMapper.toMerchantRowResponse(organisation, kyb, stage.name(), effectiveStatus.name(), featureResponses,
-                counts, createdBy);
+        return MerchantProgress.builder()
+                .kybStatus(kybStatus)
+                .kybStatusDescription(kyb == null ? null : kyb.getStatusDescription())
+                .stage(stage)
+                .effectiveStatus(effectiveStatus)
+                .features(features.stream().map(merchantMapper::toFeatureSummaryResponse).toList())
+                .build();
     }
 
     /** Every filter except stage; a filter that wasn't sent adds nothing. */

@@ -22,7 +22,7 @@ public class MerchantOptionsService {
 
     private final CountryRepository countries;
 
-    /** Keys of {@link MerchantOptionsResponse#documentTypes()}: the document owner type in lower case. */
+    /** Keys of {@link MerchantOptionsResponse#getDocumentTypes()}: the document owner type in lower case. */
     static final String ORGANISATION_DOCUMENTS = "organisation";
     static final String PERSON_DOCUMENTS = "person";
 
@@ -70,12 +70,18 @@ public class MerchantOptionsService {
         List<Option> countryOptions = countries.findByDeletedFalseOrderByCountryCodeAsc().stream()
                 .map(country -> new Option(country.getCountryCode(), country.getName()))
                 .toList();
-        return new MerchantOptionsResponse(countryOptions, ORGANISATION_TYPES, ADDRESS_TYPES,
-                RELATIONSHIPS, ID_TYPES, DOCUMENT_TYPES);
+        return MerchantOptionsResponse.builder()
+                .countries(countryOptions)
+                .organisationTypes(ORGANISATION_TYPES)
+                .addressTypes(ADDRESS_TYPES)
+                .relationships(RELATIONSHIPS)
+                .idTypes(ID_TYPES)
+                .documentTypes(DOCUMENT_TYPES)
+                .build();
     }
 
     public boolean permitsDocumentType(final DocumentOwnerType ownerType, final String documentType) {
         List<Option> allowed = DOCUMENT_TYPES.get(ownerType.name().toLowerCase(Locale.ROOT));
-        return allowed != null && allowed.stream().anyMatch(option -> option.code().equals(documentType));
+        return allowed != null && allowed.stream().anyMatch(option -> option.getCode().equals(documentType));
     }
 }

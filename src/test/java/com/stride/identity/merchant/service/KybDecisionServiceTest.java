@@ -43,13 +43,14 @@ class KybDecisionServiceTest {
     @Mock MerchantAuditReader auditReader;
     @Mock MerchantProfileService profiles;
     @Mock AuditWriter audit;
+    @Mock MerchantSyncService merchantSyncService;
     KybDecisionService service;
     Instant version = Instant.parse("2026-03-10T09:00:00Z");
 
     @BeforeEach
     void setUp() {
         service = new KybDecisionService(organisations, products, new KybRecordLoader(people, documents, checks), auditReader,
-                profiles, audit, Clock.systemUTC());
+                profiles, audit, merchantSyncService, Clock.systemUTC());
     }
 
     private AccessSession actor(long id) {
@@ -94,6 +95,37 @@ class KybDecisionServiceTest {
                     assertThat(failure.getErrors()).extracting("field").contains("documents.44");
                 });
         verify(organisations, never()).save(any());
-        verifyNoInteractions(audit);
+        verifyNoInteractions(audit, merchantSyncService);
+    }
+
+    @Test
+    void approvalSendsTheNowActiveMerchantToPaymentServices() {
+        creator(7);
+        Organisation merchant = new Organisation();
+        OrganisationProduct kyb = new OrganisationProduct();
+        kyb.setStatus("PENDING");
+        when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(merchant));
+        when(products.findByOrganisationIdAndProduct_CodeAndProductRoleAndDeletedFalse(12L, "psp", "MERCHANT")).thenReturn(Optional.of(kyb));
+        when(people.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L)).thenReturn(List.of());
+        when(documents.findForMerchant(12L, List.of(-1L))).thenReturn(List.of());
+        when(checks.findForMerchant(12L, List.of(-1L), List.of(-1L))).thenReturn(List.of());
+
+        service.decide(12, new KybDecisionRequest(KybDecision.APPROVE, null), actor(8));
+
+        assertThat(merchant.getStatus()).isEqualTo("ACTIVE");
+        verify(merchantSyncService).sendAfterCommit(merchant);
+    }
+
+    @Test
+    void rejectionLeavesTheMerchantPendingAndSendsNothing() {
+        creator(7);
+        OrganisationProduct kyb = new OrganisationProduct();
+        kyb.setStatus("PENDING");
+        when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(new Organisation()));
+        when(products.findByOrganisationIdAndProduct_CodeAndProductRoleAndDeletedFalse(12L, "psp", "MERCHANT")).thenReturn(Optional.of(kyb));
+
+        service.decide(12, new KybDecisionRequest(KybDecision.REJECT, "Documents unreadable"), actor(8));
+
+        verifyNoInteractions(merchantSyncService);
     }
 }
