@@ -123,10 +123,13 @@ class AuditLogServiceTest {
         when(auditLogs.count()).thenReturn(50L);
         when(auditLogs.countByCreatedAtGreaterThanEqual(Instant.parse("2026-12-12T21:00:00Z"))).thenReturn(4L);
         when(auditLogs.countByCreatedAtGreaterThanEqual(Instant.parse("2026-12-06T21:00:00Z"))).thenReturn(20L);
+        AuditLogService.GROUPS.forEach((key, actions) -> when(auditLogs.countByCreatedAtGreaterThanEqualAndActionIn(
+                Instant.parse("2026-12-06T21:00:00Z"), actions)).thenReturn(key.equals("apiClientEvents") ? 3L : 0L));
 
         PagedResponse<AuditLogResponse> page = service.list(query().build());
 
-        assertThat(page.totals()).containsExactly(entry("all", 50L), entry("today", 4L), entry("last7Days", 20L));
+        assertThat(page.totals()).containsOnly(entry("all", 50L), entry("today", 4L), entry("last7Days", 20L),
+                entry("accessChanges", 0L), entry("apiClientEvents", 3L), entry("merchantChanges", 0L));
         verify(accountDirectory, never()).fullNames(any());
     }
 

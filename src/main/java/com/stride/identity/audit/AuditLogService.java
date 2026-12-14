@@ -13,6 +13,7 @@ import com.stride.identity.shared.dto.PagedResponse;
 import com.stride.identity.shared.exception.NotFoundException;
 import jakarta.persistence.criteria.Predicate;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -37,7 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>{@code totals} are over the whole log, not the filtered set, so the stat tiles stay stable
  * while filtering: {@code all}, {@code today} and {@code last7Days}, with days in
- * {@code Africa/Nairobi}.</p>
+ * {@code Africa/Nairobi}, plus seven-day counts of {@code accessChanges}, {@code apiClientEvents} and
+ * {@code merchantChanges}.</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -50,6 +52,16 @@ public class AuditLogService {
             "created_at", "createdAt",
             "action", "action",
             "id", "id");
+
+    /** Totals over the last seven days for the screen's attention cards, keyed as the response sends them. */
+    static final Map<String, List<String>> GROUPS = Map.of(
+            "accessChanges", names(AuditAction.STAFF_CREATED, AuditAction.STAFF_STATUS_CHANGED, AuditAction.STAFF_ROLE_ASSIGNED,
+                    AuditAction.STAFF_ROLE_REMOVED, AuditAction.STAFF_CREDENTIALS_RESET, AuditAction.MERCHANT_USER_ROLES_CHANGED,
+                    AuditAction.MERCHANT_USER_SUSPENDED, AuditAction.MERCHANT_USER_REACTIVATED, AuditAction.MERCHANT_USER_REMOVED),
+            "apiClientEvents", names(AuditAction.API_CLIENT_CREATED, AuditAction.API_CLIENT_CHANGED, AuditAction.API_CLIENT_SECRET_ROTATED,
+                    AuditAction.API_CLIENT_SUSPENDED, AuditAction.API_CLIENT_REACTIVATED, AuditAction.API_CLIENT_REVOKED),
+            "merchantChanges", names(AuditAction.MERCHANT_CREATED, AuditAction.MERCHANT_UPDATED, AuditAction.KYB_APPROVED,
+                    AuditAction.KYB_REJECTED));
 
     private final AuditLogRepository auditLogs;
     private final AccountDirectory accountDirectory;
@@ -81,7 +93,9 @@ public class AuditLogService {
         Map<String, Long> totals = new LinkedHashMap<>();
         totals.put("all", auditLogs.count());
         totals.put("today", auditLogs.countByCreatedAtGreaterThanEqual(today.atStartOfDay(NAIROBI).toInstant()));
-        totals.put("last7Days", auditLogs.countByCreatedAtGreaterThanEqual(today.minusDays(6).atStartOfDay(NAIROBI).toInstant()));
+        Instant weekStart = today.minusDays(6).atStartOfDay(NAIROBI).toInstant();
+        totals.put("last7Days", auditLogs.countByCreatedAtGreaterThanEqual(weekStart));
+        GROUPS.forEach((key, actions) -> totals.put(key, auditLogs.countByCreatedAtGreaterThanEqualAndActionIn(weekStart, actions)));
         return totals;
     }
 
@@ -130,6 +144,10 @@ public class AuditLogService {
                         .createdAt(row.getCreatedAt())
                         .build())
                 .toList();
+    }
+
+    private static List<String> names(final AuditAction... actions) {
+        return Arrays.stream(actions).map(Enum::name).toList();
     }
 
     private static List<Long> distinct(final List<AuditLog> rows, final Function<AuditLog, Long> id) {

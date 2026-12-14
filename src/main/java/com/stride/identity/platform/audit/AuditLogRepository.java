@@ -20,4 +20,6 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long>, JpaSp
             String entityType, Collection<Long> entityIds, String action);
 
     long countByCreatedAtGreaterThanEqual(Instant from);
+
+    long countByCreatedAtGreaterThanEqualAndActionIn(Instant from, Collection<String> actions);
 }

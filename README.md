@@ -147,11 +147,13 @@ MySQL migration scripts under `src/main/resources/db/migration` are retained onl
 source material; Flyway itself is disabled (`spring.flyway.enabled: false`) and isn't even a
 build dependency.
 
-The patch also seeds all 249 ISO 3166-1 countries and territories into
-`dbo.country_catalogue` as stable code and name rows. `dbo.country` remains the operational
-subset: a row there requires a configured currency and phone format and can be offered in
-merchant capture or delivered to Collection and Payout. The catalogue seed is idempotent and
-does not change existing operational country rows.
+`dbo.country` holds the countries Identity offers: a row there requires a configured currency and
+phone format and can be offered in merchant capture or delivered to Collection and Payout.
+
+The patch drops tables nothing reads or writes: `consent`, `customer_product` and
+`person_address` (left over from the old platform), `user_channel_access` (replaced by
+`staff_channel_access`) and `country_catalogue` (a lookup list no code used). It prints each
+table's row count before dropping it, so back up any that still hold rows you want to keep.
 
 ### Back office current user
 
