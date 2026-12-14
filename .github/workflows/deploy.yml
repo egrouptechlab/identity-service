@@ -173,8 +173,10 @@ jobs:
         env:
           ALL_SECRETS: ${{ toJSON(secrets) }}
           ALL_VARS: ${{ toJSON(vars) }}
-          # Override with a PORTAINER_STACK_NAME variable if the stack is named differently.
-          STACK_NAME: ${{ vars.PORTAINER_STACK_NAME || format('stride-identity-service-{0}', inputs.stage) }}
+          # Portainer names the stacks by the full stage name (stride-identity-service-development,
+          # -production), unlike the image tag and container name, which use dev/prod. Override with
+          # a PORTAINER_STACK_NAME variable if a stack is named differently.
+          STACK_NAME: ${{ vars.PORTAINER_STACK_NAME || format('stride-identity-service-{0}', inputs.stage == 'prod' && 'production' || 'development') }}
         run: |
           EXCLUDE='^(github_token|GITHUB_TOKEN|DOCKER_.*|PORTAINER_.*|ACTIONS_.*)$'
 
