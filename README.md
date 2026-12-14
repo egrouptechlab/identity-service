@@ -261,8 +261,10 @@ redeploy with the stack's environment set to that commit's `docker/stack.<stage>
 GitHub Environment's secrets (replacing what the stack had), and waits until the new container
 reports healthy. Each GitHub Environment also needs the deploy plumbing secrets: `DOCKER_USERNAME`,
 `DOCKER_TOKEN`, `PORTAINER_URL_DEVELOPMENT`/`_PRODUCTION` and
-`PORTAINER_API_TOKEN_DEVELOPMENT`/`_PRODUCTION`. The Portainer stack must be a Git stack named
-`stride-identity-service-<stage>` (or set a `PORTAINER_STACK_NAME` variable).
+`PORTAINER_API_TOKEN_DEVELOPMENT`/`_PRODUCTION`. The development Portainer stack must be a Git
+stack named `identity-service-development`; the production stack keeps the name
+`stride-identity-service-production`. Set `PORTAINER_STACK_NAME` in the matching GitHub Environment
+to override either name.
 
 
 ## Central configuration (dev and prod)
