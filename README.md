@@ -2,7 +2,7 @@
 
 The backend for shared customer registration and merchant onboarding: sign-in, merchant capture,
 KYB documents/checks and decision, merchant users, and API-client credentials for Collection and
-Payout. It also serves back office staff management at `/staff` and the role catalogue at
+Payout. It also serves back-office user management at `/users` and the role catalogue at
 `/roles`. The current customer and communication contract is
 [`docs/customer-registration.md`](docs/customer-registration.md); onboarding delivery status is
 [`docs/onboarding-delivery-status.md`](docs/onboarding-delivery-status.md). The schema cheat sheet is
@@ -159,9 +159,9 @@ The back office reads `GET /api/v1/identity/auth/me` with the user's access toke
 the account profile, current global role codes, and permission codes. The dashboard uses these
 grants for navigation and action visibility. An account that still must change its initial
 password has an empty permission list until `POST /identity/auth/change-password` succeeds.
-An administrator can recover another active staff account through
-`POST /api/v1/staff/{id}/reset-credentials` with a reason and the account's `updatedAt` value.
-Identity ends that account's sessions and emails a new temporary password. The staff member
+An administrator can recover another active back-office user through
+`POST /api/v1/users/{id}/reset-credentials` with a reason and the account's `updatedAt` value.
+Identity ends that account's sessions and emails a new temporary password. The user
 must change it when they next sign in.
 
 ### Signed peer grants

@@ -20,7 +20,10 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Confirmed, mandatory RabbitMQ publishing with a timed retry of committed rows. */
+/**
+ * Publishes committed outbox rows to RabbitMQ: right after commit, and again from a timed sweep for
+ * rows still unpublished. A row counts as published only on a positive broker confirm of a routed message.
+ */
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -64,16 +67,16 @@ public class CommunicationOutboxPublisher {
             CorrelationData correlation = new CorrelationData(row.getEventId());
             rabbit.send(exchange, routingKey, new Message(json.writeValueAsBytes(envelope), properties), correlation);
             if (!correlation.getFuture().get(5, TimeUnit.SECONDS).isAck() || correlation.getReturned() != null) {
-                state.failed(row.getId(), "broker did not confirm a routed message");
-                log.warn("Communication request was not confirmed by broker: eventId={}, eventType={}",
+                state.markFailed(row.getId(), "broker did not confirm a routed message");
+                log.warn("[IdentityOutbox][Publish] broker did not confirm a routed message: eventId={}, eventType={}",
                         row.getEventId(), row.getEventType());
                 return;
             }
-            state.confirmed(row.getId());
-            log.debug("Communication request published: eventId={}, eventType={}", row.getEventId(), row.getEventType());
+            state.markPublished(row.getId());
+            log.debug("[IdentityOutbox][Publish] published: eventId={}, eventType={}", row.getEventId(), row.getEventType());
         } catch (Exception error) {
-            state.failed(row.getId(), error.getClass().getSimpleName());
-            log.error("Communication outbox delivery failed: eventId={}, errorType={}",
+            state.markFailed(row.getId(), error.getClass().getSimpleName());
+            log.error("[IdentityOutbox][Publish] delivery failed: eventId={}, errorType={}",
                     row.getEventId(), error.getClass().getSimpleName());
         }
     }

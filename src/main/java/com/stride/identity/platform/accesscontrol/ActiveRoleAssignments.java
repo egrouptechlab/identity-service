@@ -1,10 +1,11 @@
 package com.stride.identity.platform.accesscontrol;
 
 
+import com.stride.identity.platform.account.AccountCodes;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.organisation.OrganisationUserRepository;
 import com.stride.identity.platform.account.UserAccountRepository;
-import com.stride.identity.platform.account.StaffChannelAccessRepository;
+import com.stride.identity.platform.account.UserChannelAccessRepository;
 import com.stride.identity.platform.reference.StatusCodes;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +17,8 @@ import org.springframework.stereotype.Component;
  *
  * <ol>
  *     <li>a user whose account can't sign in, or who must change their password first, holds no roles;</li>
- *     <li>a merchant-scoped role counts only while the user's link to that merchant is {@code ACTIVE}.</li>
+ *     <li>a merchant-scoped role counts only while the user's link to that merchant is {@code ACTIVE};</li>
+ *     <li>a back-office user whose back-office channel access is {@code BLOCKED} holds no roles.</li>
  * </ol>
  */
 @Component
@@ -26,7 +28,7 @@ public class ActiveRoleAssignments {
     private final RoleAssignmentRepository roleAssignmentRepository;
     private final UserAccountRepository userAccountRepository;
     private final OrganisationUserRepository organisationUserRepository;
-    private final StaffChannelAccessRepository channelAccess;
+    private final UserChannelAccessRepository channelAccess;
 
     /** Every live assignment of the user, or none when the account may not use its roles yet. */
     public List<RoleAssignment> forUser(final long userAccountId) {
@@ -37,9 +39,9 @@ public class ActiveRoleAssignments {
     }
 
     private boolean backOfficeAllowed(UserAccount account) {
-        return !"STAFF".equals(account.getUserType()) || channelAccess
-                .findByUserAccountIdAndChannel(account.getId(), "BACK_OFFICE")
-                .map(access -> !"BLOCKED".equals(access.getStatus())).orElse(true);
+        return !AccountCodes.BACK_OFFICE_USER_TYPE.equals(account.getUserType()) || channelAccess
+                .findByUserAccountIdAndChannel(account.getId(), AccountCodes.BACK_OFFICE_CHANNEL)
+                .map(access -> !AccountCodes.CHANNEL_BLOCKED.equals(access.getStatus())).orElse(true);
     }
 
     /** {@code true} while the user's link to the merchant exists and is {@code ACTIVE}. */

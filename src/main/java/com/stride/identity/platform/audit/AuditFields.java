@@ -18,5 +18,8 @@ public class AuditFields {
     public static final String CHECK_ID = "check_id";
     public static final String CLIENT_ID = "client_id";
     public static final String USER_ACCOUNT_ID = "user_account_id";
+    public static final String ROLES = "roles";
+    public static final String JOB_TITLE = "job_title";
+    public static final String REASON = "reason";
 
 }

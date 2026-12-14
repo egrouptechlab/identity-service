@@ -39,13 +39,9 @@ public class AccountDirectory {
         found.forEach(account -> {
             Person person = persons.get(account.getPersonId());
             if (person != null) {
-                names.put(account.getId(), fullName(person));
+                names.put(account.getId(), person.fullName());
             }
         });
         return names;
-    }
-
-    public static String fullName(final Person person) {
-        return person.getFirstName() + " " + person.getLastName();
     }
 }

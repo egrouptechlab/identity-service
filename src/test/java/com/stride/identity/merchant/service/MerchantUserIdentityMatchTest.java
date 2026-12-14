@@ -31,12 +31,14 @@ class MerchantUserIdentityMatchTest {
         existing.setEmail("existing@example.com");
         when(people.findFirstByPhoneNumberAndDeletedFalse("254700000000")).thenReturn(Optional.of(existing));
         var service = new MerchantUserService(mock(MerchantLookup.class), people,
+                new com.stride.identity.platform.person.PersonService(people, new com.stride.identity.platform.person.PersonMapper()),
                 mock(UserAccountRepository.class), mock(OrganisationUserRepository.class),
                 mock(OrganisationPersonRepository.class), roles, mock(RoleAssignmentRepository.class),
                 mock(org.springframework.security.crypto.password.PasswordEncoder.class),
                 mock(MerchantUserCredentialsNotifier.class), mock(AuditWriter.class), Clock.systemUTC(),
                 mock(AccountSessionControl.class), new MerchantUserMapper(), mock(com.stride.identity.platform.account.AccountLockoutReader.class),
-                mock(com.stride.identity.platform.audit.AuditLogRepository.class));
+                mock(com.stride.identity.platform.audit.AuditCreations.class),
+                mock(com.stride.identity.platform.account.AccountDirectory.class));
         var request = MerchantUserCreateRequest.builder().firstName("Other").lastName("User").email("other@example.com").phoneNumber("254700000000").roles(List.of("MERCHANT_VIEWER")).build();
 
         assertThatThrownBy(() -> service.create(12L, request, null))

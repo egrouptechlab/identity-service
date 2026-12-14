@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
+import org.springframework.util.StringUtils;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,8 +72,7 @@ public class AuditLogService {
     public AuditLogOptionsResponse options() {
         return AuditLogOptionsResponse.builder()
                 .actions(Arrays.stream(AuditAction.values()).map(Enum::name).sorted().toList())
-                .entityTypes(List.of(AuditEntityType.COUNTRY, AuditEntityType.CURRENCY, AuditEntityType.ORGANISATION,
-                        AuditEntityType.ORGANISATION_USER, AuditEntityType.USER_ACCOUNT))
+                .entityTypes(AuditEntityType.ALL)
                 .build();
     }
 
@@ -91,8 +91,8 @@ public class AuditLogService {
             if (filter.getUserAccountId() != null) conditions.add(criteria.equal(row.get("userAccountId"), filter.getUserAccountId()));
             if (filter.getApiClientId() != null) conditions.add(criteria.equal(row.get("apiClientId"), filter.getApiClientId()));
             if (filter.getOrganisationId() != null) conditions.add(criteria.equal(row.get("organisationId"), filter.getOrganisationId()));
-            if (hasText(filter.getAction())) conditions.add(criteria.equal(row.get("action"), filter.getAction().trim()));
-            if (hasText(filter.getEntityType())) conditions.add(criteria.equal(row.get("entityType"), filter.getEntityType().trim()));
+            if (StringUtils.hasText(filter.getAction())) conditions.add(criteria.equal(row.get("action"), filter.getAction().trim()));
+            if (StringUtils.hasText(filter.getEntityType())) conditions.add(criteria.equal(row.get("entityType"), filter.getEntityType().trim()));
             if (filter.getEntityId() != null) conditions.add(criteria.equal(row.get("entityId"), filter.getEntityId()));
             if (filter.getFrom() != null) conditions.add(criteria.greaterThanOrEqualTo(row.get("createdAt"), filter.getFrom()));
             if (filter.getTo() != null) conditions.add(criteria.lessThan(row.get("createdAt"), filter.getTo()));
@@ -138,9 +138,5 @@ public class AuditLogService {
 
     private static String lookup(final Map<Long, String> names, final Long id) {
         return id == null ? null : names.get(id);
-    }
-
-    private static boolean hasText(final String value) {
-        return value != null && !value.isBlank();
     }
 }

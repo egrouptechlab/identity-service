@@ -81,8 +81,10 @@ class ClientCredentialServiceTest {
 
         assertThat(service.exchange(new ClientCredentialsRequest(client.getClientId(), "secret")))
                 .isEqualTo(token);
-        assertThat(client.getLastUsedAt()).isEqualTo(NOW);
-        verify(clients).save(client);
+        verify(clients).markUsed(9L, NOW);
+        // A full-row save would write back the status read before the exchange and undo a concurrent suspension.
+        verify(clients, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
+        assertThat(client.getLastUsedAt()).isNull();
     }
 
     @Test

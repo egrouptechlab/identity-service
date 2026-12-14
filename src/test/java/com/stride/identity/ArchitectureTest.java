@@ -12,13 +12,11 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
  * The dependency rule, checked on every build so the structure can't drift:
  *
  * <pre>
- *   auth ─┐
- *         ├─▶ platform ─▶ shared
- *   merchant ┘
+ *   auth, merchant, user, audit, reference ─▶ platform ─▶ shared
  * </pre>
  *
- * Feature modules ({@code auth}, {@code merchant}) never depend on each other; {@code platform}
- * never depends on a feature module; {@code shared} depends on nothing in this service.
+ * Feature modules never depend on each other; {@code platform} never depends on a feature module;
+ * {@code shared} depends on nothing in this service.
  */
 @AnalyzeClasses(packages = "com.stride.identity", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
@@ -27,15 +25,19 @@ class ArchitectureTest {
     private static final String MERCHANT = "com.stride.identity.merchant..";
     private static final String PLATFORM = "com.stride.identity.platform..";
     private static final String SHARED = "com.stride.identity.shared..";
+    private static final String USER = "com.stride.identity.user..";
+    private static final String AUDIT = "com.stride.identity.audit..";
+    private static final String REFERENCE = "com.stride.identity.reference..";
+    private static final String[] FEATURES = {AUTH, MERCHANT, USER, AUDIT, REFERENCE};
 
     @ArchTest
     static final ArchRule sharedDependsOnNoModule = noClasses().that().resideInAPackage(SHARED)
-            .should().dependOnClassesThat().resideInAnyPackage(AUTH, MERCHANT, PLATFORM)
+            .should().dependOnClassesThat().resideInAnyPackage(AUTH, MERCHANT, USER, AUDIT, REFERENCE, PLATFORM)
             .because("shared is technical plumbing that knows nothing about the business");
 
     @ArchTest
     static final ArchRule platformDependsOnNoFeature = noClasses().that().resideInAPackage(PLATFORM)
-            .should().dependOnClassesThat().resideInAnyPackage(AUTH, MERCHANT)
+            .should().dependOnClassesThat().resideInAnyPackage(FEATURES)
             .because("platform capabilities are used by features, never the other way round");
 
     @ArchTest
@@ -47,6 +49,12 @@ class ArchitectureTest {
     static final ArchRule merchantDoesNotDependOnAuth = noClasses().that().resideInAPackage(MERCHANT)
             .should().dependOnClassesThat().resideInAPackage(AUTH)
             .because("feature modules talk through platform, never to each other (see AccountSessionControl)");
+
+    @ArchTest
+    static final ArchRule featureModulesAreIndependent = slices()
+            .matching("com.stride.identity.(auth|merchant|user|audit|reference)..").namingSlices("$1")
+            .should().notDependOnEachOther()
+            .because("feature modules talk through platform, never to each other");
 
     @ArchTest
     static final ArchRule platformCapabilitiesHaveNoCycles = slices().matching("com.stride.identity.platform.(*)..")

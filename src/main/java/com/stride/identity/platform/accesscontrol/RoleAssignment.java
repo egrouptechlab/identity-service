@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Role assignment, scoped to a merchant when organisationId is present (migration V4).
+ * Role assignment: global when organisationId is null (back-office users), otherwise scoped to that merchant.
  */
 @Entity
 @Table(name = "role_assignment")

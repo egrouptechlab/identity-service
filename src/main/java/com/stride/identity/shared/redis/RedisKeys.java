@@ -16,6 +16,7 @@ import lombok.experimental.UtilityClass;
  *   <tr><td>{@code central-auth:refresh-lock:<hash(refreshToken)>}</td><td>the rotating request's lock-owner id</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:spent:<hash(refreshToken)>}</td><td>the user id, so a reused token can revoke their sessions</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:user-families:<userAccountId>}</td><td>a set of the user's live family ids</td><td>auth</td></tr>
+ *   <tr><td>{@code central-auth:client-families:<apiClientId>}</td><td>a set of the API client's live family ids</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:signin-failures:<subject>}</td><td>a failed-sign-in counter</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:signin-lock:<subject>}</td><td>marker: sign-in is locked for this subject</td><td>auth</td></tr>
  * </table>

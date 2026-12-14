@@ -27,7 +27,7 @@ the same columns.
 | --- | --- | --- | --- |
 | `GET /audit-logs` | none | `user_account_id`, `api_client_id`, `organisation_id`, `action`, `entity_type`, `entity_id` | `created_at` (default desc), `action`, `id` |
 | `GET /merchants` | trading name, registration number | `stage`, `kyb_status`, `country_code`, `status`, `feature` | `created_at` (default desc), `trading_name`, `stage` |
-| `GET /staff` | username | `status` | `updated_at` (default desc), `created_at`, `username`, `status` |
+| `GET /users` | username | `status` | `updated_at` (default desc), `created_at`, `username`, `status` |
 | `GET /merchants/{id}/users` | username | `status` | `created_at` (default asc), `updated_at`, `status` |
 | `GET /merchants/{id}/api-clients` | name, client id | `status`, `environment` | `created_at` (default desc), `name`, `status` |
 
@@ -56,16 +56,20 @@ The portal's staff screen still sends `role_code` and sorts by `name`; neither i
 
 ### Dashboard user management
 
-Identity serves merchant users at `/merchants/{merchantId}/users` and staff users at `/staff`.
+Identity serves merchant users at `/merchants/{merchantId}/users` and back-office users at `/users`
+(formerly `/staff`; the stored values `user_type = 'STAFF'`, `psp.staff.manage`, `STAFF_*` audit
+actions and the `STAFF` role audience are unchanged).
 `GET /roles` returns the role catalogue with `STAFF` or `MERCHANT` audience and permission codes.
-Staff routes require `psp.staff.manage`; merchant user writes accept either the staff
-`psp.merchant.edit` permission or the merchant-scoped `merchant.user.manage` permission.
+`/users` routes require `psp.staff.manage`; merchant user writes accept either the back-office
+`psp.merchant.edit` permission or the merchant-scoped `merchant.user.manage` permission. Resending
+credentials, unlocking or forcing a password change on an account that also belongs to another
+merchant needs `psp.merchant.edit`: a merchant's own admin gets 403.
 The manual SQL Server patch seeds `STAFF_ADMIN` and `MERCHANT_ADMIN` grants, but an initial staff
 administrator still needs a global `STAFF_ADMIN` role assignment in the target database.
 
-Staff account creation activates the account, sets `passwordChangeRequired=true`, and emails
+Back-office user creation activates the account, sets `passwordChangeRequired=true`, and emails
 the username and a generated initial password. The user must change it at first sign-in.
-Staff status, roles, and back office channel changes revoke sessions during the write. Merchant user
+Back-office user status, roles, and channel changes revoke sessions during the write. Merchant user
 role/status updates require the current `updatedAt` from the list response, and every write
 returns a JSON envelope, including removal.
 The dashboard currently assumes pending accounts and an `invited_by` field. When it is wired to

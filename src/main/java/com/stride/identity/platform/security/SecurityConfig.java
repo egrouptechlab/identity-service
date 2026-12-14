@@ -12,7 +12,6 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -22,7 +21,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 /**
  * Authentication and authorization: one stateless chain per route prefix ({@code /merchants/**},
- * {@code /identity/**}, {@code /staff/**}, {@code /roles}, {@code /audit-logs/**}), each
+ * {@code /identity/**}, {@code /users/**}, {@code /roles}, {@code /audit-logs/**}), each
  * authenticating with {@link HeaderAuthFilter}. A new prefix needs its own chain, or its routes
  * reach the controller unauthenticated.
  *
@@ -31,13 +30,12 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  * route-to-permission map.</p>
  */
 @Configuration
-@Component
 @EnableMethodSecurity
 public class SecurityConfig {
 
     private static final String ONBOARDING_ROUTES = "/merchants/**";
     private static final String IDENTITY_ROUTES = "/identity/**";
-    private static final String STAFF_ROUTES = "/staff/**";
+    private static final String USER_ROUTES = "/users/**";
     private static final String ROLE_ROUTES = "/roles";
     private static final String AUDIT_ROUTES = "/audit-logs/**";
     private static final String[] PUBLIC_ONBOARDING_ROUTES = {};
@@ -71,11 +69,12 @@ public class SecurityConfig {
         return buildChain(httpSecurity, IDENTITY_ROUTES, PUBLIC_IDENTITY_ROUTES, headerAuthFilter, objectMapper);
     }
 
+    /** {@code /users/**}: back-office user management; every route needs a session and {@code psp.staff.manage}. */
     @Bean
     @Order(3)
-    public SecurityFilterChain staffFilterChain(final HttpSecurity httpSecurity, final HeaderAuthFilter headerAuthFilter,
-                                                final ObjectMapper objectMapper) throws Exception {
-        return buildChain(httpSecurity, STAFF_ROUTES, new String[0], headerAuthFilter, objectMapper);
+    public SecurityFilterChain userFilterChain(final HttpSecurity httpSecurity, final HeaderAuthFilter headerAuthFilter,
+                                               final ObjectMapper objectMapper) throws Exception {
+        return buildChain(httpSecurity, USER_ROUTES, new String[0], headerAuthFilter, objectMapper);
     }
 
     @Bean

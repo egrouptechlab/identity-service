@@ -10,7 +10,17 @@ import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
 import com.stride.identity.platform.accesscontrol.RoleRepository;
 import com.stride.identity.platform.audit.AuditWriter;
-import com.stride.identity.platform.audit.AuditLogRepository;
+import com.stride.identity.platform.audit.AuditAction;
+import com.stride.identity.platform.audit.AuditCreations;
+import com.stride.identity.platform.audit.AuditEntityType;
+import com.stride.identity.platform.audit.AuditEntry;
+import com.stride.identity.platform.account.AccountDirectory;
+import com.stride.identity.platform.accesscontrol.RoleAssignment;
+import com.stride.identity.platform.person.PersonMapper;
+import com.stride.identity.platform.person.PersonService;
+import com.stride.identity.shared.exception.ForbiddenException;
+import java.util.ArrayList;
+import java.util.Map;
 import com.stride.identity.platform.account.AccountLockoutReader;
 import com.stride.identity.platform.organisation.OrganisationPerson;
 import com.stride.identity.platform.organisation.OrganisationPersonRepository;
@@ -42,6 +52,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -62,18 +73,41 @@ class MerchantUserServiceTest {
     @Mock AuditWriter auditWriter;
     @Mock AccountSessionControl accountSessions;
     @Mock AccountLockoutReader signInLockout;
-    @Mock AuditLogRepository auditLogs;
+    @Mock AuditCreations auditCreations;
+    @Mock AccountDirectory accountDirectory;
 
     MerchantUserService service;
     final AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 1L, "family");
 
     @BeforeEach void setup() {
-        service = new MerchantUserService(merchantLookup, personRepository, userAccountRepository, organisationUserRepository,
+        service = new MerchantUserService(merchantLookup, personRepository, new PersonService(personRepository, new PersonMapper()),
+                userAccountRepository, organisationUserRepository,
                 organisationPersonRepository, roleRepository, roleAssignmentRepository, passwordEncoder, credentialsNotifier,
                 auditWriter, Clock.fixed(Instant.parse("2026-12-10T08:00:00Z"), ZoneOffset.UTC), accountSessions,
-                new MerchantUserMapper(), signInLockout, auditLogs);
-        org.mockito.Mockito.lenient().when(auditLogs.findFirstByEntityTypeAndEntityIdAndActionOrderByCreatedAtAscIdAsc(
-                anyString(), anyLong(), anyString())).thenReturn(Optional.empty());
+                new MerchantUserMapper(), signInLockout, auditCreations, accountDirectory);
+        // Responses load a page's accounts, people and roles in batch; answer those from the per-row stubs each test sets.
+        lenient().when(userAccountRepository.findAllById(any())).thenAnswer(call -> {
+            List<UserAccount> found = new ArrayList<>();
+            for (Long id : call.<Iterable<Long>>getArgument(0)) userAccountRepository.findById(id).ifPresent(found::add);
+            return found;
+        });
+        lenient().when(personRepository.findAllById(any())).thenAnswer(call -> {
+            List<Person> found = new ArrayList<>();
+            for (Long id : call.<Iterable<Long>>getArgument(0)) personRepository.findByIdAndDeletedFalse(id).ifPresent(found::add);
+            return found;
+        });
+        lenient().when(roleAssignmentRepository.findByUserAccountIdInAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(any(), anyLong()))
+                .thenAnswer(call -> {
+                    List<RoleAssignment> found = new ArrayList<>();
+                    for (Long id : call.<Iterable<Long>>getArgument(0)) {
+                        roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(id, call.getArgument(1))
+                                .forEach(assignment -> {
+                                    assignment.setUserAccountId(id);
+                                    found.add(assignment);
+                                });
+                    }
+                    return found;
+                });
     }
 
     @Test void createActivatesTheNewAccountImmediatelyWithAGeneratedPasswordAndNotifiesByEmail() {
@@ -228,7 +262,7 @@ class MerchantUserServiceTest {
         when(roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(99L, 12L))
                 .thenReturn(List.of());
 
-        service.resendCredentials(12L, 5L, actor);
+        service.resendCredentials(12L, 5L, actor, false);
 
         assertThat(account.getPasswordHash()).isEqualTo("new-hash");
         assertThat(account.isPasswordChangeRequired()).isTrue();
@@ -243,7 +277,7 @@ class MerchantUserServiceTest {
         link.setStatus(StatusCodes.SUSPENDED);
         when(organisationUserRepository.findByIdAndOrganisationIdAndDeletedFalse(5L, 12L)).thenReturn(Optional.of(link));
 
-        assertThatThrownBy(() -> service.resendCredentials(12L, 5L, actor))
+        assertThatThrownBy(() -> service.resendCredentials(12L, 5L, actor, false))
                 .isInstanceOf(ValidationException.class);
         verifyNoInteractions(passwordEncoder, credentialsNotifier, accountSessions);
     }
@@ -350,10 +384,111 @@ class MerchantUserServiceTest {
 
         service.list(12L);
 
-        verify(auditLogs).findByEntityTypeAndEntityIdInAndActionOrderByCreatedAtAscIdAsc(
-                com.stride.identity.platform.audit.AuditEntityType.ORGANISATION_USER, List.of(5L, 6L), "MERCHANT_USER_CREATED");
-        verify(auditLogs, never()).findFirstByEntityTypeAndEntityIdAndActionOrderByCreatedAtAscIdAsc(anyString(), anyLong(), anyString());
+        verify(auditCreations).firstByEntity(AuditEntityType.ORGANISATION_USER, List.of(5L, 6L), AuditAction.MERCHANT_USER_CREATED);
         verify(organisationPersonRepository).findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L);
+        verify(roleAssignmentRepository).findByUserAccountIdInAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(List.of(99L, 100L), 12L);
+    }
+
+    @Test void aMerchantAdminCannotResetTheSignInOfAnAccountSharedWithAnotherMerchant() {
+        OrganisationUser link = activeLink();
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account(99L)));
+        when(organisationUserRepository.countByUserAccountIdAndDeletedFalse(99L)).thenReturn(2L);
+
+        assertThatThrownBy(() -> service.resendCredentials(12L, link.getId(), actor, false))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.unlock(12L, link.getId(), actor, false))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.requirePasswordChange(12L, link.getId(), actor, false))
+                .isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(passwordEncoder, credentialsNotifier, accountSessions, auditWriter);
+    }
+
+    @Test void platformStaffCanUnlockAnAccountSharedWithAnotherMerchant() {
+        OrganisationUser link = activeLink();
+        UserAccount account = account(99L);
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account));
+        when(personRepository.findByIdAndDeletedFalse(7L)).thenReturn(Optional.of(person(7L)));
+        when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L)).thenReturn(List.of());
+
+        service.unlock(12L, link.getId(), actor, true);
+
+        verify(accountSessions).clearSignInLockout(99L, "ann@example.com");
+        verify(organisationUserRepository, never()).countByUserAccountIdAndDeletedFalse(anyLong());
+    }
+
+    @Test void aJobTitleOnlyEditIsAuditedAsAnUpdateAndKeepsSessions() {
+        OrganisationUser link = activeLink();
+        link.setJobTitle("Clerk");
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account(99L)));
+        when(personRepository.findByIdAndDeletedFalse(7L)).thenReturn(Optional.of(person(7L)));
+        when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L)).thenReturn(List.of());
+
+        service.update(12L, 5L, new MerchantUserUpdateRequest(null, " Finance Lead ", link.getUpdatedAt()), actor);
+
+        AuditEntry entry = recordedAudit();
+        assertThat(entry.getAction()).isEqualTo(AuditAction.MERCHANT_USER_UPDATED);
+        assertThat(entry.getOldValues()).isEqualTo(Map.of("job_title", "Clerk"));
+        assertThat(entry.getNewValues()).isEqualTo(Map.of("job_title", "Finance Lead", "user_account_id", 99L));
+        verifyNoInteractions(accountSessions);
+    }
+
+    @Test void aRoleChangeAuditsTheRolesBeforeAndAfter() {
+        OrganisationUser link = activeLink();
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account(99L)));
+        when(personRepository.findByIdAndDeletedFalse(7L)).thenReturn(Optional.of(person(7L)));
+        when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L)).thenReturn(List.of());
+        Role admin = mock(Role.class);
+        when(admin.getCode()).thenReturn("MERCHANT_ADMIN");
+        when(roleRepository.findByCodeInAndDeletedFalse(List.of("MERCHANT_ADMIN"))).thenReturn(List.of(admin));
+        Role viewer = mock(Role.class);
+        when(viewer.getCode()).thenReturn("MERCHANT_VIEWER");
+        RoleAssignment current = new RoleAssignment();
+        current.setRole(viewer);
+        when(roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(99L, 12L))
+                .thenReturn(List.of(current));
+
+        service.update(12L, 5L, new MerchantUserUpdateRequest(List.of("MERCHANT_ADMIN"), null, link.getUpdatedAt()), actor);
+
+        AuditEntry entry = recordedAudit();
+        assertThat(entry.getAction()).isEqualTo(AuditAction.MERCHANT_USER_ROLES_CHANGED);
+        assertThat(entry.getOldValues()).isEqualTo(Map.of("roles", List.of("MERCHANT_VIEWER")));
+        assertThat(entry.getNewValues()).isEqualTo(Map.of("roles", List.of("MERCHANT_ADMIN"), "user_account_id", 99L));
+        verify(accountSessions).endAllSessions(99L);
+    }
+
+    private OrganisationUser activeLink() {
+        OrganisationUser link = new OrganisationUser();
+        link.setId(5L);
+        link.setOrganisationId(12L);
+        link.setUserAccountId(99L);
+        link.setStatus(StatusCodes.ACTIVE);
+        link.setUpdatedAt(Instant.parse("2026-12-09T08:00:00Z"));
+        when(organisationUserRepository.findByIdAndOrganisationIdAndDeletedFalse(5L, 12L)).thenReturn(Optional.of(link));
+        return link;
+    }
+
+    private static UserAccount account(long id) {
+        UserAccount account = new UserAccount();
+        account.setId(id);
+        account.setUsername("ann@example.com");
+        account.setPersonId(7L);
+        account.setStatus(StatusCodes.ACTIVE);
+        return account;
+    }
+
+    private static Person person(long id) {
+        Person person = new Person();
+        person.setId(id);
+        person.setFirstName("Ann");
+        person.setLastName("Otieno");
+        person.setEmail("ann@example.com");
+        return person;
+    }
+
+    private AuditEntry recordedAudit() {
+        ArgumentCaptor<AuditEntry> entry = ArgumentCaptor.forClass(AuditEntry.class);
+        verify(auditWriter).record(entry.capture());
+        return entry.getValue();
     }
 
     @Test void listRefusesAnUnindexedSortBeforeQuerying() {

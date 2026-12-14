@@ -8,7 +8,6 @@ import com.stride.identity.platform.reference.CountryRepository;
 import com.stride.identity.platform.organisation.OrganisationRepository;
 import com.stride.identity.platform.audit.AuditAction;
 import com.stride.identity.platform.audit.AuditWriter;
-import com.stride.identity.platform.audit.Auditable;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.platform.audit.AuditEntry;
 import com.stride.identity.shared.dto.FieldErrorDto;
@@ -80,7 +79,6 @@ public class MerchantUpdateService {
     private final AuditWriter auditWriter;
     private final Clock clock;
 
-    @Auditable
     @Transactional
     public MerchantProfileResponse update(final long merchantId, final ObjectNode body, final AccessSession actor) {
         requireOnlyEditableFields(body);

@@ -26,7 +26,7 @@ public class MerchantProfileResponse {
     private final List<Document> documents;
     private final List<Check> checks;
 
-    /** A staff member who did something to the merchant, and when. */
+    /** A back-office user who did something to the merchant, and when. */
     @Value
     @Builder
     public static class Actor {

@@ -25,4 +25,7 @@ public interface OrganisationUserRepository extends JpaRepository<OrganisationUs
     List<com.stride.identity.shared.dto.StatusCount> countByStatus(Long organisationId);
     Optional<OrganisationUser> findByOrganisationIdAndUserAccountIdAndDeletedFalse(Long organisationId, Long userAccountId);
     Optional<OrganisationUser> findByIdAndOrganisationIdAndDeletedFalse(Long id, Long organisationId);
+
+    /** How many merchants the account currently belongs to. */
+    long countByUserAccountIdAndDeletedFalse(Long userAccountId);
 }

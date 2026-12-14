@@ -18,6 +18,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -84,21 +85,28 @@ public class MerchantUserController {
     @PostMapping("/{linkId}/unlock")
     @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
     public ResponseEntity<?> unlock(@PathVariable final long merchantId, @PathVariable final long linkId,
-                                    @AuthenticationPrincipal final AccessSession actor) {
-        return ApiResponses.ok(merchantUserService.unlock(merchantId, linkId, actor));
+                                    @AuthenticationPrincipal final AccessSession actor, final Authentication authentication) {
+        return ApiResponses.ok(merchantUserService.unlock(merchantId, linkId, actor, mayChangeSharedAccount(authentication)));
     }
 
     @PostMapping("/{linkId}/resend-credentials")
     @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
     public ResponseEntity<?> resendCredentials(@PathVariable final long merchantId,
-                            @PathVariable final long linkId, @AuthenticationPrincipal final AccessSession actor) {
-        return ApiResponses.ok(merchantUserService.resendCredentials(merchantId, linkId, actor));
+                            @PathVariable final long linkId, @AuthenticationPrincipal final AccessSession actor,
+                            final Authentication authentication) {
+        return ApiResponses.ok(merchantUserService.resendCredentials(merchantId, linkId, actor, mayChangeSharedAccount(authentication)));
     }
 
     @PostMapping("/{linkId}/password-change")
     @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
     public ResponseEntity<?> requirePasswordChange(@PathVariable final long merchantId, @PathVariable final long linkId,
-                                                   @AuthenticationPrincipal final AccessSession actor) {
-        return ApiResponses.ok(merchantUserService.requirePasswordChange(merchantId, linkId, actor));
+                                                   @AuthenticationPrincipal final AccessSession actor,
+                                                   final Authentication authentication) {
+        return ApiResponses.ok(merchantUserService.requirePasswordChange(merchantId, linkId, actor, mayChangeSharedAccount(authentication)));
+    }
+
+    /** Only back-office users with {@code psp.merchant.edit} may change the sign-in of an account shared with other merchants. */
+    private static boolean mayChangeSharedAccount(final Authentication authentication) {
+        return Permissions.granted(authentication, Permissions.MERCHANT_EDIT);
     }
 }

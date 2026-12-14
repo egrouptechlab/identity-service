@@ -1,0 +1,270 @@
+package com.stride.identity.user;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.stride.identity.platform.accesscontrol.Permission;
+import com.stride.identity.platform.accesscontrol.Role;
+import com.stride.identity.platform.accesscontrol.RoleAssignment;
+import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
+import com.stride.identity.platform.accesscontrol.RoleRepository;
+import com.stride.identity.platform.account.AccountDirectory;
+import com.stride.identity.platform.account.AccountLockoutReader;
+import com.stride.identity.platform.account.AccountSessionControl;
+import com.stride.identity.platform.account.UserAccount;
+import com.stride.identity.platform.account.UserAccountRepository;
+import com.stride.identity.platform.account.UserChannelAccessRepository;
+import com.stride.identity.platform.audit.AuditAction;
+import com.stride.identity.platform.audit.AuditCreations;
+import com.stride.identity.platform.audit.AuditEntry;
+import com.stride.identity.platform.audit.AuditLog;
+import com.stride.identity.platform.audit.AuditWriter;
+import com.stride.identity.platform.notification.CommunicationOutboxWriter;
+import com.stride.identity.platform.person.Person;
+import com.stride.identity.platform.person.PersonMapper;
+import com.stride.identity.platform.person.PersonRepository;
+import com.stride.identity.platform.person.PersonService;
+import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.shared.dto.StatusCount;
+import com.stride.identity.shared.exception.ForbiddenException;
+import com.stride.identity.shared.exception.ValidationException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+class UserServiceTest {
+    private static final Instant LOADED = Instant.parse("2026-12-12T08:00:00Z");
+    private final AccessSession admin = new AccessSession(AccessSession.PrincipalType.USER, 1L, "family");
+
+    private UserAccountRepository accounts;
+    private PersonRepository people;
+    private RoleRepository roles;
+    private RoleAssignmentRepository assignments;
+    private CommunicationOutboxWriter communication;
+    private PasswordEncoder passwords;
+    private AuditWriter audit;
+    private AccountLockoutReader lockout;
+    private AuditCreations creations;
+    private AccountDirectory directory;
+    private UserService users;
+
+    @BeforeEach
+    void setUp() {
+        accounts = mock(UserAccountRepository.class);
+        people = mock(PersonRepository.class);
+        roles = mock(RoleRepository.class);
+        assignments = mock(RoleAssignmentRepository.class);
+        communication = mock(CommunicationOutboxWriter.class);
+        passwords = mock(PasswordEncoder.class);
+        audit = mock(AuditWriter.class);
+        lockout = mock(AccountLockoutReader.class);
+        creations = mock(AuditCreations.class);
+        directory = mock(AccountDirectory.class);
+        users = new UserService(accounts, people, new PersonService(people, new PersonMapper()), roles, assignments,
+                mock(UserChannelAccessRepository.class), mock(AccountSessionControl.class), communication, passwords, audit,
+                Clock.systemUTC(), lockout, creations, directory);
+    }
+
+    @Test
+    void createStoresAnActiveAccountAndEmailsItsTemporaryPassword() {
+        when(accounts.findByUsername("ann.admin")).thenReturn(Optional.empty());
+        when(people.findFirstByPhoneNumberAndDeletedFalse("254700000000")).thenReturn(Optional.empty());
+        when(people.findFirstByEmailAndDeletedFalse("ann@example.com")).thenReturn(Optional.empty());
+        when(people.saveAndFlush(any())).thenAnswer(call -> {
+            Person person = call.getArgument(0);
+            person.setId(5L);
+            return person;
+        });
+        when(accounts.findByUserTypeAndPersonId("STAFF", 5L)).thenReturn(Optional.empty());
+        when(passwords.encode(anyString())).thenReturn("bcrypt-hash");
+        when(accounts.saveAndFlush(any())).thenAnswer(call -> {
+            UserAccount account = call.getArgument(0);
+            account.setId(8L);
+            return account;
+        });
+        when(people.findAllById(List.of(5L))).thenReturn(List.of(person(5L, "Ann")));
+
+        UserResponse result = users.create(UserCreateRequest.builder().firstName("Ann").middleName(" Wanjiru ").lastName("Admin")
+                .username("Ann.Admin").email("Ann@Example.com").phoneNumber("254700000000").build(), admin);
+
+        assertThat(result.getStatus()).isEqualTo("ACTIVE");
+        assertThat(result.getUsername()).isEqualTo("ann.admin");
+        verify(communication).requestEmail(startsWith("staff-credentials:8"), eq("ann@example.com"), contains("initial password"));
+        ArgumentCaptor<Person> saved = ArgumentCaptor.forClass(Person.class);
+        verify(people).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getMiddleName()).isEqualTo("Wanjiru");
+        assertThat(auditOf(AuditAction.STAFF_CREATED).getNewValues()).isEqualTo(Map.of("username", "ann.admin", "status", "ACTIVE"));
+    }
+
+    @Test
+    void createRefusesAPhoneNumberThatBelongsToAnotherPerson() {
+        when(accounts.findByUsername("ann.admin")).thenReturn(Optional.empty());
+        when(people.findFirstByEmailAndDeletedFalse("ann@example.com")).thenReturn(Optional.empty());
+        when(people.findFirstByPhoneNumberAndDeletedFalse("254700000000")).thenReturn(Optional.of(person(99L, "Other")));
+
+        assertThatThrownBy(() -> users.create(UserCreateRequest.builder().firstName("Ann").lastName("Admin")
+                .username("ann.admin").email("ann@example.com").phoneNumber("254700000000").build(), admin))
+                .isInstanceOf(ValidationException.class)
+                .hasMessageContaining("Phone number belongs to another person");
+        verify(accounts, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void usersCannotSuspendTheirOwnAccount() {
+        UserAccount account = account(1L, 5L, "me", false);
+        when(accounts.findById(1L)).thenReturn(Optional.of(account));
+
+        assertThatThrownBy(() -> users.changeStatus(1L,
+                UserStatusRequest.builder().status("SUSPENDED").reason("Security review").updatedAt(account.getUpdatedAt()).build(), admin))
+                .isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    void updateRefusesAnEmailThatBelongsToAnotherPerson() {
+        UserAccount account = account(8L, 5L, "ann", false);
+        when(accounts.findById(8L)).thenReturn(Optional.of(account));
+        when(people.findByIdAndDeletedFalse(5L)).thenReturn(Optional.of(person(5L, "Ann")));
+        when(people.findFirstByEmailAndDeletedFalse("ben@example.com")).thenReturn(Optional.of(person(6L, "Ben")));
+
+        assertThatThrownBy(() -> users.update(8L, UserUpdateRequest.builder().email("Ben@Example.com")
+                .updatedAt(account.getUpdatedAt()).build(), admin))
+                .isInstanceOf(ValidationException.class)
+                .hasMessageContaining("Email belongs to another person");
+        verify(people, never()).save(any());
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void statusChangeAuditsThePreviousAndNewStatusWithTheReason() {
+        UserAccount account = account(8L, 5L, "ann", false);
+        when(accounts.findById(8L)).thenReturn(Optional.of(account));
+        when(people.findAllById(List.of(5L))).thenReturn(List.of(person(5L, "Ann")));
+
+        users.changeStatus(8L, UserStatusRequest.builder().status("SUSPENDED").reason("Left the company")
+                .updatedAt(LOADED).build(), admin);
+
+        AuditEntry entry = auditOf(AuditAction.STAFF_STATUS_CHANGED);
+        assertThat(entry.getOldValues()).isEqualTo(Map.of("status", "ACTIVE"));
+        assertThat(entry.getNewValues()).isEqualTo(Map.of("status", "SUSPENDED", "reason", "Left the company"));
+        assertThat(entry.getUserAccountId()).isEqualTo(1L);
+        assertThat(account.getUpdatedAt()).isAfter(LOADED);
+    }
+
+    @Test
+    void roleAssignmentAuditsTheRoleCode() {
+        UserAccount account = account(8L, 5L, "ann", false);
+        when(accounts.findById(8L)).thenReturn(Optional.of(account));
+        Role role = mock(Role.class);
+        when(role.getCode()).thenReturn("KYB_REVIEWER");
+        when(roles.findByCodeAndDeletedFalse("KYB_REVIEWER")).thenReturn(Optional.of(role));
+        when(people.findAllById(List.of(5L))).thenReturn(List.of(person(5L, "Ann")));
+
+        users.assignRole(8L, "KYB_REVIEWER", admin);
+
+        assertThat(auditOf(AuditAction.STAFF_ROLE_ASSIGNED).getNewValues()).isEqualTo(Map.of("roleCode", "KYB_REVIEWER"));
+    }
+
+    @Test
+    void listShowsLockoutPasswordStateCreatorAndPermissionsForOnePageInBatchQueries() {
+        UserAccount locked = account(8L, 5L, "ann.locked", true);
+        UserAccount open = account(9L, 6L, "ben.open", false);
+        when(accounts.findAll(org.mockito.ArgumentMatchers.<Specification<UserAccount>>any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(locked, open), PageRequest.of(0, 25), 2));
+        when(accounts.countByStatus("STAFF")).thenReturn(List.of(new StatusCount() {
+            public String getStatus() { return "ACTIVE"; }
+            public long getTotal() { return 2; }
+        }));
+        when(people.findAllById(List.of(5L, 6L))).thenReturn(List.of(person(5L, "Ann"), person(6L, "Ben")));
+        when(lockout.isLocked(8L, "ann.locked")).thenReturn(true);
+        Role role = mock(Role.class);
+        Permission permission = mock(Permission.class);
+        when(permission.getCode()).thenReturn("psp.audit.view");
+        when(role.getCode()).thenReturn("STAFF_ADMIN");
+        when(role.getPermissions()).thenReturn(Set.of(permission));
+        RoleAssignment assignment = new RoleAssignment();
+        assignment.setUserAccountId(8L);
+        assignment.setRole(role);
+        when(assignments.findByUserAccountIdInAndOrganisationIdIsNullAndDeletedFalseAndRole_DeletedFalse(List.of(8L, 9L)))
+                .thenReturn(List.of(assignment));
+        AuditLog created = new AuditLog();
+        created.setUserAccountId(1L);
+        created.setEntityId(8L);
+        created.setCreatedAt(Instant.parse("2026-12-01T08:00:00Z"));
+        when(creations.firstByEntity("user_account", List.of(8L, 9L), AuditAction.STAFF_CREATED)).thenReturn(Map.of(8L, created));
+        when(directory.fullNames(List.of(1L))).thenReturn(Map.of(1L, "Root Admin"));
+
+        var page = users.list(UserListFilter.builder().build());
+
+        assertThat(page.items()).hasSize(2).first().satisfies(row -> {
+            assertThat(row.getUsername()).isEqualTo("ann.locked");
+            assertThat(row.isLocked()).isTrue();
+            assertThat(row.isPasswordChangeRequired()).isTrue();
+            assertThat(row.getPermissions()).containsExactly("psp.audit.view");
+            assertThat(row.getPhoneNumberMasked()).isEqualTo("********0005");
+            assertThat(row.getCreatedBy()).isEqualTo(UserResponse.Actor.builder().id(1L).name("Root Admin")
+                    .at(Instant.parse("2026-12-01T08:00:00Z")).build());
+        });
+        assertThat(page.items().get(1).isLocked()).isFalse();
+        assertThat(page.items().get(1).getRoles()).isEmpty();
+        assertThat(page.totals()).containsEntry("ACTIVE", 2L);
+        verify(people, never()).findByIdAndDeletedFalse(any());
+    }
+
+    @Test
+    void listRefusesAnUnindexedSortBeforeQuerying() {
+        assertThatThrownBy(() -> users.list(UserListFilter.builder().sort("name:asc").build()))
+                .isInstanceOf(ValidationException.class);
+        verifyNoInteractions(accounts);
+    }
+
+    private AuditEntry auditOf(AuditAction action) {
+        ArgumentCaptor<AuditEntry> entry = ArgumentCaptor.forClass(AuditEntry.class);
+        verify(audit).record(entry.capture());
+        assertThat(entry.getValue().getAction()).isEqualTo(action);
+        return entry.getValue();
+    }
+
+    private static UserAccount account(long id, long personId, String username, boolean passwordChangeRequired) {
+        UserAccount account = new UserAccount();
+        account.setId(id);
+        account.setPersonId(personId);
+        account.setUserType("STAFF");
+        account.setUsername(username);
+        account.setStatus("ACTIVE");
+        account.setPasswordChangeRequired(passwordChangeRequired);
+        account.setCreatedAt(Instant.parse("2026-12-01T08:00:00Z"));
+        account.setUpdatedAt(LOADED);
+        return account;
+    }
+
+    private static Person person(long id, String firstName) {
+        Person person = new Person();
+        person.setId(id);
+        person.setFirstName(firstName);
+        person.setLastName("User");
+        person.setEmail(firstName.toLowerCase() + "@example.com");
+        person.setPhoneNumber("25470000000" + id);
+        return person;
+    }
+}

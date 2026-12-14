@@ -37,6 +37,6 @@ public class MerchantUserResponse {
     private final Instant createdAt;
     private final Instant updatedAt;
 
-    /** The staff member who added this user, when the audit actor is still available. */
+    /** The back-office user who added this user, when the audit actor is still available. */
     public record CreatedBy(Long id, String name, Instant at) {}
 }

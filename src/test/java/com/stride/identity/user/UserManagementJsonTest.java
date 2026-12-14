@@ -1,4 +1,4 @@
-package com.stride.identity.staff;
+package com.stride.identity.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,15 +28,15 @@ class UserManagementJsonTest {
     }
 
     @Test
-    void staffChannelAccessUsesTheDashboardFieldNames() {
-        StaffResponse row = StaffResponse.builder()
+    void userChannelAccessUsesTheDashboardFieldNames() {
+        UserResponse row = UserResponse.builder()
                 .id(1L)
                 .username("ann")
                 .firstName("Ann")
                 .lastName("Otieno")
                 .status("ACTIVE")
                 .roles(List.of())
-                .channelAccess(List.of(new StaffResponse.Channel("BACK_OFFICE", "ACTIVE", null)))
+                .channelAccess(List.of(new UserResponse.Channel("BACK_OFFICE", "ACTIVE", null)))
                 .createdAt(Instant.parse("2026-12-12T08:00:00Z"))
                 .updatedAt(Instant.parse("2026-12-12T08:00:00Z"))
                 .build();

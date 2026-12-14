@@ -29,7 +29,7 @@ repo, only through whatever call or outbox event reaches those services.
 | `psp.fee.manage` | Collection fee plan windows | Collections supervisor |
 | `psp.payout.fee_manage` | Payout fee plan windows | Payout approver |
 | `psp.payout.enable` | Payouts on/off | Payout approver |
-| `psp.staff.manage` | Staff accounts, roles and back-office access (`/staff`) | Staff administrator (`STAFF_ADMIN`) |
+| `psp.staff.manage` | Back-office users, roles and back-office access (`/users`) | Staff administrator (`STAFF_ADMIN`) |
 | `psp.audit.view` | The read-only audit log (`/audit-logs`) | Staff administrator (`STAFF_ADMIN`); the portal also gives it to the CEO role |
 
 These codes are platform-wide rows in `permission`/`role`/`role_permission` (`identity.sql`); which
@@ -77,6 +77,6 @@ place these sets are enforced; validate against the spec's exact list, not again
 | `COLLECTION_SETTINGS_CHANGED`, `COLLECTION_SERVICE_ADDED`, `COLLECTION_SERVICE_CHANGED`, `PAYBILL_LINKED`, `PAYBILL_LINK_CHANGED` | Collection setup |
 | `COLLECTION_FEE_PLAN_ASSIGNED`, `COLLECTION_FEE_PLAN_ENDED`, `PAYOUT_FEE_PLAN_ASSIGNED`, `PAYOUT_FEE_PLAN_ENDED` | Fee plan windows |
 | `PAYOUT_SETTINGS_CHANGED`, `SETTLEMENT_ACCOUNT_ADDED`, `NAME_ENQUIRY_RUN`, `SETTLEMENT_ACCOUNT_DESIGNATED`, `PAYOUTS_ENABLED`, `PAYOUTS_DISABLED` | Payout setup |
-| `MERCHANT_USER_CREATED`, `MERCHANT_USER_CREDENTIALS_RESENT`, `MERCHANT_USER_ROLES_CHANGED`, `MERCHANT_USER_SUSPENDED`, `MERCHANT_USER_REACTIVATED`, `MERCHANT_USER_REMOVED`, `MERCHANT_USER_UNLOCKED`, `MERCHANT_USER_PASSWORD_CHANGE_REQUIRED` | Merchant users |
+| `MERCHANT_USER_CREATED`, `MERCHANT_USER_CREDENTIALS_RESENT`, `MERCHANT_USER_ROLES_CHANGED`, `MERCHANT_USER_UPDATED`, `MERCHANT_USER_SUSPENDED`, `MERCHANT_USER_REACTIVATED`, `MERCHANT_USER_REMOVED`, `MERCHANT_USER_UNLOCKED`, `MERCHANT_USER_PASSWORD_CHANGE_REQUIRED` | Merchant users |
 | `API_CLIENT_CREATED`, `API_CLIENT_CHANGED`, `API_CLIENT_SECRET_ROTATED`, `API_CLIENT_SUSPENDED`, `API_CLIENT_REACTIVATED`, `API_CLIENT_REVOKED` | API keys |
 | `REFERENCE_DELIVERY_REQUESTED` | Identity catalogue row delivery |

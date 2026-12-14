@@ -32,4 +32,9 @@ public class Person {
     private String email;
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted;
+
+    /** "First Last", as shown wherever a person is named. */
+    public String fullName() {
+        return firstName + " " + lastName;
+    }
 }

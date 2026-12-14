@@ -15,15 +15,16 @@ import com.stride.identity.platform.audit.AuditFields;
 import com.stride.identity.platform.audit.AuditLog;
 import com.stride.identity.platform.audit.AuditLogRepository;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Repository;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Resolves audit actors for merchant profiles from JPA audit, user, and person entities. */
-@Repository
+@Component
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class MerchantAuditReader {
@@ -58,11 +59,11 @@ public class MerchantAuditReader {
     }
 
     private Map<Long, Person> actorPersons(List<AuditLog> rows) {
-        List<Long> userIds = rows.stream().map(AuditLog::getUserAccountId).filter(java.util.Objects::nonNull).distinct().toList();
+        List<Long> userIds = rows.stream().map(AuditLog::getUserAccountId).filter(Objects::nonNull).distinct().toList();
         Map<Long, UserAccount> accounts = users.findAllById(userIds).stream()
                 .collect(Collectors.toMap(UserAccount::getId, Function.identity()));
         List<Long> personIds = accounts.values().stream().map(UserAccount::getPersonId)
-                .filter(java.util.Objects::nonNull).distinct().toList();
+                .filter(Objects::nonNull).distinct().toList();
         Map<Long, Person> persons = people.findAllById(personIds).stream()
                 .collect(Collectors.toMap(Person::getId, Function.identity()));
         return accounts.entrySet().stream().filter(entry -> persons.containsKey(entry.getValue().getPersonId()))
@@ -70,7 +71,7 @@ public class MerchantAuditReader {
     }
 
     private static String nameOf(Person person) {
-        return person == null ? null : person.getFirstName() + " " + person.getLastName();
+        return person == null ? null : person.fullName();
     }
 
     private static Long subjectId(JsonNode values) {

@@ -17,7 +17,6 @@ import com.stride.identity.merchant.repository.KycDocumentRepository;
 import com.stride.identity.platform.audit.AuditAction;
 import com.stride.identity.platform.audit.AuditFields;
 import com.stride.identity.platform.audit.AuditWriter;
-import com.stride.identity.platform.audit.Auditable;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.platform.audit.AuditEntry;
 import com.stride.identity.shared.exception.ValidationException;
@@ -31,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * {@code POST /merchants/{id}/checks} (ONB-04): records a KYB check on the merchant, one of its
- * people, or one of its documents. In {@code MANUAL} mode a staff member gives the result and a
+ * people, or one of its documents. In {@code MANUAL} mode a back-office user gives the result and a
  * note; in {@code RUN} mode the configured {@link CheckProvider} decides.
  */
 @Service
@@ -52,7 +51,6 @@ public class MerchantCheckService {
     private record CheckResult(String provider, String result, String note) {
     }
 
-    @Auditable
     @Transactional
     public MerchantProfileResponse record(final long merchantId, final KybCheckRequest request, final AccessSession actor) {
         merchantLookup.require(merchantId);

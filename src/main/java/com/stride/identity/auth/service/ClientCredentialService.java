@@ -27,7 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ClientCredentialService {
-    private static final String DUMMY_SECRET_HASH = "$2a$10$PdvS5nUvShXa3sMNgFnBJOASHJOS49JQWbl0h2bJhQ52CUenj.kCG";
     private static final Set<String> FEATURE_CODES = Set.of("PSP_COLLECTION", "PSP_PAYOUT");
     private static final Set<String> CLIENT_ROLES = Set.of("MERCHANT_VIEWER", "MERCHANT_MAKER");
 
@@ -47,9 +46,9 @@ public class ClientCredentialService {
         String subject = lockout.subjectFor(null, "client:" + request.clientId());
         lockout.requireNotLocked(subject);
 
-        String currentHash = client == null ? DUMMY_SECRET_HASH : client.getClientSecretHash();
-        boolean currentMatches = passwordEncoder.matches(request.clientSecret(),
-                currentHash == null ? DUMMY_SECRET_HASH : currentHash);
+        String currentHash = client == null || client.getClientSecretHash() == null
+                ? TimingSafeHash.NO_MATCH : client.getClientSecretHash();
+        boolean currentMatches = passwordEncoder.matches(request.clientSecret(), currentHash);
         boolean previousMatches = client != null && client.getPreviousSecretHash() != null
                 && client.getPreviousSecretExpiresAt() != null
                 && client.getPreviousSecretExpiresAt().isAfter(clock.instant())
@@ -64,8 +63,7 @@ public class ClientCredentialService {
         lockout.clearFailures(subject);
         ClientAccessTokenResponse token = sessions.openClientSession(client.getId(),
                 Duration.ofSeconds(client.getAccessTokenTtlSeconds()));
-        client.setLastUsedAt(clock.instant());
-        clients.save(client);
+        clients.markUsed(client.getId(), clock.instant());
         return token;
     }
 

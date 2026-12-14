@@ -74,6 +74,39 @@ class MerchantCaptureServiceTest {
     }
 
     @Test
+    void namesTheIndexedBodyPathOfAnInvalidPersonOrAddress() throws Exception {
+        MerchantCaptureRequest.Person director = MerchantCaptureRequest.Person.builder().relationship("DIRECTOR")
+                .firstName("Jane").lastName("Doe").build();
+        MerchantCaptureRequest.Person unknown = MerchantCaptureRequest.Person.builder().relationship("COUSIN")
+                .firstName("John").lastName("Doe").build();
+        MerchantCaptureRequest badPerson = MerchantCaptureRequest.builder().legalName("Acme Limited").organisationType("PRIVATE_COMPANY")
+                .registrationNumber("PVT-1").countryCode("KE").addresses(List.of(address())).people(List.of(director, unknown)).build();
+
+        assertThatThrownBy(() -> service.create(badPerson, actor()))
+                .isInstanceOfSatisfying(ValidationException.class, e -> org.assertj.core.api.Assertions.assertThat(e.getErrors())
+                        .extracting(com.stride.identity.shared.dto.FieldErrorDto::field).containsExactly("people.1.relationship"));
+
+        Country country = new Country();
+        Field id = Country.class.getDeclaredField("id");
+        id.setAccessible(true);
+        id.set(country, 1L);
+        when(countries.findByCountryCodeAndDeletedFalse("KE")).thenReturn(Optional.of(country));
+        when(countries.findByCountryCodeAndDeletedFalse("ZZ")).thenReturn(Optional.empty());
+        when(products.findByCodeAndDeletedFalse(any())).thenReturn(Optional.of(new com.stride.identity.platform.reference.Product()));
+        when(organisations.saveAndFlush(any())).thenAnswer(call -> {
+            Organisation saved = call.getArgument(0);
+            saved.setId(5L);
+            return saved;
+        });
+        MerchantCaptureRequest.Address foreign = MerchantCaptureRequest.Address.builder().addressType("POSTAL")
+                .addressLine1("PO Box 1").city("Nairobi").countryCode("ZZ").build();
+
+        assertThatThrownBy(() -> service.create(request(List.of(address(), foreign)), actor()))
+                .isInstanceOfSatisfying(ValidationException.class, e -> org.assertj.core.api.Assertions.assertThat(e.getErrors())
+                        .extracting(com.stride.identity.shared.dto.FieldErrorDto::field).containsExactly("addresses.1.countryCode"));
+    }
+
+    @Test
     void duplicateRegistrationReturnsExistingMerchantIdBeforeWrite() throws Exception {
         Country country = new Country();
         Field id = Country.class.getDeclaredField("id");

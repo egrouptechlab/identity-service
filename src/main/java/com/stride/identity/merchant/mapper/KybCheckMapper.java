@@ -13,7 +13,7 @@ public class KybCheckMapper {
 
     /**
      * @param provider {@code MANUAL}, or the name of the provider that ran the check
-     * @param note     the staff member's note for a manual check, otherwise {@code null}
+     * @param note     the back-office user's note for a manual check, otherwise {@code null}
      */
     public KycCheck toNewCheck(final long merchantId, final KybCheckRequest request, final String provider, final String result,
                                final String note, final Instant now) {
@@ -32,7 +32,7 @@ public class KybCheckMapper {
 
     /**
      * @param subjectName the merchant's trading name, the person's name or the document's type
-     * @param checkedBy   name of the staff member who recorded a manual check, otherwise {@code null}
+     * @param checkedBy   name of the back-office user who recorded a manual check, otherwise {@code null}
      */
     public MerchantProfileResponse.Check toCheckResponse(final KycCheck check, final String subjectName, final String checkedBy) {
         return MerchantProfileResponse.Check.builder()

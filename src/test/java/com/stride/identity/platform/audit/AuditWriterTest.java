@@ -58,14 +58,13 @@ class AuditWriterTest {
     }
 
     @Test
-    void usesTheBoundActorAndRequestDetails() {
+    void usesTheEntryActorAndRequestDetails() {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/merchants");
         request.setRemoteAddr("10.0.0.5");
         request.addHeader("User-Agent", "portal/1.0");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
 
-        ScopedValue.where(AuditContext.CURRENT, new AuditContext(9L))
-                .run(() -> writer.record(AuditEntry.builder().action(AuditAction.MERCHANT_CREATED).build()));
+        writer.record(AuditEntry.builder().action(AuditAction.MERCHANT_CREATED).userAccountId(9L).build());
 
         AuditLog row = savedRow();
         assertThat(row.getUserAccountId()).isEqualTo(9L);

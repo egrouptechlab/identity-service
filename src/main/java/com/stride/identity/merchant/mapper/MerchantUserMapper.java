@@ -2,13 +2,13 @@ package com.stride.identity.merchant.mapper;
 
 import com.stride.identity.merchant.dto.MerchantUserCreateRequest;
 import com.stride.identity.merchant.dto.MerchantUserResponse;
-import com.stride.identity.merchant.dto.RoleOptionResponse;
 
 import com.stride.identity.platform.organisation.OrganisationUser;
 import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.merchant.model.MerchantCodes;
+import com.stride.identity.platform.person.NewPerson;
 import com.stride.identity.platform.person.Person;
 import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.shared.util.TextValues;
@@ -17,22 +17,22 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
- * Converts merchant user records: a create request into new {@code person}, {@code user_account},
+ * Converts merchant user records: a create request into person details and new {@code user_account},
  * {@code organisation_user} and {@code role_assignment} rows, and those rows into the response DTO.
  * Pure conversion: no repository calls, no business rules.
  */
 @Component
 public class MerchantUserMapper {
 
-    /** @param email already trimmed and in lower case */
-    public Person toNewPerson(final MerchantUserCreateRequest request, final String email) {
-        Person person = new Person();
-        person.setFirstName(request.getFirstName().trim());
-        person.setMiddleName(TextValues.trimOrNull(request.getMiddleName()));
-        person.setLastName(request.getLastName().trim());
-        person.setEmail(email);
-        person.setPhoneNumber(TextValues.trimOrNull(request.getPhoneNumber()));
-        return person;
+    /** The person details of a new merchant user, as entered; {@code PersonService} cleans them. */
+    public NewPerson toNewPersonDetails(final MerchantUserCreateRequest request) {
+        return NewPerson.builder()
+                .firstName(request.getFirstName())
+                .middleName(request.getMiddleName())
+                .lastName(request.getLastName())
+                .email(request.getEmail())
+                .phoneNumber(request.getPhoneNumber())
+                .build();
     }
 
     /** An active merchant account carrying its generated initial password; it must be changed at first sign-in. */
@@ -104,9 +104,5 @@ public class MerchantUserMapper {
                 .createdAt(link.getCreatedAt())
                 .updatedAt(link.getUpdatedAt())
                 .build();
-    }
-
-    public RoleOptionResponse toRoleOptionResponse(final Role role) {
-        return new RoleOptionResponse(role.getCode(), role.getName(), role.getDescription());
     }
 }

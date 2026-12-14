@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stride.identity.merchant.model.KybSubjectType;
 import com.stride.identity.merchant.model.MerchantFeature;
-import com.stride.identity.staff.RoleCatalogueResponse;
+import com.stride.identity.user.RoleCatalogueResponse;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;

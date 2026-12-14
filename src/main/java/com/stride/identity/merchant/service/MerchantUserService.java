@@ -7,57 +7,59 @@ import com.stride.identity.merchant.dto.MerchantUserResponse;
 import com.stride.identity.merchant.dto.MerchantUserStatusRequest;
 import com.stride.identity.merchant.dto.MerchantUserUpdateRequest;
 import com.stride.identity.merchant.dto.RoleOptionResponse;
-
 import com.stride.identity.merchant.mapper.MerchantUserMapper;
-import com.stride.identity.merchant.repository.MerchantUserSpecifications;
-import com.stride.identity.shared.dto.StatusCount;
-import org.springframework.data.domain.Page;
 import com.stride.identity.merchant.model.MerchantAccessCodes;
-import com.stride.identity.platform.organisation.OrganisationUser;
+import com.stride.identity.merchant.model.MerchantCodes;
+import com.stride.identity.merchant.model.MerchantReferenceCodes;
+import com.stride.identity.merchant.model.StatusAction;
+import com.stride.identity.merchant.repository.MerchantUserSpecifications;
 import com.stride.identity.platform.accesscontrol.Permission;
 import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
-import com.stride.identity.platform.audit.AuditLog;
-import com.stride.identity.merchant.model.StatusAction;
-import com.stride.identity.platform.account.AccountSessionControl;
-import com.stride.identity.platform.account.UserAccount;
-import com.stride.identity.platform.organisation.OrganisationUserRepository;
 import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
 import com.stride.identity.platform.accesscontrol.RoleRepository;
-import com.stride.identity.platform.account.UserAccountRepository;
-import com.stride.identity.merchant.model.MerchantCodes;
-import com.stride.identity.merchant.model.MerchantReferenceCodes;
-import com.stride.identity.platform.person.Person;
-import com.stride.identity.platform.organisation.OrganisationPersonRepository;
-import com.stride.identity.platform.person.PersonRepository;
-import com.stride.identity.platform.audit.AuditAction;
-import com.stride.identity.platform.audit.AuditEntityType;
-import com.stride.identity.platform.audit.AuditFields;
-import com.stride.identity.platform.audit.AuditWriter;
-import com.stride.identity.platform.security.AccessSession;
-import com.stride.identity.platform.audit.AuditEntry;
-import com.stride.identity.platform.audit.AuditLogRepository;
+import com.stride.identity.platform.account.AccountDirectory;
 import com.stride.identity.platform.account.AccountLockoutReader;
-import com.stride.identity.shared.exception.ConflictException;
+import com.stride.identity.platform.account.AccountSessionControl;
+import com.stride.identity.platform.account.UserAccount;
+import com.stride.identity.platform.account.UserAccountRepository;
+import com.stride.identity.platform.audit.AuditAction;
+import com.stride.identity.platform.audit.AuditCreations;
+import com.stride.identity.platform.audit.AuditEntityType;
+import com.stride.identity.platform.audit.AuditEntry;
+import com.stride.identity.platform.audit.AuditFields;
+import com.stride.identity.platform.audit.AuditLog;
+import com.stride.identity.platform.audit.AuditWriter;
+import com.stride.identity.platform.organisation.OrganisationPersonRepository;
+import com.stride.identity.platform.organisation.OrganisationUser;
+import com.stride.identity.platform.organisation.OrganisationUserRepository;
+import com.stride.identity.platform.person.Person;
+import com.stride.identity.platform.person.PersonRepository;
+import com.stride.identity.platform.person.PersonService;
+import com.stride.identity.platform.reference.StatusCodes;
+import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.shared.dto.StatusCount;
+import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.exception.ValidationException;
-import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.shared.util.DbTime;
 import com.stride.identity.shared.util.RandomTokens;
+import com.stride.identity.shared.util.RowVersions;
 import com.stride.identity.shared.util.TextValues;
 import com.stride.identity.shared.validation.ReasonValidator;
 import java.time.Clock;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,13 +67,15 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * A merchant's own portal users (ONB-09). A "merchant user" is an {@code organisation_user} link
  * between the merchant and a {@code user_account}; one person may belong to several merchants.
- * Access changes queue session revocation in the same transaction; Redis delivery follows commit.
+ * Access changes end the user's sessions and are audited in the same transaction.
  */
 @Service
 @RequiredArgsConstructor
 public class MerchantUserService {
 
     private static final String USER_NOT_FOUND = "User not found.";
+    private static final String PERSON_NOT_FOUND = "Person not found.";
+    private static final String STALE_USER = "This user changed since you loaded it. Refresh and try again.";
     static final String DEFAULT_SORT = "created_at:asc";
     private static final Map<String, String> SORT_PROPERTIES = Map.of(
             "created_at", "createdAt",
@@ -82,6 +86,7 @@ public class MerchantUserService {
 
     private final MerchantLookup merchantLookup;
     private final PersonRepository personRepository;
+    private final PersonService personService;
     private final UserAccountRepository userAccountRepository;
     private final OrganisationUserRepository organisationUserRepository;
     private final OrganisationPersonRepository organisationPersonRepository;
@@ -94,7 +99,8 @@ public class MerchantUserService {
     private final AccountSessionControl accountSessions;
     private final MerchantUserMapper merchantUserMapper;
     private final AccountLockoutReader signInLockout;
-    private final AuditLogRepository auditLogs;
+    private final AuditCreations auditCreations;
+    private final AccountDirectory accountDirectory;
 
     @Transactional(readOnly = true)
     public MerchantUserListResponse list(final long merchantId) {
@@ -111,11 +117,8 @@ public class MerchantUserService {
         filter.validate();
         Page<OrganisationUser> page = organisationUserRepository.findAll(
                 MerchantUserSpecifications.forMerchant(merchantId, filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
-        List<OrganisationUser> links = page.getContent();
-        Set<Long> ownerPersonIds = links.isEmpty() ? Set.of() : beneficialOwnerPersonIds(merchantId);
-        Map<Long, MerchantUserResponse.CreatedBy> creators = creators(links.stream().map(OrganisationUser::getId).toList());
         return MerchantUserListResponse.builder()
-                .items(links.stream().map(link -> toResponse(merchantId, link, ownerPersonIds, creators.get(link.getId()))).toList())
+                .items(toResponses(merchantId, page.getContent()))
                 .page(filter.getPage())
                 .pageSize(filter.getPageSize())
                 .totalItems(page.getTotalElements())
@@ -134,37 +137,45 @@ public class MerchantUserService {
     public MerchantUserResponse create(final long merchantId, final MerchantUserCreateRequest request, final AccessSession actor) {
         merchantLookup.require(merchantId);
         List<Role> roles = resolveRoles(request.getRoles());
-        String email = TextValues.lowerCaseOrNull(request.getEmail());
-        Person person = findOrCreatePerson(request, email);
-        UserAccount account = findOrCreateAccount(merchantId, person, email);
+        Person person = personService.findOrCreateAccountHolder(merchantUserMapper.toNewPersonDetails(request));
+        UserAccount account = findOrCreateAccount(merchantId, person);
         OrganisationUser link = createLink(merchantId, account, request.getJobTitle());
         replaceRoles(merchantId, account.getId(), roles);
-        recordAudit(AuditAction.MERCHANT_USER_CREATED, merchantId, link.getId(), actor,
-                Map.of(AuditFields.USER_ACCOUNT_ID, account.getId(), AuditFields.STATUS, StatusCodes.ACTIVE));
+        recordAudit(AuditAction.MERCHANT_USER_CREATED, merchantId, link.getId(), actor, null,
+                Map.of(AuditFields.USER_ACCOUNT_ID, account.getId(), AuditFields.STATUS, StatusCodes.ACTIVE,
+                        AuditFields.ROLES, roles.stream().map(Role::getCode).sorted().toList()));
         return toResponse(merchantId, link);
     }
 
     @Transactional
     public MerchantUserResponse update(final long merchantId, final long linkId, final MerchantUserUpdateRequest request, final AccessSession actor) {
         OrganisationUser link = requireLink(merchantId, linkId);
-        requireCurrentVersion(link, request.updatedAt());
+        RowVersions.requireCurrent(link.getUpdatedAt(), request.updatedAt(), STALE_USER);
+        Map<String, Object> before = new LinkedHashMap<>();
+        Map<String, Object> after = new LinkedHashMap<>();
         if (request.roles() != null) {
-            replaceRoles(merchantId, link.getUserAccountId(), resolveRoles(request.roles()));
+            List<Role> roles = resolveRoles(request.roles());
+            before.put(AuditFields.ROLES, roleCodes(currentRoles(merchantId, link.getUserAccountId())));
+            replaceRoles(merchantId, link.getUserAccountId(), roles);
+            after.put(AuditFields.ROLES, roles.stream().map(Role::getCode).sorted().toList());
             accountSessions.endAllSessions(link.getUserAccountId());
         }
         if (request.jobTitle() != null) {
+            before.put(AuditFields.JOB_TITLE, link.getJobTitle());
             link.setJobTitle(TextValues.trimOrNull(request.jobTitle()));
+            after.put(AuditFields.JOB_TITLE, link.getJobTitle());
         }
         markUpdatedAndSave(link);
-        recordAudit(AuditAction.MERCHANT_USER_ROLES_CHANGED, merchantId, linkId, actor,
-                Map.of(AuditFields.USER_ACCOUNT_ID, link.getUserAccountId()));
+        after.put(AuditFields.USER_ACCOUNT_ID, link.getUserAccountId());
+        AuditAction action = request.roles() != null ? AuditAction.MERCHANT_USER_ROLES_CHANGED : AuditAction.MERCHANT_USER_UPDATED;
+        recordAudit(action, merchantId, linkId, actor, before, after);
         return toResponse(merchantId, link);
     }
 
     @Transactional
     public MerchantUserResponse changeStatus(final long merchantId, final long linkId, final MerchantUserStatusRequest request, final AccessSession actor) {
         OrganisationUser link = requireLink(merchantId, linkId);
-        requireCurrentVersion(link, request.updatedAt());
+        RowVersions.requireCurrent(link.getUpdatedAt(), request.updatedAt(), STALE_USER);
         StatusAction action = StatusAction.parse(request.action(), StatusAction.SUSPEND, StatusAction.REACTIVATE);
         String reason = ReasonValidator.requireReason("reason", request.reason());
         if (action == StatusAction.SUSPEND && StatusCodes.SUSPENDED.equals(link.getStatus())) {
@@ -174,12 +185,14 @@ public class MerchantUserService {
             throw ValidationException.field("action", "Only a suspended user can be reactivated.");
         }
 
+        String previous = link.getStatus();
         link.setStatus(action.resultingStatus());
         link.setStatusDescription(action == StatusAction.SUSPEND ? reason : null);
         markUpdatedAndSave(link);
         accountSessions.endAllSessions(link.getUserAccountId());
         AuditAction auditAction = action == StatusAction.SUSPEND ? AuditAction.MERCHANT_USER_SUSPENDED : AuditAction.MERCHANT_USER_REACTIVATED;
-        recordAudit(auditAction, merchantId, linkId, actor, Map.of(AuditFields.STATUS, link.getStatus()));
+        recordAudit(auditAction, merchantId, linkId, actor, Map.of(AuditFields.STATUS, previous),
+                Map.of(AuditFields.STATUS, link.getStatus(), AuditFields.REASON, reason));
         return toResponse(merchantId, link);
     }
 
@@ -189,78 +202,97 @@ public class MerchantUserService {
         OrganisationUser link = requireLink(merchantId, linkId);
         link.setDeleted(true);
         markUpdatedAndSave(link);
-        roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(link.getUserAccountId(), merchantId)
-                .forEach(assignment -> assignment.setDeleted(true));
+        currentRoles(merchantId, link.getUserAccountId()).forEach(assignment -> assignment.setDeleted(true));
         accountSessions.endAllSessions(link.getUserAccountId());
-        recordAudit(AuditAction.MERCHANT_USER_REMOVED, merchantId, linkId, actor,
+        recordAudit(AuditAction.MERCHANT_USER_REMOVED, merchantId, linkId, actor, null,
                 Map.of(AuditFields.USER_ACCOUNT_ID, link.getUserAccountId()));
     }
 
+    /**
+     * Makes the user change their password at next sign-in and ends their sessions.
+     *
+     * @param mayChangeSharedAccount whether the caller may change an account that also belongs to
+     *        other merchants (back-office users with {@code psp.merchant.edit})
+     */
     @Transactional
-    public MerchantUserResponse requirePasswordChange(final long merchantId, final long linkId, final AccessSession actor) {
+    public MerchantUserResponse requirePasswordChange(final long merchantId, final long linkId, final AccessSession actor,
+                                                      final boolean mayChangeSharedAccount) {
         OrganisationUser link = requireLink(merchantId, linkId);
-        UserAccount account = requireAccount(link.getUserAccountId());
+        UserAccount account = requireAccountChangeableHere(link, mayChangeSharedAccount);
         account.setPasswordChangeRequired(true);
         userAccountRepository.save(account);
         accountSessions.endAllSessions(account.getId());
-        recordAudit(AuditAction.MERCHANT_USER_PASSWORD_CHANGE_REQUIRED, merchantId, linkId, actor,
+        recordAudit(AuditAction.MERCHANT_USER_PASSWORD_CHANGE_REQUIRED, merchantId, linkId, actor, null,
                 Map.of(AuditFields.USER_ACCOUNT_ID, account.getId()));
         return toResponse(merchantId, link);
     }
 
-    /** Clears a sign-in lockout caused by too many wrong passwords. */
+    /**
+     * Clears a sign-in lockout caused by too many wrong passwords.
+     *
+     * @param mayChangeSharedAccount as for {@link #requirePasswordChange}
+     */
     @Transactional
-    public MerchantUserResponse unlock(final long merchantId, final long linkId, final AccessSession actor) {
+    public MerchantUserResponse unlock(final long merchantId, final long linkId, final AccessSession actor,
+                                       final boolean mayChangeSharedAccount) {
         OrganisationUser link = requireLink(merchantId, linkId);
-        UserAccount account = requireAccount(link.getUserAccountId());
+        UserAccount account = requireAccountChangeableHere(link, mayChangeSharedAccount);
         accountSessions.clearSignInLockout(account.getId(), account.getUsername());
-        recordAudit(AuditAction.MERCHANT_USER_UNLOCKED, merchantId, linkId, actor,
+        recordAudit(AuditAction.MERCHANT_USER_UNLOCKED, merchantId, linkId, actor, null,
                 Map.of(AuditFields.USER_ACCOUNT_ID, account.getId()));
         return toResponse(merchantId, link);
     }
 
-    /** Regenerates this merchant user's password and re-delivers it; the old password stops working at once. */
+    /**
+     * Regenerates this merchant user's password and re-delivers it; the old password stops working at once.
+     *
+     * @param mayChangeSharedAccount as for {@link #requirePasswordChange}
+     */
     @Transactional
-    public MerchantUserResponse resendCredentials(final long merchantId, final long linkId, final AccessSession actor) {
+    public MerchantUserResponse resendCredentials(final long merchantId, final long linkId, final AccessSession actor,
+                                                  final boolean mayChangeSharedAccount) {
         OrganisationUser link = requireLink(merchantId, linkId);
         if (!StatusCodes.ACTIVE.equals(link.getStatus())) {
             throw ValidationException.field("status", "Reactivate the merchant user before resending credentials.");
         }
-        UserAccount account = requireAccount(link.getUserAccountId());
+        UserAccount account = requireAccountChangeableHere(link, mayChangeSharedAccount);
         Person person = personRepository.findByIdAndDeletedFalse(account.getPersonId())
-                .orElseThrow(() -> new NotFoundException("Person not found."));
+                .orElseThrow(() -> new NotFoundException(PERSON_NOT_FOUND));
         String password = RandomTokens.password(INITIAL_PASSWORD_LENGTH);
         account.setPasswordHash(passwordEncoder.encode(password));
         account.setPasswordChangeRequired(true);
         userAccountRepository.save(account);
         accountSessions.endAllSessions(account.getId());
         credentialsNotifier.sendCredentials(account.getId(), account.getUsername(), password, person.getEmail(), person.getPhoneNumber());
-        recordAudit(AuditAction.MERCHANT_USER_CREDENTIALS_RESENT, merchantId, linkId, actor,
+        recordAudit(AuditAction.MERCHANT_USER_CREDENTIALS_RESENT, merchantId, linkId, actor, null,
                 Map.of(AuditFields.USER_ACCOUNT_ID, account.getId()));
         return toResponse(merchantId, link);
     }
 
-    private Person findOrCreatePerson(final MerchantUserCreateRequest request, final String email) {
-        String phone = TextValues.trimOrNull(request.getPhoneNumber());
-        Optional<Person> byEmail = personRepository.findFirstByEmailAndDeletedFalse(email);
-        Optional<Person> byPhone = phone == null ? Optional.empty() : personRepository.findFirstByPhoneNumberAndDeletedFalse(phone);
-        if (byPhone.isPresent() && (byEmail.isEmpty() || !byEmail.get().getId().equals(byPhone.get().getId()))) {
-            throw ValidationException.field("phoneNumber", "Phone number belongs to another person.");
+    /**
+     * The link's account, when this caller may change its sign-in state. An account that also
+     * belongs to other merchants is changed only by back-office users with {@code psp.merchant.edit}: a merchant's own admin must
+     * not reset or lock out a person's access to another merchant.
+     */
+    private UserAccount requireAccountChangeableHere(final OrganisationUser link, final boolean mayChangeSharedAccount) {
+        UserAccount account = requireAccount(link.getUserAccountId());
+        if (!mayChangeSharedAccount && organisationUserRepository.countByUserAccountIdAndDeletedFalse(account.getId()) > 1) {
+            throw new ForbiddenException("This user also belongs to other merchants. Ask Stride support to change their sign-in.");
         }
-        return byEmail.orElseGet(() -> personRepository.saveAndFlush(merchantUserMapper.toNewPerson(request, email)));
+        return account;
     }
 
     /** Reuses the person's merchant account, or creates one whose username is the email. */
-    private UserAccount findOrCreateAccount(final long merchantId, final Person person, final String email) {
+    private UserAccount findOrCreateAccount(final long merchantId, final Person person) {
         Optional<UserAccount> existing = userAccountRepository.findByUserTypeAndPersonId(MerchantCodes.MERCHANT_ROLE, person.getId());
         if (existing.isPresent()) {
             requireNotAlreadyMember(merchantId, existing.get());
             return existing.get();
         }
-        if (userAccountRepository.findByUsername(email).isPresent()) {
+        if (userAccountRepository.findByUsername(person.getEmail()).isPresent()) {
             throw ValidationException.duplicate("email", "Username is already used.");
         }
-        return createAccount(person, email);
+        return createAccount(person);
     }
 
     private void requireNotAlreadyMember(final long merchantId, final UserAccount account) {
@@ -269,7 +301,8 @@ public class MerchantUserService {
         }
     }
 
-    private UserAccount createAccount(final Person person, final String email) {
+    private UserAccount createAccount(final Person person) {
+        String email = person.getEmail();
         String password = RandomTokens.password(INITIAL_PASSWORD_LENGTH);
         UserAccount saved = userAccountRepository.saveAndFlush(
                 merchantUserMapper.toNewUserAccount(person.getId(), email, passwordEncoder.encode(password), DbTime.now(clock)));
@@ -295,82 +328,85 @@ public class MerchantUserService {
         return roles;
     }
 
+    private List<RoleAssignment> currentRoles(final long merchantId, final long userAccountId) {
+        return roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(userAccountId, merchantId);
+    }
+
     /** Soft-deletes the user's current roles at this merchant and adds one assignment per new role. */
     private void replaceRoles(final long merchantId, final long userAccountId, final List<Role> roles) {
-        roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(userAccountId, merchantId)
-                .forEach(assignment -> assignment.setDeleted(true));
+        currentRoles(merchantId, userAccountId).forEach(assignment -> assignment.setDeleted(true));
         roles.forEach(role -> roleAssignmentRepository.save(merchantUserMapper.toNewRoleAssignment(merchantId, userAccountId, role)));
     }
 
     private List<RoleOptionResponse> roleOptions() {
         return roleRepository.findByCodeInAndDeletedFalse(List.copyOf(MerchantAccessCodes.MERCHANT_USER_ROLES)).stream()
-                .map(merchantUserMapper::toRoleOptionResponse)
+                .map(RoleOptionResponse::of)
                 .sorted(Comparator.comparing(RoleOptionResponse::code))
                 .toList();
     }
 
     private MerchantUserResponse toResponse(final long merchantId, final OrganisationUser link) {
-        return toResponse(merchantId, link, beneficialOwnerPersonIds(merchantId), createdBy(link));
+        return toResponses(merchantId, List.of(link)).getFirst();
     }
 
-    private MerchantUserResponse toResponse(final long merchantId, final OrganisationUser link, final Set<Long> ownerPersonIds,
-                                            final MerchantUserResponse.CreatedBy createdBy) {
-        UserAccount account = requireAccount(link.getUserAccountId());
-        Person person = personRepository.findByIdAndDeletedFalse(account.getPersonId())
-                .orElseThrow(() -> new NotFoundException("Person not found."));
-        List<RoleAssignment> assignments = roleAssignmentRepository
-                .findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(account.getId(), merchantId);
-        List<String> roleCodes = assignments.stream().map(assignment -> assignment.getRole().getCode()).sorted().toList();
-        List<String> permissionCodes = assignments.stream()
+    /**
+     * Responses for a page of links in a fixed number of queries (accounts, people, roles,
+     * owners, creators), plus one lockout read per account.
+     */
+    private List<MerchantUserResponse> toResponses(final long merchantId, final List<OrganisationUser> links) {
+        if (links.isEmpty()) {
+            return List.of();
+        }
+        List<Long> accountIds = links.stream().map(OrganisationUser::getUserAccountId).distinct().toList();
+        Map<Long, UserAccount> accounts = userAccountRepository.findAllById(accountIds).stream()
+                .collect(Collectors.toMap(UserAccount::getId, Function.identity()));
+        Map<Long, Person> people = personRepository.findAllById(accounts.values().stream().map(UserAccount::getPersonId).distinct().toList())
+                .stream().filter(person -> !person.isDeleted())
+                .collect(Collectors.toMap(Person::getId, Function.identity()));
+        Map<Long, List<RoleAssignment>> rolesByAccount = roleAssignmentRepository
+                .findByUserAccountIdInAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(accountIds, merchantId).stream()
+                .collect(Collectors.groupingBy(RoleAssignment::getUserAccountId));
+        Set<Long> ownerPersonIds = beneficialOwnerPersonIds(merchantId);
+        Map<Long, MerchantUserResponse.CreatedBy> creators = creators(links.stream().map(OrganisationUser::getId).toList());
+        return links.stream().map(link -> {
+            UserAccount account = accounts.get(link.getUserAccountId());
+            if (account == null) {
+                throw new NotFoundException(USER_NOT_FOUND);
+            }
+            Person person = people.get(account.getPersonId());
+            if (person == null) {
+                throw new NotFoundException(PERSON_NOT_FOUND);
+            }
+            List<RoleAssignment> assignments = rolesByAccount.getOrDefault(account.getId(), List.of());
+            return merchantUserMapper.toUserResponse(link, account, person, roleCodes(assignments), permissionCodes(assignments),
+                    ownerPersonIds.contains(person.getId()), signInLockout.isLocked(account.getId(), account.getUsername()),
+                    creators.get(link.getId()));
+        }).toList();
+    }
+
+    private static List<String> roleCodes(final List<RoleAssignment> assignments) {
+        return assignments.stream().map(assignment -> assignment.getRole().getCode()).sorted().toList();
+    }
+
+    private static List<String> permissionCodes(final List<RoleAssignment> assignments) {
+        return assignments.stream()
                 .flatMap(assignment -> assignment.getRole().getPermissions().stream())
                 .map(Permission::getCode).distinct().sorted().toList();
-        return merchantUserMapper.toUserResponse(link, account, person, roleCodes, permissionCodes,
-                ownerPersonIds.contains(person.getId()),
-                signInLockout.isLocked(account.getId(), account.getUsername()), createdBy);
     }
 
-    /** Organisation user link id -> who created it, in three queries for the whole list. */
+    /** Organisation user link id -> who created it, in three queries for the whole page. */
     private Map<Long, MerchantUserResponse.CreatedBy> creators(final List<Long> linkIds) {
+        Map<Long, AuditLog> created = auditCreations.firstByEntity(AuditEntityType.ORGANISATION_USER, linkIds,
+                AuditAction.MERCHANT_USER_CREATED);
+        Map<Long, String> names = accountDirectory.fullNames(created.values().stream().map(AuditLog::getUserAccountId).toList());
         Map<Long, MerchantUserResponse.CreatedBy> creators = new HashMap<>();
-        if (linkIds.isEmpty()) {
-            return creators;
-        }
-        Map<Long, AuditLog> created = new HashMap<>();
-        auditLogs.findByEntityTypeAndEntityIdInAndActionOrderByCreatedAtAscIdAsc(
-                        AuditEntityType.ORGANISATION_USER, linkIds, AuditAction.MERCHANT_USER_CREATED.name())
-                .forEach(row -> created.putIfAbsent(row.getEntityId(), row));
-        Map<Long, UserAccount> actors = userAccountRepository.findAllById(created.values().stream()
-                        .map(AuditLog::getUserAccountId).filter(Objects::nonNull).distinct().toList()).stream()
-                .collect(Collectors.toMap(UserAccount::getId, Function.identity()));
-        Map<Long, Person> actorPeople = personRepository.findAllById(actors.values().stream()
-                        .map(UserAccount::getPersonId).filter(Objects::nonNull).distinct().toList()).stream()
-                .collect(Collectors.toMap(Person::getId, Function.identity()));
         created.forEach((linkId, row) -> {
-            UserAccount actor = actors.get(row.getUserAccountId());
-            Person person = actor == null ? null : actorPeople.get(actor.getPersonId());
-            if (person != null) {
-                creators.put(linkId, new MerchantUserResponse.CreatedBy(actor.getId(),
-                        person.getFirstName() + " " + person.getLastName(), row.getCreatedAt()));
+            String name = names.get(row.getUserAccountId());
+            if (name != null) {
+                creators.put(linkId, new MerchantUserResponse.CreatedBy(row.getUserAccountId(), name, row.getCreatedAt()));
             }
         });
         return creators;
-    }
-
-    private MerchantUserResponse.CreatedBy createdBy(final OrganisationUser link) {
-        return auditLogs.findFirstByEntityTypeAndEntityIdAndActionOrderByCreatedAtAscIdAsc(
-                        AuditEntityType.ORGANISATION_USER, link.getId(), AuditAction.MERCHANT_USER_CREATED.name())
-                .flatMap(audit -> Optional.ofNullable(audit.getUserAccountId())
-                        .flatMap(userAccountRepository::findById)
-                        .flatMap(account -> personRepository.findByIdAndDeletedFalse(account.getPersonId())
-                                .map(person -> new MerchantUserResponse.CreatedBy(account.getId(),
-                                        person.getFirstName() + " " + person.getLastName(), audit.getCreatedAt()))))
-                .orElse(null);
-    }
-
-    private static void requireCurrentVersion(final OrganisationUser link, final java.time.Instant expected) {
-        if (expected == null || !expected.equals(link.getUpdatedAt())) {
-            throw new ConflictException("This user changed since you loaded it. Refresh and try again.");
-        }
     }
 
     private Set<Long> beneficialOwnerPersonIds(final long merchantId) {
@@ -391,20 +427,19 @@ public class MerchantUserService {
     }
 
     private void markUpdatedAndSave(final OrganisationUser link) {
-        java.time.Instant now = DbTime.now(clock);
-        link.setUpdatedAt(link.getUpdatedAt() != null && !now.isAfter(link.getUpdatedAt())
-                ? link.getUpdatedAt().plusSeconds(1) : now);
+        link.setUpdatedAt(RowVersions.nextUpdatedAt(link.getUpdatedAt(), clock));
         organisationUserRepository.save(link);
     }
 
     private void recordAudit(final AuditAction action, final long merchantId, final long linkId, final AccessSession actor,
-                             final Map<String, Object> values) {
+                             final Map<String, Object> oldValues, final Map<String, Object> newValues) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(action)
                 .entityType(AuditEntityType.ORGANISATION_USER)
                 .entityId(linkId)
                 .organisationId(merchantId)
-                .newValues(values)
+                .oldValues(oldValues)
+                .newValues(newValues)
                 .build());
     }
 }

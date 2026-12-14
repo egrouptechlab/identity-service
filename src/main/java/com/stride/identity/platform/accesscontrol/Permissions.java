@@ -1,6 +1,7 @@
 package com.stride.identity.platform.accesscontrol;
 
 import lombok.experimental.UtilityClass;
+import org.springframework.security.core.Authentication;
 
 /**
  * The {@code @PreAuthorize} expression for every permission code the spec names, so a route's
@@ -16,7 +17,8 @@ public class Permissions {
     public static final String KYB_REVIEW = "psp.kyb.review";
     public static final String KYB_APPROVE = "psp.kyb.approve";
     public static final String REFERENCE_SYNC = "REFERENCE_SYNC";
-    public static final String STAFF_MANAGE = "psp.staff.manage";
+    /** Manage back-office users. The stored code keeps its original {@code staff} name. */
+    public static final String USERS_MANAGE = "psp.staff.manage";
     public static final String MERCHANT_USER_MANAGE = "merchant.user.manage";
     public static final String AUDIT_VIEW = "psp.audit.view";
 
@@ -25,9 +27,15 @@ public class Permissions {
     public static final String CAN_REVIEW_KYB = "hasAuthority('" + KYB_REVIEW + "')";
     public static final String CAN_APPROVE_KYB = "hasAuthority('" + KYB_APPROVE + "')";
     public static final String CAN_SYNC_REFERENCE = "hasAuthority('" + REFERENCE_SYNC + "')";
-    public static final String CAN_MANAGE_STAFF = "hasAuthority('" + STAFF_MANAGE + "')";
+    public static final String CAN_MANAGE_USERS = "hasAuthority('" + USERS_MANAGE + "')";
     public static final String CAN_VIEW_AUDIT = "hasAuthority('" + AUDIT_VIEW + "')";
     public static final String CAN_MANAGE_MERCHANT_USER = CAN_EDIT_MERCHANT + " or hasAuthority('" + MERCHANT_USER_MANAGE + "')";
+    /** Whether the signed-in caller holds {@code code}, for a rule that a route annotation can't express alone. */
+    public static boolean granted(final Authentication authentication, final String code) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> code.equals(authority.getAuthority()));
+    }
+
     public static final String CAN_LIST_MERCHANT_USER = CAN_VIEW_MERCHANT + " or hasAuthority('" + MERCHANT_USER_MANAGE + "')";
 
 }

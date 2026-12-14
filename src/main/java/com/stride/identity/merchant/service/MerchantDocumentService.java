@@ -12,7 +12,6 @@ import com.stride.identity.merchant.repository.KycDocumentRepository;
 import com.stride.identity.platform.audit.AuditAction;
 import com.stride.identity.platform.audit.AuditFields;
 import com.stride.identity.platform.audit.AuditWriter;
-import com.stride.identity.platform.audit.Auditable;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.platform.audit.AuditEntry;
 import com.stride.identity.shared.exception.NotFoundException;
@@ -52,7 +51,6 @@ public class MerchantDocumentService {
     private final AuditWriter auditWriter;
     private final Clock clock;
 
-    @Auditable
     @Transactional
     public MerchantProfileResponse upload(final long merchantId, final DocumentUploadRequest request, final AccessSession actor) {
         merchantLookup.require(merchantId);
@@ -65,7 +63,6 @@ public class MerchantDocumentService {
         return profileService.get(merchantId);
     }
 
-    @Auditable
     @Transactional
     public MerchantProfileResponse review(final long merchantId, final long documentId, final DocumentReviewRequest request,
                                      final AccessSession actor) {
