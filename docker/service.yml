@@ -50,6 +50,11 @@ services:
       SPRING_RABBITMQ_SSL_ENABLED: "true"
       # Public base URL for document download links
       PORTAL_API_BASE_URL: ${PORTAL_API_BASE_URL:?PORTAL_API_BASE_URL must be set}
+      # Payment services Identity sends merchants and reference data to, each with its /api/v1 path.
+      # A service with no URL or token is skipped, so a merchant would never reach it: both are required.
+      COLLECTION_SERVICE_BASE_URL: ${COLLECTION_SERVICE_BASE_URL:?COLLECTION_SERVICE_BASE_URL must be set}
+      PAYOUT_SERVICE_BASE_URL: ${PAYOUT_SERVICE_BASE_URL:?PAYOUT_SERVICE_BASE_URL must be set}
+      FINANCE_SERVICE_BASE_URL: ${FINANCE_SERVICE_BASE_URL:?FINANCE_SERVICE_BASE_URL must be set}
 
       # ── Secret: GitHub Environment secrets ──────────────────────────────────────
       # How a secret lands in its ${NAME} placeholder, e.g. DB_PASSWORD:
@@ -84,6 +89,11 @@ services:
       SIGNED_GRANTS_PRIVATE_KEY: ${SIGNED_GRANTS_PRIVATE_KEY:-}
       # Monitoring
       NEW_RELIC_LICENSE_KEY: ${NEW_RELIC_LICENSE_KEY:-}
+      # X-Identity-Service-Token Identity sends to each payment service. Each value must equal the
+      # same-named secret on that service's own stack.
+      COLLECTION_REFERENCE_SYNC_TOKEN: ${COLLECTION_REFERENCE_SYNC_TOKEN:?COLLECTION_REFERENCE_SYNC_TOKEN must be set}
+      PAYOUT_IDENTITY_SYNC_TOKEN: ${PAYOUT_IDENTITY_SYNC_TOKEN:?PAYOUT_IDENTITY_SYNC_TOKEN must be set}
+      FINANCE_REFERENCE_SYNC_TOKEN: ${FINANCE_REFERENCE_SYNC_TOKEN:?FINANCE_REFERENCE_SYNC_TOKEN must be set}
     stdin_open: true
     tty: true
     restart: unless-stopped
