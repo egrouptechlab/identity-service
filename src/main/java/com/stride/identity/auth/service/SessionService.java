@@ -42,6 +42,12 @@ import java.util.UUID;
 public class SessionService {
 
     private static final Duration ROTATION_LOCK_TTL = Duration.ofSeconds(5);
+    /**
+     * Expiry of an API client's family index, renewed on every exchange. It must outlive the
+     * longest client token (merchant API clients are capped at one day), or revoking the client
+     * would miss a still-valid token.
+     */
+    private static final Duration CLIENT_FAMILY_INDEX_TTL = Duration.ofDays(1);
     private static final Duration WAIT_FOR_ROTATION = Duration.ofSeconds(2);
     private static final Duration ROTATION_POLL_INTERVAL = Duration.ofMillis(25);
     private static final int TOKEN_BYTES = 32;
@@ -75,7 +81,7 @@ public class SessionService {
         redis.set(RedisKeys.sessionFamily(familyId), toJson(new SessionFamily(0L, null, expiresAt)), lifetime);
         redis.set(RedisKeys.accessSession(Hashing.hashSha256(accessToken)),
                 toJson(new AccessSession(AccessSession.PrincipalType.API_CLIENT, apiClientId, familyId)), lifetime);
-        redis.addToSet(RedisKeys.clientFamilies(apiClientId), familyId, Duration.ofDays(1));
+        redis.addToSet(RedisKeys.clientFamilies(apiClientId), familyId, CLIENT_FAMILY_INDEX_TTL);
         return new ClientAccessTokenResponse(accessToken, expiresAt, "Bearer");
     }
 

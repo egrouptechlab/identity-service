@@ -125,6 +125,9 @@ class MerchantApiClientServiceTest {
         assertThat(result.getTotalItems()).isEqualTo(1);
         assertThat(result.getTotals()).containsEntry("ACTIVE", 2L).containsEntry("REVOKED", 1L);
         verify(clients, never()).findByOrganisationIdAndDeletedFalseOrderByCreatedAtDesc(12L);
+        verify(assignments).findByApiClientIdInAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(org.mockito.ArgumentMatchers.anyCollection(), org.mockito.ArgumentMatchers.eq(12L));
+        verify(assignments, never()).findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(
+                org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong());
     }
 
     private static com.stride.identity.shared.dto.StatusCount statusCount(final String status, final long total) {

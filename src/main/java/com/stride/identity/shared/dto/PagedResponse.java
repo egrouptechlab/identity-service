@@ -5,8 +5,8 @@ import java.util.Map;
 
 /**
  * Every list `GET`'s `data` shape (psp-platform's `references/api-conventions.md` -> Paged
- * lists). {@code totals} is always a separate query over the whole filtered set, never summed
- * from one page.
+ * lists). {@code totalItems} counts the filtered set; {@code totals} is a separate count by
+ * status over the whole list, whatever the filter, never summed from one page.
  */
 public record PagedResponse<T>(List<T> items, int page, int pageSize, long totalItems, int totalPages, Map<String, Long> totals) {
 

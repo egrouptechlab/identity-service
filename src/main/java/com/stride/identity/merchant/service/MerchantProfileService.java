@@ -10,7 +10,6 @@ import com.stride.identity.merchant.mapper.KybDocumentMapper;
 import com.stride.identity.merchant.mapper.MerchantAddressMapper;
 import com.stride.identity.merchant.mapper.MerchantMapper;
 import com.stride.identity.merchant.mapper.MerchantPersonMapper;
-import com.stride.identity.platform.person.PersonMapper;
 import com.stride.identity.merchant.model.KybCheckCodes;
 import com.stride.identity.merchant.model.KycCheck;
 import com.stride.identity.merchant.model.KycDocument;
@@ -50,7 +49,6 @@ public class MerchantProfileService {
     private final MerchantMapper merchantMapper;
     private final MerchantAddressMapper addressMapper;
     private final MerchantPersonMapper merchantPersonMapper;
-    private final PersonMapper personMapper;
     private final KybDocumentMapper documentMapper;
     private final KybCheckMapper checkMapper;
 
@@ -120,7 +118,7 @@ public class MerchantProfileService {
 
     private Map<Long, String> personNames(final List<OrganisationPerson> personLinks) {
         return personLinks.stream().collect(Collectors.toMap(link -> link.getPerson().getId(),
-                link -> personMapper.toFullName(link.getPerson()), (first, second) -> first));
+                link -> link.getPerson().fullName(), (first, second) -> first));
     }
 
 

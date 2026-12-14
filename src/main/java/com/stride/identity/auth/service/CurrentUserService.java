@@ -14,7 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Reads the current user's profile and grants without requiring staff administration permission. */
+/** Reads the current user's profile and grants without requiring user-management permission. */
 @Service
 @RequiredArgsConstructor
 public class CurrentUserService {

@@ -2,7 +2,7 @@ package com.stride.identity.platform.notification;
 
 import java.util.List;
 
-/** The communication.requested data payload shared with Collection. */
+/** The {@code communication.requested} data payload Communication Service consumes (the same shape Collection sends). */
 public record CommunicationMessage(String senderName, String referenceNumber, List<Envelope> envelope) {
     public record Envelope(String mobileNumber, String email, String message,
                            String notificationType) {

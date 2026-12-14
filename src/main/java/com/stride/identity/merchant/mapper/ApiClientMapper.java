@@ -2,7 +2,6 @@ package com.stride.identity.merchant.mapper;
 
 import com.stride.identity.merchant.dto.ApiClientCreateRequest;
 import com.stride.identity.merchant.dto.ApiClientResponse;
-import com.stride.identity.merchant.dto.RoleOptionResponse;
 
 import com.stride.identity.platform.account.ApiClient;
 import com.stride.identity.platform.accesscontrol.Role;
@@ -66,9 +65,5 @@ public class ApiClientMapper {
                 .createdAt(client.getCreatedAt())
                 .updatedAt(client.getUpdatedAt())
                 .build();
-    }
-
-    public RoleOptionResponse toRoleOptionResponse(final Role role) {
-        return new RoleOptionResponse(role.getCode(), role.getName(), role.getDescription());
     }
 }

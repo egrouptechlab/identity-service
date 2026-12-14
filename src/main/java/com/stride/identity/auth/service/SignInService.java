@@ -33,7 +33,6 @@ public class SignInService {
      * {@code passwordEncoder.matches()}, so the wasted comparison costs as much time as a real one
      * (see the class javadoc).
      */
-    private static final String DUMMY_PASSWORD_HASH = "$2a$10$PdvS5nUvShXa3sMNgFnBJOASHJOS49JQWbl0h2bJhQ52CUenj.kCG";
 
     private final UserAccountRepository userAccountRepository;
 
@@ -56,7 +55,7 @@ public class SignInService {
         String subject = lockout.subjectFor(account.map(UserAccount::getId).orElse(null), username);
         lockout.requireNotLocked(subject);
 
-        String passwordHash = account.map(UserAccount::getPasswordHash).orElse(DUMMY_PASSWORD_HASH);
+        String passwordHash = account.map(UserAccount::getPasswordHash).orElse(TimingSafeHash.NO_MATCH);
         boolean passwordMatches = passwordEncoder.matches(password, passwordHash);
 
         if (account.isEmpty() || !passwordMatches || !account.get().canSignIn()) {

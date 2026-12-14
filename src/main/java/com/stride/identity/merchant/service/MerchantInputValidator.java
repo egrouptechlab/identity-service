@@ -37,7 +37,7 @@ class MerchantInputValidator {
         }
     }
 
-    /** @param fieldPrefix {@code ""} for a single person, {@code "people."} inside a capture request */
+    /** @param fieldPrefix {@code ""} for a single person, {@code "people.<index>."} inside a capture request */
     static void requirePersonCodes(final String fieldPrefix, final MerchantCaptureRequest.Person person) {
         if (!MerchantReferenceCodes.RELATIONSHIPS.contains(person.getRelationship())) {
             throw ValidationException.field(fieldPrefix + "relationship", "Choose a supported relationship.");

@@ -1,5 +1,6 @@
 package com.stride.identity.auth.service;
 
+import lombok.experimental.UtilityClass;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stride.identity.auth.config.SignedGrantsConfig;
@@ -65,7 +66,8 @@ public class SignedGrantsSigner {
     private static final String SIGNATURE_ALGORITHM = "SHA256withRSA";
 
     /** Claim names, as the peer verifier reads them. */
-    static final class Claims {
+    @UtilityClass
+    static class Claims {
         static final String ISSUER = "iss";
         static final String SUBJECT = "sub";
         static final String AUDIENCE = "aud";
@@ -79,9 +81,6 @@ public class SignedGrantsSigner {
         static final String ORGANISATION_ID = "organisationId";
         static final String GRANT_ROLE = "role";
         static final String GRANT_SCOPE = "scope";
-
-        private Claims() {
-        }
     }
 
     /** {@code null} when no key is configured (local development); signing then fails with 503. */

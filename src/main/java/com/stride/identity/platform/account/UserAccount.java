@@ -13,10 +13,9 @@ import lombok.Setter;
 import org.hibernate.annotations.SQLRestriction;
 
 /**
- * `identity.sql`'s `user_account` table. Only the columns the username/password sign-in flow needs
- * are mapped here. A soft-deleted row ({@code is_deleted = 1}) is filtered out at the SQL level, so
- * it is simply invisible to {@link com.stride.identity.platform.account.UserAccountRepository
- * #findByUsername}, the same as an unknown username.
+ * {@code identity.sql}'s {@code user_account} table: one sign-in account of a person, for the back
+ * office ({@code STAFF}), a merchant or a customer. A soft-deleted row ({@code is_deleted = 1}) is
+ * filtered out at the SQL level, so it is invisible to every query, the same as an unknown username.
  */
 @Entity
 @Table(name = "user_account")

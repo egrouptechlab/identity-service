@@ -7,7 +7,7 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public class KybCheckCodes {
 
-    /** A staff member records the result by hand; also stored as the check's provider. */
+    /** A back-office user records the result by hand; also stored as the check's provider. */
     public static final String MANUAL = "MANUAL";
     /** The configured provider runs the check. */
     public static final String RUN = "RUN";

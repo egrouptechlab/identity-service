@@ -9,17 +9,15 @@ import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.exception.ValidationException;
 import lombok.RequiredArgsConstructor;
+import com.stride.identity.auth.dto.PasswordPolicy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Changes a user's password and queues revocation of their sessions with that write. */
+/** Changes a user's password and ends all of their sessions, so every device must sign in again. */
 @Service
 @RequiredArgsConstructor
 public class PasswordChangeService {
-
-    static final int MIN_PASSWORD_LENGTH = 12;
-    static final int MAX_PASSWORD_LENGTH = 128;
 
     private final UserAccountRepository userAccountRepository;
     private final AccountSessionControl accountSessions;
@@ -45,9 +43,9 @@ public class PasswordChangeService {
             throw ValidationException.field("currentPassword", "Current password is incorrect.");
         }
         int length = request.newPassword().length();
-        if (length < MIN_PASSWORD_LENGTH || length > MAX_PASSWORD_LENGTH) {
+        if (length < PasswordPolicy.MIN_LENGTH || length > PasswordPolicy.MAX_LENGTH) {
             throw ValidationException.field("newPassword",
-                    "Use a password of " + MIN_PASSWORD_LENGTH + " to " + MAX_PASSWORD_LENGTH + " characters.");
+                    "Use a password of " + PasswordPolicy.MIN_LENGTH + " to " + PasswordPolicy.MAX_LENGTH + " characters.");
         }
         if (passwordEncoder.matches(request.newPassword(), account.getPasswordHash())) {
             throw ValidationException.field("newPassword", "Choose a different password.");

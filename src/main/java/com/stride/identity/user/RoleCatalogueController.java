@@ -1,4 +1,4 @@
-package com.stride.identity.staff;
+package com.stride.identity.user;
 
 import com.stride.identity.platform.accesscontrol.Permissions;
 import com.stride.identity.shared.dto.ApiResponse;
@@ -11,16 +11,16 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Returns active platform roles and their permissions to callers authorized to manage staff. */
+/** Returns active platform roles and their permissions to callers who may manage users. */
 @RestController
 @RequestMapping("/roles")
 @RequiredArgsConstructor
 public class RoleCatalogueController {
-    private final StaffService staff;
+    private final UserService users;
 
     @GetMapping
-    @PreAuthorize(Permissions.CAN_MANAGE_STAFF)
+    @PreAuthorize(Permissions.CAN_MANAGE_USERS)
     public ResponseEntity<ApiResponse<List<RoleCatalogueResponse>>> list() {
-        return ApiResponses.ok(staff.roleOptions());
+        return ApiResponses.ok(users.roleOptions());
     }
 }

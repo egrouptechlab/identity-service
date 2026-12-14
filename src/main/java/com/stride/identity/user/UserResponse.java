@@ -1,4 +1,4 @@
-package com.stride.identity.staff;
+package com.stride.identity.user;
 
 import java.time.Instant;
 import java.util.List;
@@ -6,13 +6,13 @@ import lombok.Builder;
 import lombok.Getter;
 
 /**
- * One staff account as returned to the back-office staff directory and detail views. Includes
- * global role assignments, the permissions they grant, channel access, sign-in state and who
- * created the account; the phone number is masked before mapping.
+ * One back-office user, as the user directory and detail views show them: global roles and the
+ * permissions they grant, channel access, sign-in state and who created the account. The phone
+ * number is masked.
  */
 @Getter
 @Builder
-public class StaffResponse {
+public class UserResponse {
     private final Long id;
     private final String username;
     private final String firstName;
@@ -30,7 +30,7 @@ public class StaffResponse {
     /** Every permission code the account's active global roles grant, sorted. */
     private final List<String> permissions;
     private final List<Channel> channelAccess;
-    /** The administrator who created the account, from its {@code STAFF_CREATED} audit row. */
+    /** The administrator who created the account, from its {@code STAFF_CREATED} audit row (the stored action name). */
     private final Actor createdBy;
     private final Instant createdAt;
     private final Instant updatedAt;
@@ -44,7 +44,7 @@ public class StaffResponse {
         Instant at;
     }
 
-    /** A global staff role assigned to this account. */
+    /** A global role assigned to this account. */
     public record Role(String code, String name) {}
 
     /** The account's access state for one platform channel. */

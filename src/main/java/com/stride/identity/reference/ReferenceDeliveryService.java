@@ -29,12 +29,14 @@ public class ReferenceDeliveryService {
     private final JdbcTemplate jdbc;
     private final ReferenceSyncProperties targets;
     private final ReferenceDeliveryAudit audit;
+    /** One client for every delivery: short timeouts, since an operator waits on the response. */
+    private final RestClient http = RestClient.builder().requestFactory(timeouts()).build();
 
     public ReferenceDeliveryResult deliverCurrency(String code, AccessSession actor) {
         ReferenceCurrencyCopy source = requireCurrency(code);
         audit.recordRequest(AuditEntityType.CURRENCY, source.id(), code, actor);
         Map<String, String> outcomes = pushCurrency(source);
-        log.info("Reference currency delivery finished: code={}, outcomes={}", code, outcomes);
+        log.info("[Reference][Deliver] currency delivery finished: code={}, outcomes={}", code, outcomes);
         return new ReferenceDeliveryResult("CURRENCY", code, outcomes, Map.of());
     }
 
@@ -51,7 +53,7 @@ public class ReferenceDeliveryService {
                 ? deliver(targets.getPayout(), "/internal/identity/reference/countries/" + source.id(), source)
                 : "CURRENCY_NOT_DELIVERED");
         Map<String, String> countryOutcomes = Map.copyOf(countryResults);
-        log.info("Reference country delivery finished: code={}, currency={}, country={}",
+        log.info("[Reference][Deliver] country delivery finished: code={}, currency={}, country={}",
                 code, currencyResults, countryOutcomes);
         return new ReferenceDeliveryResult("COUNTRY", code, currencyResults, countryOutcomes);
     }
@@ -102,21 +104,28 @@ public class ReferenceDeliveryService {
         return (byte) value;
     }
 
-    private static String deliver(ReferenceSyncProperties.Target target, String path, Object body) {
+    private String deliver(ReferenceSyncProperties.Target target, String path, Object body) {
         if (target.getBaseUrl() == null || target.getBaseUrl().isBlank()
                 || target.getToken() == null || target.getToken().isBlank()) return "NOT_CONFIGURED";
-        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(2000);
-        requestFactory.setReadTimeout(5000);
         try {
-            RestClient.builder().requestFactory(requestFactory).build().put()
+            http.put()
                     .uri(URI.create(target.getBaseUrl().replaceAll("/+$", "") + path))
                     .header(TOKEN_HEADER, target.getToken()).body(body).retrieve().toBodilessEntity();
             return "DELIVERED";
         } catch (RestClientResponseException response) {
+            log.warn("[Reference][Deliver] peer refused: path={}, status={}", path, response.getStatusCode().value());
             return "HTTP_" + response.getStatusCode().value();
         } catch (RestClientException failure) {
+            log.warn("[Reference][Deliver] peer unreachable: path={}, cause={}", path,
+                    failure.getMostSpecificCause().getClass().getSimpleName());
             return "UNREACHABLE";
         }
+    }
+
+    private static SimpleClientHttpRequestFactory timeouts() {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(2000);
+        requestFactory.setReadTimeout(5000);
+        return requestFactory;
     }
 }

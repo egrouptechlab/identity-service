@@ -21,4 +21,12 @@ public class TextValues {
     public static String normaliseIdNumber(final String value) {
         return value == null ? null : value.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
     }
+
+    /** A phone number with all but its last four digits starred, or {@code null}. */
+    public static String maskPhone(final String phone) {
+        if (phone == null) {
+            return null;
+        }
+        return phone.length() <= 4 ? "****" : "*".repeat(phone.length() - 4) + phone.substring(phone.length() - 4);
+    }
 }

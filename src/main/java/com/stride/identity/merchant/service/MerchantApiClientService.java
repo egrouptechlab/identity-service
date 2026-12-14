@@ -29,7 +29,6 @@ import com.stride.identity.platform.organisation.OrganisationProductRepository;
 import com.stride.identity.platform.audit.AuditAction;
 import com.stride.identity.platform.audit.AuditFields;
 import com.stride.identity.platform.audit.AuditWriter;
-import com.stride.identity.platform.audit.Auditable;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.platform.audit.AuditEntry;
 import com.stride.identity.shared.exception.ErrorCode;
@@ -45,6 +44,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -98,7 +98,7 @@ public class MerchantApiClientService {
         Page<ApiClient> page = apiClientRepository.findAll(ApiClientSpecifications.forMerchant(merchantId, filter),
                 filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
         return ApiClientListResponse.builder()
-                .items(page.getContent().stream().map(this::toResponse).toList())
+                .items(toResponses(merchantId, page.getContent()))
                 .page(filter.getPage())
                 .pageSize(filter.getPageSize())
                 .totalItems(page.getTotalElements())
@@ -108,7 +108,6 @@ public class MerchantApiClientService {
                 .build();
     }
 
-    @Auditable
     @Transactional
     public ApiClientSecretResponse create(final long merchantId, final ApiClientCreateRequest request, final AccessSession actor) {
         merchantLookup.require(merchantId);
@@ -126,7 +125,6 @@ public class MerchantApiClientService {
         return new ApiClientSecretResponse(toResponse(client), secret);
     }
 
-    @Auditable
     @Transactional
     public ApiClientResponse update(final long merchantId, final long clientId, final ApiClientUpdateRequest request,
                                       final AccessSession actor) {
@@ -147,7 +145,6 @@ public class MerchantApiClientService {
     }
 
     /** Issues a new secret. The old one keeps working for {@link #PREVIOUS_SECRET_GRACE}. */
-    @Auditable
     @Transactional
     public ApiClientSecretResponse rotate(final long merchantId, final long clientId, final AccessSession actor) {
         ApiClient client = requireEditableClient(merchantId, clientId);
@@ -161,7 +158,6 @@ public class MerchantApiClientService {
         return new ApiClientSecretResponse(toResponse(client), secret);
     }
 
-    @Auditable
     @Transactional
     public ApiClientResponse changeStatus(final long merchantId, final long clientId, final ApiClientStatusRequest request,
                                             final AccessSession actor) {
@@ -262,7 +258,7 @@ public class MerchantApiClientService {
 
     private List<RoleOptionResponse> roleOptions() {
         return roleRepository.findByCodeInAndDeletedFalse(List.copyOf(MerchantAccessCodes.API_CLIENT_ROLES)).stream()
-                .map(apiClientMapper::toRoleOptionResponse)
+                .map(RoleOptionResponse::of)
                 .toList();
     }
 
@@ -270,6 +266,21 @@ public class MerchantApiClientService {
         List<String> roleCodes = roleAssignmentRepository.findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(client.getId(), client.getOrganisationId())
                 .stream().map(assignment -> assignment.getRole().getCode()).toList();
         return apiClientMapper.toClientResponse(client, roleCodes);
+    }
+
+    /** Responses for a page of the merchant's clients, with every client's roles loaded in one query. */
+    private List<ApiClientResponse> toResponses(final long merchantId, final List<ApiClient> clients) {
+        if (clients.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<String>> roleCodes = roleAssignmentRepository
+                .findByApiClientIdInAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(
+                        clients.stream().map(ApiClient::getId).toList(), merchantId).stream()
+                .collect(Collectors.groupingBy(RoleAssignment::getApiClientId,
+                        Collectors.mapping(assignment -> assignment.getRole().getCode(), Collectors.toList())));
+        return clients.stream()
+                .map(client -> apiClientMapper.toClientResponse(client, roleCodes.getOrDefault(client.getId(), List.of())))
+                .toList();
     }
 
     private static AuditAction auditActionFor(final StatusAction action) {

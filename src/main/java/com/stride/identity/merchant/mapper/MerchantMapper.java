@@ -57,7 +57,7 @@ public class MerchantMapper {
     }
 
     /**
-     * @param kybStatus       the merchant's KYB status
+     * @param kyb             the merchant's KYB row, or {@code null}
      * @param stage           the derived onboarding stage
      * @param effectiveStatus the derived effective status
      */

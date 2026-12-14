@@ -5,8 +5,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.stride.identity.platform.account.StaffChannelAccess;
-import com.stride.identity.platform.account.StaffChannelAccessRepository;
+import com.stride.identity.platform.account.UserChannelAccess;
+import com.stride.identity.platform.account.UserChannelAccessRepository;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.organisation.OrganisationUserRepository;
@@ -15,16 +15,16 @@ import org.junit.jupiter.api.Test;
 
 class ActiveRoleAssignmentsTest {
     @Test
-    void blockedBackOfficeStaffHasNoUsableRoles() {
+    void blockedBackOfficeUserHasNoUsableRoles() {
         UserAccountRepository accounts = mock(UserAccountRepository.class);
         RoleAssignmentRepository assignments = mock(RoleAssignmentRepository.class);
-        StaffChannelAccessRepository channels = mock(StaffChannelAccessRepository.class);
-        UserAccount staff = new UserAccount();
-        staff.setId(7L);
-        staff.setUserType("STAFF");
-        staff.setStatus("ACTIVE");
-        when(accounts.findById(7L)).thenReturn(Optional.of(staff));
-        StaffChannelAccess access = new StaffChannelAccess();
+        UserChannelAccessRepository channels = mock(UserChannelAccessRepository.class);
+        UserAccount user = new UserAccount();
+        user.setId(7L);
+        user.setUserType("STAFF");
+        user.setStatus("ACTIVE");
+        when(accounts.findById(7L)).thenReturn(Optional.of(user));
+        UserChannelAccess access = new UserChannelAccess();
         access.setStatus("BLOCKED");
         when(channels.findByUserAccountIdAndChannel(7L, "BACK_OFFICE")).thenReturn(Optional.of(access));
 

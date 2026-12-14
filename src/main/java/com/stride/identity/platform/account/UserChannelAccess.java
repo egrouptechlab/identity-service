@@ -9,12 +9,12 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
-/** A staff account's permission to enter one platform channel. */
+/** A back-office user's permission to enter one platform channel (table name kept from the original schema). */
 @Entity
 @Table(name = "staff_channel_access")
 @Getter
 @Setter
-public class StaffChannelAccess {
+public class UserChannelAccess {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     @Column(name = "user_account_id", nullable = false) private Long userAccountId;
     @Column(name = "channel", nullable = false) private String channel;

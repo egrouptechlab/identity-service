@@ -1,5 +1,6 @@
 package com.stride.identity.merchant.service;
 
+import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.merchant.model.KybDecision;
 
 import com.stride.identity.merchant.model.AuditActor;
@@ -14,7 +15,6 @@ import com.stride.identity.platform.organisation.OrganisationRepository;
 import com.stride.identity.platform.audit.AuditAction;
 import com.stride.identity.platform.audit.AuditFields;
 import com.stride.identity.platform.audit.AuditWriter;
-import com.stride.identity.platform.audit.Auditable;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.platform.audit.AuditEntry;
 import com.stride.identity.shared.dto.FieldErrorDto;
@@ -37,7 +37,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@code POST /merchants/{id}/kyb} (ONB-05): a staff member approves or rejects a merchant's KYB.
+ * {@code POST /merchants/{id}/kyb} (ONB-05): a back-office user approves or rejects a merchant's KYB.
  *
  * <ol>
  *     <li><b>Maker ≠ checker:</b> whoever captured the merchant can never decide its KYB. Checked first.</li>
@@ -58,14 +58,14 @@ public class KybDecisionService {
     private final AuditWriter auditWriter;
     private final Clock clock;
 
-    @Auditable
     @Transactional
     public MerchantProfileResponse decide(final long merchantId, final KybDecisionRequest request, final AccessSession actor) {
         requireCheckerIsNotMaker(merchantId, actor);
 
         Organisation merchant = organisationRepository.findByIdAndDeletedFalse(merchantId)
                 .orElseThrow(() -> new NotFoundException(MerchantLookup.MERCHANT_NOT_FOUND));
-        OrganisationProduct kyb = organisationProductRepository.findByOrganisationIdAndProduct_CodeAndProductRoleAndDeletedFalse(merchantId, "psp", "MERCHANT")
+        OrganisationProduct kyb = organisationProductRepository.findByOrganisationIdAndProduct_CodeAndProductRoleAndDeletedFalse(
+                        merchantId, MerchantCodes.PSP_PRODUCT, MerchantCodes.MERCHANT_ROLE)
                 .orElseThrow(() -> new NotFoundException("Merchant KYB record not found."));
         requirePending(kyb);
 
@@ -83,7 +83,7 @@ public class KybDecisionService {
 
     private void requireCheckerIsNotMaker(final long merchantId, final AccessSession actor) {
         if (!actor.isUser()) {
-            throw new ForbiddenException("Only a staff member can decide KYB.");
+            throw new ForbiddenException("Only a signed-in back-office user can decide KYB.");
         }
         AuditActor creation = auditReader.profileActors(merchantId).stream()
                 .filter(entry -> AuditAction.MERCHANT_CREATED.name().equals(entry.action()))

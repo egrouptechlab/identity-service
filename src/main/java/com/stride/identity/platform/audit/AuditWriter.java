@@ -1,5 +1,6 @@
 package com.stride.identity.platform.audit;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stride.identity.shared.util.DbTime;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,15 +15,13 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * Writes {@code audit_log} rows, inside the caller's transaction, so a row commits or rolls back
- * with the change it describes (psp-platform's {@code references/api-conventions.md} -> Audit).
+ * Writes {@code audit_log} rows inside the caller's transaction, so a row commits or rolls back
+ * with the change it describes. Every service write that changes rows calls {@link #record}, which
+ * also logs the action and ids (never the old or new values) as the write's troubleshooting trail.
  *
  * <ul>
- *     <li>{@code user_account_id} is the entry's own value when set, otherwise the actor an
- *     {@link Auditable} call bound, otherwise {@code null} (a system write).</li>
- *     <li>{@code ip_address}/{@code user_agent} come from the current request, when one is being
- *     handled; {@code null} otherwise (startup, background work).</li>
- *     <li>{@code old_values}/{@code new_values} are stored in full as JSON: nothing is redacted.</li>
+ *     <li>The actor is the entry's own {@code userAccountId} or {@code apiClientId}; neither means a system write.</li>
+ *     <li>{@code ip_address}/{@code user_agent} come from the current request, when one is being handled.</li>
  *     <li>A failure is not swallowed: if the row can't be written, the whole write fails.</li>
  * </ul>
  */
@@ -41,38 +40,39 @@ public class AuditWriter {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(final AuditEntry entry) {
-        Long userAccountId = entry.userAccountId() != null ? entry.userAccountId()
-                : AuditContext.find().map(AuditContext::getPerformedByUserAccountId).orElse(null);
         try {
-            auditLogs.saveAndFlush(toAuditLog(entry, userAccountId));
+            auditLogs.saveAndFlush(toAuditLog(entry));
+            log.info("[AUDIT][Write] action={}, entityType={}, entityId={}, organisationId={}, userAccountId={}, apiClientId={}",
+                    entry.getAction(), entry.getEntityType(), entry.getEntityId(), entry.getOrganisationId(),
+                    entry.getUserAccountId(), entry.getApiClientId());
         } catch (RuntimeException e) {
             log.error("[AUDIT][Write] audit row could not be written, change rolled back: action={}, entityType={}, entityId={}, cause={}",
-                    entry.action(), entry.entityType(), entry.entityId(), e.getClass().getName());
+                    entry.getAction(), entry.getEntityType(), entry.getEntityId(), e.getClass().getName());
             throw e;
         }
     }
 
-    private AuditLog toAuditLog(final AuditEntry entry, final Long userAccountId) {
-        AuditLog log = new AuditLog();
-        log.setUserAccountId(userAccountId);
-        log.setApiClientId(entry.apiClientId());
-        log.setProductId(entry.productId());
-        log.setOrganisationId(entry.organisationId());
-        log.setChannel(entry.channel());
-        log.setAction(entry.action().name());
-        log.setEntityType(entry.entityType());
-        log.setEntityId(entry.entityId());
-        log.setOldValues(toJson(entry.oldValues()));
-        log.setNewValues(toJson(entry.newValues()));
+    private AuditLog toAuditLog(final AuditEntry entry) {
+        AuditLog row = new AuditLog();
+        row.setUserAccountId(entry.getUserAccountId());
+        row.setApiClientId(entry.getApiClientId());
+        row.setProductId(entry.getProductId());
+        row.setOrganisationId(entry.getOrganisationId());
+        row.setChannel(entry.getChannel());
+        row.setAction(entry.getAction().name());
+        row.setEntityType(entry.getEntityType());
+        row.setEntityId(entry.getEntityId());
+        row.setOldValues(toJson(entry.getOldValues()));
+        row.setNewValues(toJson(entry.getNewValues()));
         currentRequest().ifPresent(request -> {
-            log.setIpAddress(request.getRemoteAddr());
-            log.setUserAgent(request.getHeader("User-Agent"));
+            row.setIpAddress(request.getRemoteAddr());
+            row.setUserAgent(request.getHeader("User-Agent"));
         });
-        log.setCreatedAt(DbTime.now(clock));
-        return log;
+        row.setCreatedAt(DbTime.now(clock));
+        return row;
     }
 
-    private com.fasterxml.jackson.databind.JsonNode toJson(final Object value) {
+    private JsonNode toJson(final Object value) {
         if (value == null) {
             return null;
         }

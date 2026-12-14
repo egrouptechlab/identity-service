@@ -1650,19 +1650,19 @@
       ]
     },
     {
-      "name": "Staff and roles",
+      "name": "Back-office users and roles",
       "item": [
         {
-          "name": "List staff",
+          "name": "List back-office users",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/staff?page=1&pageSize=25&sort=&from=&to=&search=&status=",
+              "raw": "{{base_url}}/users?page=1&pageSize=25&sort=&from=&to=&search=&status=",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "staff"
+                "users"
               ],
               "query": [
                 {
@@ -1724,16 +1724,16 @@
           }
         },
         {
-          "name": "Create staff",
+          "name": "Create back-office user",
           "request": {
             "method": "POST",
             "url": {
-              "raw": "{{base_url}}/staff",
+              "raw": "{{base_url}}/users",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "staff"
+                "users"
               ]
             },
             "description": "Creates an ACTIVE account with passwordChangeRequired=true and emails the username and a generated initial password. There is no invitation or acceptance step. Requires psp.staff.manage.",
@@ -1761,8 +1761,8 @@
                 "exec": [
                   "if (pm.response.code === 200 || pm.response.code === 201) {",
                   "    const body = pm.response.json();",
-                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('staff_id', String(body.data.id));",
-                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('staff_updated_at', body.data.updatedAt);",
+                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('back_office_user_id', String(body.data.id));",
+                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('back_office_user_updated_at', body.data.updatedAt);",
                   "}"
                 ]
               }
@@ -1770,17 +1770,17 @@
           ]
         },
         {
-          "name": "Update staff",
+          "name": "Update back-office user",
           "request": {
             "method": "PATCH",
             "url": {
-              "raw": "{{base_url}}/staff/{{staff_id}}",
+              "raw": "{{base_url}}/users/{{back_office_user_id}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "staff",
-                "{{staff_id}}"
+                "users",
+                "{{back_office_user_id}}"
               ]
             },
             "description": "Requires psp.staff.manage.",
@@ -1792,7 +1792,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"firstName\": \"Amina\",\n  \"middleName\": null,\n  \"lastName\": \"Otieno\",\n  \"updatedAt\": \"{{staff_updated_at}}\"\n}",
+              "raw": "{\n  \"firstName\": \"Amina\",\n  \"middleName\": null,\n  \"lastName\": \"Otieno\",\n  \"updatedAt\": \"{{back_office_user_updated_at}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1808,8 +1808,8 @@
                 "exec": [
                   "if (pm.response.code === 200 || pm.response.code === 201) {",
                   "    const body = pm.response.json();",
-                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('staff_id', String(body.data.id));",
-                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('staff_updated_at', body.data.updatedAt);",
+                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('back_office_user_id', String(body.data.id));",
+                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('back_office_user_updated_at', body.data.updatedAt);",
                   "}"
                 ]
               }
@@ -1817,17 +1817,17 @@
           ]
         },
         {
-          "name": "Change staff status",
+          "name": "Change back-office user status",
           "request": {
             "method": "POST",
             "url": {
-              "raw": "{{base_url}}/staff/{{staff_id}}/status",
+              "raw": "{{base_url}}/users/{{back_office_user_id}}/status",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "staff",
-                "{{staff_id}}",
+                "users",
+                "{{back_office_user_id}}",
                 "status"
               ]
             },
@@ -1840,7 +1840,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"SUSPENDED\",\n  \"reason\": \"Account access review\",\n  \"updatedAt\": \"{{staff_updated_at}}\"\n}",
+              "raw": "{\n  \"status\": \"SUSPENDED\",\n  \"reason\": \"Account access review\",\n  \"updatedAt\": \"{{back_office_user_updated_at}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1856,8 +1856,8 @@
                 "exec": [
                   "if (pm.response.code === 200 || pm.response.code === 201) {",
                   "    const body = pm.response.json();",
-                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('staff_id', String(body.data.id));",
-                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('staff_updated_at', body.data.updatedAt);",
+                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('back_office_user_id', String(body.data.id));",
+                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('back_office_user_updated_at', body.data.updatedAt);",
                   "}"
                 ]
               }
@@ -1865,17 +1865,17 @@
           ]
         },
         {
-          "name": "Assign staff role",
+          "name": "Assign back-office user role",
           "request": {
             "method": "POST",
             "url": {
-              "raw": "{{base_url}}/staff/{{staff_id}}/roles",
+              "raw": "{{base_url}}/users/{{back_office_user_id}}/roles",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "staff",
-                "{{staff_id}}",
+                "users",
+                "{{back_office_user_id}}",
                 "roles"
               ]
             },
@@ -1904,8 +1904,8 @@
                 "exec": [
                   "if (pm.response.code === 200 || pm.response.code === 201) {",
                   "    const body = pm.response.json();",
-                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('staff_id', String(body.data.id));",
-                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('staff_updated_at', body.data.updatedAt);",
+                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('back_office_user_id', String(body.data.id));",
+                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('back_office_user_updated_at', body.data.updatedAt);",
                   "}"
                 ]
               }
@@ -1913,17 +1913,17 @@
           ]
         },
         {
-          "name": "Remove staff role",
+          "name": "Remove back-office user role",
           "request": {
             "method": "DELETE",
             "url": {
-              "raw": "{{base_url}}/staff/{{staff_id}}/roles/{{role_code}}",
+              "raw": "{{base_url}}/users/{{back_office_user_id}}/roles/{{role_code}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "staff",
-                "{{staff_id}}",
+                "users",
+                "{{back_office_user_id}}",
                 "roles",
                 "{{role_code}}"
               ]
@@ -1938,8 +1938,8 @@
                 "exec": [
                   "if (pm.response.code === 200 || pm.response.code === 201) {",
                   "    const body = pm.response.json();",
-                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('staff_id', String(body.data.id));",
-                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('staff_updated_at', body.data.updatedAt);",
+                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('back_office_user_id', String(body.data.id));",
+                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('back_office_user_updated_at', body.data.updatedAt);",
                   "}"
                 ]
               }
@@ -1951,13 +1951,13 @@
           "request": {
             "method": "POST",
             "url": {
-              "raw": "{{base_url}}/staff/{{staff_id}}/channel-access",
+              "raw": "{{base_url}}/users/{{back_office_user_id}}/channel-access",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "staff",
-                "{{staff_id}}",
+                "users",
+                "{{back_office_user_id}}",
                 "channel-access"
               ]
             },
@@ -1986,8 +1986,8 @@
                 "exec": [
                   "if (pm.response.code === 200 || pm.response.code === 201) {",
                   "    const body = pm.response.json();",
-                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('staff_id', String(body.data.id));",
-                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('staff_updated_at', body.data.updatedAt);",
+                  "    if (body && body.data && body.data.id) pm.collectionVariables.set('back_office_user_id', String(body.data.id));",
+                  "    if (body && body.data && body.data.updatedAt) pm.collectionVariables.set('back_office_user_updated_at', body.data.updatedAt);",
                   "}"
                 ]
               }
@@ -1995,17 +1995,17 @@
           ]
         },
         {
-          "name": "Reset staff credentials",
+          "name": "Reset back-office user credentials",
           "request": {
             "method": "POST",
             "url": {
-              "raw": "{{base_url}}/staff/{{staff_id}}/reset-credentials",
+              "raw": "{{base_url}}/users/{{back_office_user_id}}/reset-credentials",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "staff",
-                "{{staff_id}}",
+                "users",
+                "{{back_office_user_id}}",
                 "reset-credentials"
               ]
             },
@@ -2018,7 +2018,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"reason\": \"Account recovery requested\",\n  \"updatedAt\": \"{{staff_updated_at}}\"\n}",
+              "raw": "{\n  \"reason\": \"Account recovery requested\",\n  \"updatedAt\": \"{{back_office_user_updated_at}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

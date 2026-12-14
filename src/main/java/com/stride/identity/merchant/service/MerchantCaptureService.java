@@ -19,7 +19,6 @@ import com.stride.identity.platform.reference.ProductRepository;
 import com.stride.identity.platform.audit.AuditAction;
 import com.stride.identity.platform.audit.AuditFields;
 import com.stride.identity.platform.audit.AuditWriter;
-import com.stride.identity.platform.audit.Auditable;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.platform.audit.AuditEntry;
 import com.stride.identity.merchant.exception.DuplicateMerchantException;
@@ -29,6 +28,7 @@ import com.stride.identity.shared.util.DbTime;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -57,7 +57,6 @@ public class MerchantCaptureService {
     private final AuditWriter auditWriter;
     private final Clock clock;
 
-    @Auditable
     @Transactional
     public MerchantProfileResponse create(final MerchantCaptureRequest request, final AccessSession actor) {
         validateCodes(request);
@@ -76,7 +75,10 @@ public class MerchantCaptureService {
     private static void validateCodes(final MerchantCaptureRequest request) {
         MerchantInputValidator.requireOrganisationType("organisationType", request.getOrganisationType());
         MerchantInputValidator.requireDistinctAddressTypes(request.getAddresses());
-        request.getPeople().forEach(person -> MerchantInputValidator.requirePersonCodes("people.", person));
+        List<MerchantCaptureRequest.Person> people = request.getPeople();
+        for (int index = 0; index < people.size(); index++) {
+            MerchantInputValidator.requirePersonCodes("people." + index + ".", people.get(index));
+        }
     }
 
     private Country requireCountry(final String field, final String countryCode) {
@@ -104,8 +106,10 @@ public class MerchantCaptureService {
     }
 
     private void saveAddresses(final long merchantId, final MerchantCaptureRequest request) {
-        for (MerchantCaptureRequest.Address input : request.getAddresses()) {
-            Country country = requireCountry("addresses.country_code", input.getCountryCode());
+        List<MerchantCaptureRequest.Address> addresses = request.getAddresses();
+        for (int index = 0; index < addresses.size(); index++) {
+            MerchantCaptureRequest.Address input = addresses.get(index);
+            Country country = requireCountry("addresses." + index + ".countryCode", input.getCountryCode());
             addressRepository.save(addressMapper.toNewAddress(merchantId, input, country));
         }
     }
