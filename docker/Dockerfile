@@ -18,7 +18,8 @@ ADD --chown=185 --checksum=sha256:1f8f42d25e6565a1a7088543deeeefacdd2b028761ac94
     https://download.newrelic.com/newrelic/java-agent/newrelic-agent/9.4.0/newrelic-agent-9.4.0.jar /deployments/newrelic/newrelic.jar
 COPY --chown=185 newrelic/newrelic.yml /deployments/newrelic/
 
-# 8080 serves the API and, under /api/v1/actuator, health and Prometheus
+# The API and, under /api/v1/actuator, health and Prometheus listen on PORT from the stack file
+# (8080 when unset); the stack publishes that port, so this is documentation only
 EXPOSE 8080
 
 # Switch to user with UID 185 (default user for OpenJDK images for security)

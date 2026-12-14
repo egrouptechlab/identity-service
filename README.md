@@ -185,7 +185,7 @@ set -a; source .env.local; set +a
 ./gradlew bootRun
 ```
 
-The API is served under `/api/v1` on port 8080, and so is the actuator, at `/api/v1/actuator`:
+The API is served under `/api/v1` on port 8080 locally (`PORT` on the stacks), and so is the actuator, at `/api/v1/actuator`:
 
 | Route under `/api/v1` | Token | Result |
 |---|---|---|
@@ -241,8 +241,8 @@ name. Values come from two places:
 - **Secret** (usernames, passwords, keys): GitHub → Settings → Environments → `development` /
   `production` → Environment secrets, named exactly as in `service.yml`.
 
-The app listens on 8080 inside the container, actuator included; `PORT` is the host port mapped
-to it.
+The app listens on `PORT`, actuator included, and the stack publishes that same port on the
+host.
 
 | Stack | `ENV` | `PORT` | Profile | Image tag | GitHub Environment |
 |---|---|---|---|---|---|
