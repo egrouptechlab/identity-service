@@ -246,11 +246,11 @@ listens on 8081, which isn't published.
 
 | Stack | `ENV` | `PORT` | Profile | Image tag | GitHub Environment |
 |---|---|---|---|---|---|
-| development | `dev` | `8194` | `dev` | `stride-identity-service-dev` | `development` |
+| development | `dev` | `8088` | `dev` | `stride-identity-service-dev` | `development` |
 | production | `prod` | `8195` | `prod` | `stride-identity-service-prod` | `production` |
 
 Locally: put the secrets in `docker/dev.secrets.env` (git-ignored), then from `docker/` run
-`ENV=dev docker compose --env-file dev.secrets.env up` (port 8194).
+`ENV=dev docker compose --env-file dev.secrets.env up` (port 8088).
 
 ## Deploying and rolling back
 
