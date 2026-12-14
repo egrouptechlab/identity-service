@@ -48,8 +48,6 @@ services:
       SPRING_RABBITMQ_PORT: ${RABBITMQ_PORT:?RABBITMQ_PORT must be set}
       SPRING_RABBITMQ_VIRTUAL_HOST: ${RABBITMQ_VHOST:?RABBITMQ_VHOST must be set}
       SPRING_RABBITMQ_SSL_ENABLED: "true"
-      # Public base URL for document download links
-      PORTAL_API_BASE_URL: ${PORTAL_API_BASE_URL:?PORTAL_API_BASE_URL must be set}
       # Payment services Identity sends merchants and reference data to, each with its /api/v1 path.
       # A service with no URL or token is skipped, so a merchant would never reach it: both are required.
       COLLECTION_SERVICE_BASE_URL: ${COLLECTION_SERVICE_BASE_URL:?COLLECTION_SERVICE_BASE_URL must be set}

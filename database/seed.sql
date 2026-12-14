@@ -20,7 +20,7 @@
 -- Merchant features (Collection, Payout) are not switched on; do that from the portal so they sync.
 -- Seeded merchants are not sent to Collection, Payout or Finance: deliver KE and UG from Administration ->
 -- Reference data, then edit a merchant (or approve one) to send it.
-USE [identity];
+USE [identity_dev];
 GO
 -- The filtered unique indexes on person, organisation and user_account need these options to accept writes.
 SET ANSI_NULLS ON;
