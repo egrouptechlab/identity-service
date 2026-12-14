@@ -166,13 +166,18 @@ BEGIN TRY
         VALUES (N'REFERENCE_SYNC', N'Synchronize reference data', N'Deliver Identity country and currency copies to peer services.');
     IF NOT EXISTS (SELECT 1 FROM dbo.permission WHERE code = N'psp.staff.manage')
         INSERT INTO dbo.permission(code, name, description)
-        VALUES (N'psp.staff.manage', N'Manage staff', N'Create and administer back office users.');
+        VALUES (N'psp.staff.manage', N'Manage users', N'Create and administer back office users.');
     IF NOT EXISTS (SELECT 1 FROM dbo.permission WHERE code = N'merchant.user.manage')
         INSERT INTO dbo.permission(code, name, description)
         VALUES (N'merchant.user.manage', N'Manage merchant users', N'Administer users of the assigned merchant.');
     IF NOT EXISTS (SELECT 1 FROM dbo.role WHERE code = N'STAFF_ADMIN')
         INSERT INTO dbo.role(code, name, description)
-        VALUES (N'STAFF_ADMIN', N'Staff administrator', N'Administers back office accounts and roles.');
+        VALUES (N'STAFF_ADMIN', N'User administrator', N'Administers back office users and their roles.');
+    -- Display names say "users", never "staff"; codes (STAFF_ADMIN, psp.staff.manage) are unchanged.
+    UPDATE dbo.role SET name = N'User administrator', description = N'Administers back office users and their roles.'
+    WHERE code = N'STAFF_ADMIN' AND name <> N'User administrator';
+    UPDATE dbo.permission SET name = N'Manage users'
+    WHERE code = N'psp.staff.manage' AND name <> N'Manage users';
     UPDATE rp SET is_deleted = 0 FROM dbo.role_permission rp
     JOIN dbo.role r ON r.id = rp.role_id JOIN dbo.permission p ON p.id = rp.permission_id
     WHERE r.code = N'STAFF_ADMIN' AND p.code = N'psp.staff.manage' AND rp.is_deleted = 1;
@@ -605,6 +610,22 @@ BEGIN TRY
                    AND INDEX_COL(N'dbo.api_client', i.index_id, 1) = N'client_id')
        AND COL_LENGTH(N'dbo.api_client', N'client_id') <> -1
         EXEC(N'CREATE INDEX ix_api_client_client_id ON dbo.api_client(client_id);');
+
+    -- Phone numbers are stored as E.164 digits without "+": country code first (254712345678).
+    -- Older rows hold "+254…" or Kenyan local "07…"/"01…" numbers. A person whose new form already
+    -- belongs to someone else is left as it is (uq_person_phone) for someone to resolve by hand.
+    UPDATE dbo.person SET phone_number = SUBSTRING(phone_number, 2, 15)
+    WHERE phone_number LIKE N'+[1-9]%' AND SUBSTRING(phone_number, 2, 15) NOT LIKE N'%[^0-9]%'
+      AND NOT EXISTS (SELECT 1 FROM dbo.person other
+                      WHERE other.phone_number = SUBSTRING(dbo.person.phone_number, 2, 15));
+    UPDATE dbo.person SET phone_number = N'254' + SUBSTRING(phone_number, 2, 9)
+    WHERE LEN(phone_number) = 10 AND phone_number LIKE N'0[17]%' AND phone_number NOT LIKE N'%[^0-9]%'
+      AND NOT EXISTS (SELECT 1 FROM dbo.person other
+                      WHERE other.phone_number = N'254' + SUBSTRING(dbo.person.phone_number, 2, 9));
+    UPDATE dbo.organisation SET phone_number = SUBSTRING(phone_number, 2, 15)
+    WHERE phone_number LIKE N'+[1-9]%' AND SUBSTRING(phone_number, 2, 15) NOT LIKE N'%[^0-9]%';
+    UPDATE dbo.organisation SET phone_number = N'254' + SUBSTRING(phone_number, 2, 9)
+    WHERE LEN(phone_number) = 10 AND phone_number LIKE N'0[17]%' AND phone_number NOT LIKE N'%[^0-9]%';
 
     COMMIT TRANSACTION;
 END TRY
