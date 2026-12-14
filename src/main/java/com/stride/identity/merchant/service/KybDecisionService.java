@@ -56,6 +56,7 @@ public class KybDecisionService {
     private final MerchantAuditReader auditReader;
     private final MerchantProfileService profileService;
     private final AuditWriter auditWriter;
+    private final MerchantSyncService merchantSyncService;
     private final Clock clock;
 
     @Transactional
@@ -74,6 +75,7 @@ public class KybDecisionService {
         if (approve) {
             requireNothingBlocksApproval(merchantId);
             approve(merchant, kyb);
+            merchantSyncService.sendAfterCommit(merchant);
         } else {
             reject(kyb, ReasonValidator.requireReason("reason", request.reason()));
         }

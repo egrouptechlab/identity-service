@@ -1,5 +1,7 @@
 package com.stride.identity.merchant.service;
 
+import com.stride.identity.merchant.model.ApiClientCredentials;
+import com.stride.identity.merchant.model.ApiClientSettings;
 import com.stride.identity.merchant.dto.ApiClientListFilter;
 import com.stride.identity.merchant.repository.ApiClientSpecifications;
 import com.stride.identity.shared.dto.StatusCount;
@@ -24,7 +26,6 @@ import com.stride.identity.platform.account.ApiClientRepository;
 import com.stride.identity.platform.account.ApiClientSessionControl;
 import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
 import com.stride.identity.platform.accesscontrol.RoleRepository;
-import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.platform.organisation.OrganisationProductRepository;
 import com.stride.identity.platform.audit.AuditAction;
 import com.stride.identity.platform.audit.AuditFields;
@@ -117,11 +118,13 @@ public class MerchantApiClientService {
         List<Role> roles = resolveRoles(request.getRoles());
 
         String secret = RandomTokens.urlSafe(SECRET_BYTES);
-        ApiClient client = apiClientRepository.saveAndFlush(apiClientMapper.toNewApiClient(merchantId, request,
-                validName(request.getName()), newClientId(request.getEnvironment(), merchantId), passwordEncoder.encode(secret),
-                tokenTtl, DbTime.now(clock)));
+        ApiClientSettings settings = new ApiClientSettings(validName(request.getName()), request.getEnvironment(), tokenTtl);
+        ApiClientCredentials credentials = new ApiClientCredentials(newClientId(request.getEnvironment(), merchantId),
+                passwordEncoder.encode(secret));
+        ApiClient client = apiClientRepository.saveAndFlush(
+                apiClientMapper.toNewApiClient(merchantId, settings, credentials, DbTime.now(clock)));
         replaceRoles(client, roles);
-        recordAudit(AuditAction.API_CLIENT_CREATED, merchantId, client.getId(), null, StatusCodes.ACTIVE, actor);
+        recordAudit(AuditAction.API_CLIENT_CREATED, client, null, actor);
         return new ApiClientSecretResponse(toResponse(client), secret);
     }
 
@@ -140,7 +143,7 @@ public class MerchantApiClientService {
             replaceRoles(client, resolveRoles(request.roles()));
         }
         markUpdatedAndSave(client);
-        recordAudit(AuditAction.API_CLIENT_CHANGED, merchantId, clientId, null, client.getStatus(), actor);
+        recordAudit(AuditAction.API_CLIENT_CHANGED, client, null, actor);
         return toResponse(client);
     }
 
@@ -154,7 +157,7 @@ public class MerchantApiClientService {
         client.setClientSecretHash(passwordEncoder.encode(secret));
         markUpdatedAndSave(client);
         clientSessions.endAllSessions(clientId);
-        recordAudit(AuditAction.API_CLIENT_SECRET_ROTATED, merchantId, clientId, null, client.getStatus(), actor);
+        recordAudit(AuditAction.API_CLIENT_SECRET_ROTATED, client, null, actor);
         return new ApiClientSecretResponse(toResponse(client), secret);
     }
 
@@ -175,7 +178,7 @@ public class MerchantApiClientService {
         if (action != StatusAction.REACTIVATE) {
             clientSessions.endAllSessions(clientId);
         }
-        recordAudit(auditActionFor(action), merchantId, clientId, oldStatus, client.getStatus(), actor);
+        recordAudit(auditActionFor(action), client, oldStatus, actor);
         return toResponse(client);
     }
 
@@ -291,13 +294,13 @@ public class MerchantApiClientService {
         };
     }
 
-    private void recordAudit(final AuditAction action, final long merchantId, final long clientId, final String oldStatus,
-                             final String newStatus, final AccessSession actor) {
+    /** @param oldStatus the status before a status change, otherwise {@code null}; the new status is the client's */
+    private void recordAudit(final AuditAction action, final ApiClient client, final String oldStatus, final AccessSession actor) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(action)
-                .aboutMerchant(merchantId)
-                .oldValues(oldStatus == null ? null : Map.of(AuditFields.CLIENT_ID, clientId, AuditFields.STATUS, oldStatus))
-                .newValues(Map.of(AuditFields.CLIENT_ID, clientId, AuditFields.STATUS, newStatus))
+                .aboutMerchant(client.getOrganisationId())
+                .oldValues(oldStatus == null ? null : Map.of(AuditFields.CLIENT_ID, client.getId(), AuditFields.STATUS, oldStatus))
+                .newValues(Map.of(AuditFields.CLIENT_ID, client.getId(), AuditFields.STATUS, client.getStatus()))
                 .build());
     }
 }

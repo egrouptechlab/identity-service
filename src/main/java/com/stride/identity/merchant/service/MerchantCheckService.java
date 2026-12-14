@@ -1,5 +1,6 @@
 package com.stride.identity.merchant.service;
 
+import com.stride.identity.merchant.model.KybCheckResult;
 import com.stride.identity.merchant.model.KybSubjectType;
 
 import com.stride.identity.merchant.provider.CheckProvider;
@@ -11,7 +12,6 @@ import com.stride.identity.merchant.mapper.KybCheckMapper;
 import com.stride.identity.merchant.model.KybCheckCodes;
 import com.stride.identity.merchant.model.KycCheck;
 import com.stride.identity.merchant.model.KycDocument;
-import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.merchant.repository.KycCheckRepository;
 import com.stride.identity.merchant.repository.KycDocumentRepository;
 import com.stride.identity.platform.audit.AuditAction;
@@ -47,21 +47,17 @@ public class MerchantCheckService {
     private final AuditWriter auditWriter;
     private final Clock clock;
 
-    /** A check's provider, result and optional note, before it is saved. */
-    private record CheckResult(String provider, String result, String note) {
-    }
-
     @Transactional
     public MerchantProfileResponse record(final long merchantId, final KybCheckRequest request, final AccessSession actor) {
         merchantLookup.require(merchantId);
         requireSubjectBelongsToMerchant(merchantId, request.getSubjectType(), request.getSubjectId());
-        CheckResult result = switch (request.getMode()) {
+        KybCheckResult result = switch (request.getMode()) {
             case KybCheckCodes.MANUAL -> manualResult(request);
             case KybCheckCodes.RUN -> providerResult(request);
             default -> throw ValidationException.field("mode", "Use " + KybCheckCodes.MANUAL + " or " + KybCheckCodes.RUN + ".");
         };
-        KycCheck check = kycCheckRepository.saveAndFlush(checkMapper.toNewCheck(merchantId, request, result.provider(), result.result(),
-                result.note(), DbTime.now(clock)));
+        KycCheck check = kycCheckRepository.saveAndFlush(checkMapper.toNewCheck(merchantId, request, result,
+                DbTime.now(clock)));
         recordAudit(merchantId, check, actor);
         return profileService.get(merchantId);
     }
@@ -90,15 +86,15 @@ public class MerchantCheckService {
         }
     }
 
-    private static CheckResult manualResult(final KybCheckRequest request) {
+    private static KybCheckResult manualResult(final KybCheckRequest request) {
         if (!KybCheckCodes.RESULTS.contains(request.getResult())) {
             throw ValidationException.field("result", "Choose a check result.");
         }
         String note = ReasonValidator.requireReason("note", request.getNote());
-        return new CheckResult(KybCheckCodes.MANUAL, request.getResult(), note);
+        return new KybCheckResult(KybCheckCodes.MANUAL, request.getResult(), note);
     }
 
-    private CheckResult providerResult(final KybCheckRequest request) {
+    private KybCheckResult providerResult(final KybCheckRequest request) {
         if (request.getResult() != null || request.getNote() != null) {
             throw ValidationException.field("mode", "Leave result and note empty when running a provider check.");
         }
@@ -106,7 +102,7 @@ public class MerchantCheckService {
         if (!KybCheckCodes.RESULTS.contains(outcome.result())) {
             throw new IllegalStateException("Check provider returned an unknown result");
         }
-        return new CheckResult(outcome.provider(), outcome.result(), null);
+        return new KybCheckResult(outcome.provider(), outcome.result(), null);
     }
 
 

@@ -78,26 +78,34 @@ Identity, change those screens to show an active account awaiting password chang
 
 ### Merchant and setup REST contracts
 
-Merchant and setup synchronization uses REST. Identity does not publish these changes to a queue;
+Merchant synchronization uses REST. Identity does not publish merchant changes to a queue;
 `communication.requested` remains the separate notification event.
 
-| Target | Existing REST contract | Identity integration gap |
-| --- | --- | --- |
-| Payout | `PUT /internal/identity/merchants/{organisationId}` accepts `tradingName`, `email`, `countryCode`, `currencyCode`, and `identityStatus`. The same request creates or updates its local merchant. | Identity does not yet call this endpoint after capture, profile/country changes, KYB decisions, or later status changes. |
-| Collection | `POST /config/merchants` accepts `organisationId`, `tradingName`, `email`, `countryId`, and `identityStatus`; `PATCH /config/merchants/{merchantId}/profile` replaces the identity-owned fields and requires the local merchant ID and current `updatedAt`. These are dashboard routes. | There is no dedicated Identity REST upsert by organisation ID. The `merchant.feature.changed` DTO and service are not a REST endpoint and must not be treated as the selected transport. |
-| Finance | No merchant creation/update REST endpoint exists. Its merchant mapping is established from payment and payout activity. | Define a Finance REST contract only if Finance needs merchant provisioning before the first transaction. |
+Identity sends the same merchant JSON to every payment service, at `PUT /internal/identity/merchants/{organisationId}`
+with `X-Identity-Service-Token` (the same token per service as reference delivery, from
+`stride.reference-sync.*`). Each service keeps the fields it needs and ignores the rest:
 
-The intended merchant contract is one Identity-owned snapshot for both create and update:
-`organisationId`, `tradingName`, `email`, `countryId`, `countryCode`, `currencyCode`, and
-`identityStatus`. Each target may ignore fields it does not use. Payout's existing upsert can
-consume the fields it needs; Collection needs an internal upsert keyed by `organisationId` that
-accepts this snapshot. Its current dashboard create and profile update routes cannot serve as
-the shared upsert contract. Finance has no merchant sync REST interface, so no merchant snapshot
-is delivered there today. No merchant sync call has yet been wired in Identity.
+| Target | What it keeps |
+| --- | --- |
+| Collection | Trading name, email, country (resolved by `countryCode`, must be enabled), currency (must exist) and `identityStatus`, on its `merchant` row keyed by `organisationId`. Collection-owned settings (merchant code, MCC) are untouched. |
+| Payout | The same fields as Collection, on its own `merchant` row; only `ACTIVE` merchants can pay out. |
+| Finance | The trading name on `merchant_map`, for reports, creating the row with no payout merchant yet. `identityStatus` does not change the mapping's status, which alone decides whether payouts may be reserved. |
 
-Create, profile update, approval, suspension, and closure should all use that full snapshot with
-the current `identityStatus`; a status-only or delete-shaped body would create a second contract.
-For example, both Collection and Payout should receive this exact JSON for a pending merchant:
+The merchant is sent when it is captured (`PENDING`), when its trading name, email or country
+changes, and when KYB is approved (`ACTIVE`). A rejected KYB leaves the merchant `PENDING` and
+sends nothing. Identity has no suspend or close route yet.
+
+How it is sent: after the change commits, Identity calls each configured service's REST API
+directly, in the same request. There is no queue or outbox, and a rolled-back change sends nothing.
+A service with a blank URL or token is skipped (`NOT_CONFIGURED`). A refused or failed call
+(`HTTP_422` for a country or currency the service doesn't have, `UNREACHABLE`, ...) does not fail
+the user's request and is not retried: it is logged as `[MerchantSync][Send] merchant not sent to
+every service` with each service's result, and the merchant's next change sends it again.
+
+Deliver the merchant's currency and country (Administration → Reference data) before capturing it;
+otherwise Collection and Payout refuse the merchant with 422.
+
+For example, every service receives this JSON for a pending merchant:
 
 ```json
 {
@@ -110,10 +118,6 @@ For example, both Collection and Payout should receive this exact JSON for a pen
   "identityStatus": "PENDING"
 }
 ```
-
-The peer decides which fields to persist. For a later change, Identity sends all seven fields
-again and changes only their values. Reference currency and country delivery must succeed before
-a merchant is sent to a peer that resolves those references.
 
 The reference REST endpoints are separate. Identity sends the same full currency JSON to
 Collection, Payout, and Finance: `id`, `currencyCode`, `numericCode`, `name`, and `minorUnits`.

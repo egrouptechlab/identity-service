@@ -46,6 +46,8 @@ public class MerchantUpdateService {
     static final String PHONE_NUMBER = "phoneNumber";
     static final String WEBSITE = "website";
     static final String COUNTRY_CODE = "countryCode";
+    /** The fields peer services keep; changing any of them sends the merchant to them again. */
+    private static final List<String> SYNCED_FIELDS = List.of(TRADING_NAME, EMAIL, COUNTRY_CODE);
 
     private static final int MAX_NAME_LENGTH = 150;
     private static final int MAX_REGISTRATION_NUMBER_LENGTH = 40;
@@ -77,6 +79,7 @@ public class MerchantUpdateService {
     private final CountryRepository countryRepository;
     private final MerchantProfileService profileService;
     private final AuditWriter auditWriter;
+    private final MerchantSyncService merchantSyncService;
     private final Clock clock;
 
     @Transactional
@@ -99,6 +102,9 @@ public class MerchantUpdateService {
         merchant.setUpdatedAt(DbTime.now(clock));
         organisationRepository.save(merchant);
         recordAudit(merchantId, oldValues, newValues, actor);
+        if (SYNCED_FIELDS.stream().anyMatch(body::has)) {
+            merchantSyncService.sendAfterCommit(merchant);
+        }
         return profileService.get(merchantId);
     }
 

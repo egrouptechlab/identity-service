@@ -1,5 +1,7 @@
 package com.stride.identity.merchant.service;
 
+import com.stride.identity.merchant.model.MerchantUserAccess;
+import com.stride.identity.merchant.model.MerchantUserRecord;
 import com.stride.identity.merchant.dto.MerchantUserCreateRequest;
 import com.stride.identity.merchant.dto.MerchantUserListFilter;
 import com.stride.identity.merchant.dto.MerchantUserListResponse;
@@ -141,7 +143,7 @@ public class MerchantUserService {
         UserAccount account = findOrCreateAccount(merchantId, person);
         OrganisationUser link = createLink(merchantId, account, request.getJobTitle());
         replaceRoles(merchantId, account.getId(), roles);
-        recordAudit(AuditAction.MERCHANT_USER_CREATED, merchantId, link.getId(), actor, null,
+        recordAudit(AuditAction.MERCHANT_USER_CREATED, link, actor, null,
                 Map.of(AuditFields.USER_ACCOUNT_ID, account.getId(), AuditFields.STATUS, StatusCodes.ACTIVE,
                         AuditFields.ROLES, roles.stream().map(Role::getCode).sorted().toList()));
         return toResponse(merchantId, link);
@@ -168,7 +170,7 @@ public class MerchantUserService {
         markUpdatedAndSave(link);
         after.put(AuditFields.USER_ACCOUNT_ID, link.getUserAccountId());
         AuditAction action = request.roles() != null ? AuditAction.MERCHANT_USER_ROLES_CHANGED : AuditAction.MERCHANT_USER_UPDATED;
-        recordAudit(action, merchantId, linkId, actor, before, after);
+        recordAudit(action, link, actor, before, after);
         return toResponse(merchantId, link);
     }
 
@@ -191,7 +193,7 @@ public class MerchantUserService {
         markUpdatedAndSave(link);
         accountSessions.endAllSessions(link.getUserAccountId());
         AuditAction auditAction = action == StatusAction.SUSPEND ? AuditAction.MERCHANT_USER_SUSPENDED : AuditAction.MERCHANT_USER_REACTIVATED;
-        recordAudit(auditAction, merchantId, linkId, actor, Map.of(AuditFields.STATUS, previous),
+        recordAudit(auditAction, link, actor, Map.of(AuditFields.STATUS, previous),
                 Map.of(AuditFields.STATUS, link.getStatus(), AuditFields.REASON, reason));
         return toResponse(merchantId, link);
     }
@@ -204,7 +206,7 @@ public class MerchantUserService {
         markUpdatedAndSave(link);
         currentRoles(merchantId, link.getUserAccountId()).forEach(assignment -> assignment.setDeleted(true));
         accountSessions.endAllSessions(link.getUserAccountId());
-        recordAudit(AuditAction.MERCHANT_USER_REMOVED, merchantId, linkId, actor, null,
+        recordAudit(AuditAction.MERCHANT_USER_REMOVED, link, actor, null,
                 Map.of(AuditFields.USER_ACCOUNT_ID, link.getUserAccountId()));
     }
 
@@ -222,7 +224,7 @@ public class MerchantUserService {
         account.setPasswordChangeRequired(true);
         userAccountRepository.save(account);
         accountSessions.endAllSessions(account.getId());
-        recordAudit(AuditAction.MERCHANT_USER_PASSWORD_CHANGE_REQUIRED, merchantId, linkId, actor, null,
+        recordAudit(AuditAction.MERCHANT_USER_PASSWORD_CHANGE_REQUIRED, link, actor, null,
                 Map.of(AuditFields.USER_ACCOUNT_ID, account.getId()));
         return toResponse(merchantId, link);
     }
@@ -238,7 +240,7 @@ public class MerchantUserService {
         OrganisationUser link = requireLink(merchantId, linkId);
         UserAccount account = requireAccountChangeableHere(link, mayChangeSharedAccount);
         accountSessions.clearSignInLockout(account.getId(), account.getUsername());
-        recordAudit(AuditAction.MERCHANT_USER_UNLOCKED, merchantId, linkId, actor, null,
+        recordAudit(AuditAction.MERCHANT_USER_UNLOCKED, link, actor, null,
                 Map.of(AuditFields.USER_ACCOUNT_ID, account.getId()));
         return toResponse(merchantId, link);
     }
@@ -264,7 +266,7 @@ public class MerchantUserService {
         userAccountRepository.save(account);
         accountSessions.endAllSessions(account.getId());
         credentialsNotifier.sendCredentials(account.getId(), account.getUsername(), password, person.getEmail(), person.getPhoneNumber());
-        recordAudit(AuditAction.MERCHANT_USER_CREDENTIALS_RESENT, merchantId, linkId, actor, null,
+        recordAudit(AuditAction.MERCHANT_USER_CREDENTIALS_RESENT, link, actor, null,
                 Map.of(AuditFields.USER_ACCOUNT_ID, account.getId()));
         return toResponse(merchantId, link);
     }
@@ -378,9 +380,13 @@ public class MerchantUserService {
                 throw new NotFoundException(PERSON_NOT_FOUND);
             }
             List<RoleAssignment> assignments = rolesByAccount.getOrDefault(account.getId(), List.of());
-            return merchantUserMapper.toUserResponse(link, account, person, roleCodes(assignments), permissionCodes(assignments),
-                    ownerPersonIds.contains(person.getId()), signInLockout.isLocked(account.getId(), account.getUsername()),
-                    creators.get(link.getId()));
+            MerchantUserAccess access = MerchantUserAccess.builder()
+                    .roleCodes(roleCodes(assignments))
+                    .permissionCodes(permissionCodes(assignments))
+                    .locked(signInLockout.isLocked(account.getId(), account.getUsername()))
+                    .build();
+            return merchantUserMapper.toUserResponse(new MerchantUserRecord(link, account, person), access,
+                    ownerPersonIds.contains(person.getId()), creators.get(link.getId()));
         }).toList();
     }
 
@@ -431,13 +437,13 @@ public class MerchantUserService {
         organisationUserRepository.save(link);
     }
 
-    private void recordAudit(final AuditAction action, final long merchantId, final long linkId, final AccessSession actor,
+    private void recordAudit(final AuditAction action, final OrganisationUser link, final AccessSession actor,
                              final Map<String, Object> oldValues, final Map<String, Object> newValues) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(action)
                 .entityType(AuditEntityType.ORGANISATION_USER)
-                .entityId(linkId)
-                .organisationId(merchantId)
+                .entityId(link.getId())
+                .organisationId(link.getOrganisationId())
                 .oldValues(oldValues)
                 .newValues(newValues)
                 .build());

@@ -1,11 +1,12 @@
 package com.stride.identity.merchant.mapper;
 
-import com.stride.identity.merchant.dto.ApiClientCreateRequest;
 import com.stride.identity.merchant.dto.ApiClientResponse;
 
 import com.stride.identity.platform.account.ApiClient;
 import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
+import com.stride.identity.merchant.model.ApiClientCredentials;
+import com.stride.identity.merchant.model.ApiClientSettings;
 import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.platform.reference.StatusCodes;
 import java.time.Instant;
@@ -19,21 +20,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class ApiClientMapper {
 
-    /**
-     * @param clientId   the generated public client id
-     * @param secretHash the bcrypt hash of the generated secret; the secret itself is never stored
-     */
-    public ApiClient toNewApiClient(final long merchantId, final ApiClientCreateRequest request, final String name,
-                                    final String clientId, final String secretHash, final int accessTokenTtlSeconds,
-                                    final Instant now) {
+    public ApiClient toNewApiClient(final long merchantId, final ApiClientSettings settings,
+                                    final ApiClientCredentials credentials, final Instant now) {
         ApiClient client = new ApiClient();
         client.setClientType(MerchantCodes.MERCHANT_ROLE);
         client.setOrganisationId(merchantId);
-        client.setName(name);
-        client.setEnvironment(request.getEnvironment());
-        client.setClientId(clientId);
-        client.setClientSecretHash(secretHash);
-        client.setAccessTokenTtlSeconds(accessTokenTtlSeconds);
+        client.setName(settings.getName());
+        client.setEnvironment(settings.getEnvironment());
+        client.setClientId(credentials.getClientId());
+        client.setClientSecretHash(credentials.getSecretHash());
+        client.setAccessTokenTtlSeconds(settings.getAccessTokenTtlSeconds());
         client.setStatus(StatusCodes.ACTIVE);
         client.setCreatedAt(now);
         client.setUpdatedAt(now);

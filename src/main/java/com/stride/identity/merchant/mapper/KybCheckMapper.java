@@ -2,8 +2,8 @@ package com.stride.identity.merchant.mapper;
 
 import com.stride.identity.merchant.dto.KybCheckRequest;
 import com.stride.identity.merchant.dto.MerchantProfileResponse;
+import com.stride.identity.merchant.model.KybCheckResult;
 import com.stride.identity.merchant.model.KycCheck;
-import com.stride.identity.merchant.model.MerchantCodes;
 import java.time.Instant;
 import org.springframework.stereotype.Component;
 
@@ -11,21 +11,17 @@ import org.springframework.stereotype.Component;
 @Component
 public class KybCheckMapper {
 
-    /**
-     * @param provider {@code MANUAL}, or the name of the provider that ran the check
-     * @param note     the back-office user's note for a manual check, otherwise {@code null}
-     */
-    public KycCheck toNewCheck(final long merchantId, final KybCheckRequest request, final String provider, final String result,
-                               final String note, final Instant now) {
+    public KycCheck toNewCheck(final long merchantId, final KybCheckRequest request, final KybCheckResult checkResult,
+                               final Instant now) {
         KycCheck check = new KycCheck();
         switch (request.getSubjectType()) {
             case ORGANISATION -> check.setOrganisationId(merchantId);
             case PERSON -> check.setPersonId(request.getSubjectId());
             case DOCUMENT -> check.setKycDocumentId(request.getSubjectId());
         }
-        check.setProvider(provider);
-        check.setResult(result);
-        check.setNote(note);
+        check.setProvider(checkResult.getProvider());
+        check.setResult(checkResult.getResult());
+        check.setNote(checkResult.getNote());
         check.setCreatedAt(now);
         return check;
     }

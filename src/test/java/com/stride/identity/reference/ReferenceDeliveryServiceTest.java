@@ -2,104 +2,157 @@ package com.stride.identity.reference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.stride.identity.platform.audit.AuditEntityType;
-import com.stride.identity.platform.security.AccessSession;
-import com.stride.identity.shared.exception.NotFoundException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.stride.identity.platform.audit.AuditEntityType;
+import com.stride.identity.platform.paymentservice.PaymentServiceClient;
+import com.stride.identity.platform.paymentservice.PaymentServiceSettings;
+import com.stride.identity.platform.reference.Country;
+import com.stride.identity.platform.reference.CountryRepository;
+import com.stride.identity.platform.reference.Currency;
+import com.stride.identity.platform.reference.CurrencyRepository;
+import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.shared.exception.NotFoundException;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class ReferenceDeliveryServiceTest {
-    @Mock JdbcTemplate jdbc;
+    @Mock CountryRepository countryRepository;
+    @Mock CurrencyRepository currencyRepository;
     @Mock ReferenceDeliveryAudit audit;
     private final AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7L, "family");
+    private final ObjectMapper json = new ObjectMapper();
+    private final Map<String, JsonNode> bodies = new ConcurrentHashMap<>();
+    private final Map<String, String> paths = new ConcurrentHashMap<>();
+    private final PaymentServiceSettings paymentServices = new PaymentServiceSettings();
+    private HttpServer server;
 
-    @Test
-    void missingCurrencyUsesTheNotFoundContract() {
-        when(jdbc.query(anyString(), ArgumentMatchers.<RowMapper<ReferenceCurrencyCopy>>any(), eq("KES")))
-                .thenReturn(List.of());
-
-        assertThatThrownBy(() -> service().deliverCurrency("KES", actor))
-                .isInstanceOf(NotFoundException.class);
-    }
-
-    @Test
-    void partialOutcomesAreReturnedWithTheActingUserAudited() {
-        when(jdbc.query(anyString(), ArgumentMatchers.<RowMapper<ReferenceCurrencyCopy>>any(), eq("KES")))
-                .thenReturn(List.of(new ReferenceCurrencyCopy((short) 1, "KES", "404", "Kenyan shilling", 2)));
-
-        ReferenceDeliveryResult result = service().deliverCurrency("KES", actor);
-
-        assertThat(result.currency()).containsEntry("collection", "NOT_CONFIGURED")
-                .containsEntry("payout", "NOT_CONFIGURED")
-                .containsEntry("finance", "NOT_CONFIGURED");
-        org.mockito.Mockito.verify(audit).recordRequest(AuditEntityType.CURRENCY, 1L, "KES", actor);
-    }
-
-    @Test
-    void currencyRestBodiesShareEveryCurrencyFieldAcrossTargets() throws Exception {
-        ObjectMapper json = new ObjectMapper();
-        Map<String, JsonNode> bodies = new ConcurrentHashMap<>();
-        Map<String, String> paths = new ConcurrentHashMap<>();
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/internal/identity/reference/currencies/", exchange -> {
-            String target = exchange.getRequestHeaders().getFirst("X-Identity-Service-Token");
-            bodies.put(target, json.readTree(exchange.getRequestBody()));
-            paths.put(target, exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
+    @BeforeEach
+    void start() throws Exception {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/internal/identity/reference/", exchange -> {
+            String token = exchange.getRequestHeaders().getFirst("X-Identity-Service-Token");
+            String path = exchange.getRequestURI().getPath();
+            String kind = path.contains("/countries/") ? "country:" : "currency:";
+            bodies.put(kind + token, json.readTree(exchange.getRequestBody()));
+            paths.put(kind + token, exchange.getRequestMethod() + " " + path);
             exchange.sendResponseHeaders(204, -1);
             exchange.close();
         });
         server.start();
-        try {
-            ReferenceSyncProperties targets = new ReferenceSyncProperties();
-            String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
-            configure(targets.getCollection(), baseUrl, "collection-test-token");
-            configure(targets.getPayout(), baseUrl, "payout-test-token");
-            configure(targets.getFinance(), baseUrl, "finance-test-token");
-            when(jdbc.query(anyString(), ArgumentMatchers.<RowMapper<ReferenceCurrencyCopy>>any(), eq("KES")))
-                    .thenReturn(List.of(new ReferenceCurrencyCopy((short) 1, "KES", "404", "Kenyan shilling", 2)));
-
-            ReferenceDeliveryResult result = new ReferenceDeliveryService(jdbc, targets, audit)
-                    .deliverCurrency("KES", actor);
-
-            assertThat(result.currency()).containsEntry("collection", "DELIVERED")
-                    .containsEntry("payout", "DELIVERED").containsEntry("finance", "DELIVERED");
-            for (String target : List.of("collection-test-token", "payout-test-token")) {
-                assertThat(paths.get(target)).isEqualTo("PUT /internal/identity/reference/currencies/1");
-            }
-            assertThat(paths.get("finance-test-token")).isEqualTo("PUT /internal/identity/reference/currencies/KES");
-            JsonNode sharedBody = bodies.get("finance-test-token");
-            assertThat(sharedBody.get("minorUnits").asInt()).isEqualTo(2);
-            assertThat(sharedBody.get("currencyCode").asText()).isEqualTo("KES");
-            assertThat(bodies.get("collection-test-token")).isEqualTo(sharedBody);
-            assertThat(bodies.get("payout-test-token")).isEqualTo(sharedBody);
-        } finally {
-            server.stop(0);
-        }
     }
 
-    private static void configure(ReferenceSyncProperties.Target target, String baseUrl, String token) {
-        target.setBaseUrl(baseUrl);
-        target.setToken(token);
+    @AfterEach
+    void stop() {
+        server.stop(0);
+    }
+
+    @Test
+    void missingCurrencyUsesTheNotFoundContract() {
+        when(currencyRepository.findByCurrencyCode("KES")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service().deliverCurrency("KES", actor)).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void unconfiguredServicesAreReportedAndTheActingUserAudited() {
+        when(currencyRepository.findByCurrencyCode("KES")).thenReturn(Optional.of(shilling()));
+
+        ReferenceDeliveryResult result = service().deliverCurrency("KES", actor);
+
+        assertThat(result.getCurrency()).containsEntry("collection", "NOT_CONFIGURED")
+                .containsEntry("payout", "NOT_CONFIGURED").containsEntry("finance", "NOT_CONFIGURED");
+        verify(audit).recordRequest(AuditEntityType.CURRENCY, 1L, "KES", actor);
+    }
+
+    @Test
+    void everyServiceReceivesTheSameCurrencyBody() {
+        configureAll();
+        when(currencyRepository.findByCurrencyCode("KES")).thenReturn(Optional.of(shilling()));
+
+        ReferenceDeliveryResult result = service().deliverCurrency("KES", actor);
+
+        assertThat(result.getCurrency()).containsEntry("collection", "DELIVERED")
+                .containsEntry("payout", "DELIVERED").containsEntry("finance", "DELIVERED");
+        for (String token : List.of("collection-test-token", "payout-test-token")) {
+            assertThat(paths.get("currency:" + token)).isEqualTo("PUT /internal/identity/reference/currencies/1");
+        }
+        assertThat(paths.get("currency:finance-test-token")).isEqualTo("PUT /internal/identity/reference/currencies/KES");
+        JsonNode body = bodies.get("currency:finance-test-token");
+        assertThat(body.get("minorUnits").asInt()).isEqualTo(2);
+        assertThat(body.get("currencyCode").asText()).isEqualTo("KES");
+        assertThat(bodies.get("currency:collection-test-token")).isEqualTo(body);
+        assertThat(bodies.get("currency:payout-test-token")).isEqualTo(body);
+    }
+
+    @Test
+    void countryIsSentWithItsCurrencyToCollectionAndPayout() {
+        configureAll();
+        when(countryRepository.findWithCurrencyByCountryCodeAndDeletedFalse("KE")).thenReturn(Optional.of(kenya()));
+
+        ReferenceDeliveryResult result = service().deliverCountry("KE", actor);
+
+        assertThat(result.getCountry()).containsEntry("collection", "DELIVERED").containsEntry("payout", "DELIVERED");
+        assertThat(paths.get("country:collection-test-token")).isEqualTo("PUT /internal/identity/reference/countries/3");
+        JsonNode body = bodies.get("country:payout-test-token");
+        assertThat(body.get("alpha3Code").asText()).isEqualTo("KEN");
+        assertThat(body.get("currencyCode").asText()).isEqualTo("KES");
+        assertThat(body.get("nationalNumberLength").asInt()).isEqualTo(9);
+        verify(audit).recordRequest(AuditEntityType.COUNTRY, 3L, "KE", actor);
+    }
+
+    private void configureAll() {
+        String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+        configure(paymentServices.getCollection(), baseUrl, "collection-test-token");
+        configure(paymentServices.getPayout(), baseUrl, "payout-test-token");
+        configure(paymentServices.getFinance(), baseUrl, "finance-test-token");
+    }
+
+    private static void configure(PaymentServiceSettings.Endpoint endpoint, String baseUrl, String token) {
+        endpoint.setBaseUrl(baseUrl);
+        endpoint.setToken(token);
     }
 
     private ReferenceDeliveryService service() {
-        return new ReferenceDeliveryService(jdbc, new ReferenceSyncProperties(), audit);
+        return new ReferenceDeliveryService(countryRepository, currencyRepository, paymentServices,
+                new PaymentServiceClient(), audit);
+    }
+
+    private static Currency shilling() {
+        Currency currency = new Currency();
+        ReflectionTestUtils.setField(currency, "id", 1L);
+        ReflectionTestUtils.setField(currency, "currencyCode", "KES");
+        ReflectionTestUtils.setField(currency, "numericCode", "404");
+        ReflectionTestUtils.setField(currency, "name", "Kenyan shilling");
+        ReflectionTestUtils.setField(currency, "minorUnits", 2);
+        return currency;
+    }
+
+    private static Country kenya() {
+        Country country = new Country();
+        ReflectionTestUtils.setField(country, "id", 3L);
+        ReflectionTestUtils.setField(country, "countryCode", "KE");
+        ReflectionTestUtils.setField(country, "alpha3Code", "KEN");
+        ReflectionTestUtils.setField(country, "numericCode", "404");
+        ReflectionTestUtils.setField(country, "name", "Kenya");
+        ReflectionTestUtils.setField(country, "currency", shilling());
+        ReflectionTestUtils.setField(country, "dialCode", "254");
+        ReflectionTestUtils.setField(country, "nationalNumberLength", 9);
+        return country;
     }
 }

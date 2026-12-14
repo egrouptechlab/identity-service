@@ -55,6 +55,7 @@ public class MerchantCaptureService {
     private final MerchantAddressMapper addressMapper;
     private final MerchantPersonMapper personMapper;
     private final AuditWriter auditWriter;
+    private final MerchantSyncService merchantSyncService;
     private final Clock clock;
 
     @Transactional
@@ -69,6 +70,7 @@ public class MerchantCaptureService {
         saveAddresses(merchant.getId(), request);
         savePeople(merchant.getId(), request);
         recordCreation(merchant, actor);
+        merchantSyncService.sendAfterCommit(merchant);
         return profileService.get(merchant.getId());
     }
 

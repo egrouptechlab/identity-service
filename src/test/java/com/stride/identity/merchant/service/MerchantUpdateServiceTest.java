@@ -2,6 +2,7 @@ package com.stride.identity.merchant.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stride.identity.platform.organisation.Organisation;
+import com.stride.identity.platform.reference.Country;
 import com.stride.identity.platform.reference.CountryRepository;
 import com.stride.identity.platform.organisation.OrganisationRepository;
 import com.stride.identity.platform.audit.AuditWriter;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -27,12 +29,13 @@ class MerchantUpdateServiceTest {
     @Mock CountryRepository countries;
     @Mock MerchantProfileService profiles;
     @Mock AuditWriter audit;
+    @Mock MerchantSyncService merchantSyncService;
     MerchantUpdateService service;
     ObjectMapper mapper = new ObjectMapper();
     AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7, "family");
 
     @BeforeEach
-    void setUp() { service = new MerchantUpdateService(new MerchantLookup(organisations), organisations, countries, profiles, audit, Clock.systemUTC()); }
+    void setUp() { service = new MerchantUpdateService(new MerchantLookup(organisations), organisations, countries, profiles, audit, merchantSyncService, Clock.systemUTC()); }
 
     @Test
     void rejectsReadOnlyStageAsUnknownFieldBeforeWrite() {
@@ -40,7 +43,37 @@ class MerchantUpdateServiceTest {
         assertThatThrownBy(() -> service.update(12, body, actor))
                 .isInstanceOf(ValidationException.class)
                 .satisfies(e -> assertThat(((ValidationException) e).getErrorCode()).isEqualTo(ErrorCode.UNKNOWN_FIELD));
-        verifyNoInteractions(organisations, audit);
+        verifyNoInteractions(organisations, audit, merchantSyncService);
+    }
+
+    @Test
+    void tradingNameChangeSendsTheMerchantToPaymentServices() {
+        Organisation merchant = merchant();
+        when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(merchant));
+
+        service.update(12, mapper.createObjectNode().put("tradingName", "Acme Two"), actor);
+
+        verify(merchantSyncService).sendAfterCommit(merchant);
+    }
+
+    @Test
+    void websiteOnlyChangeIsNotSent() {
+        when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(merchant()));
+
+        service.update(12, mapper.createObjectNode().put("website", "https://acme.example"), actor);
+
+        verifyNoInteractions(merchantSyncService);
+    }
+
+    private static Organisation merchant() {
+        Country kenya = new Country();
+        ReflectionTestUtils.setField(kenya, "id", 1L);
+        Organisation merchant = new Organisation();
+        merchant.setId(12L);
+        merchant.setTradingName("Acme");
+        merchant.setRegistrationNumber("PVT-1");
+        merchant.setCountry(kenya);
+        return merchant;
     }
 
 }

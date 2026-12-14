@@ -36,9 +36,18 @@ public class CurrentUserService {
                 ? global.stream().flatMap(row -> row.getRole().getPermissions().stream())
                     .map(Permission::getCode).distinct().sorted().map(CurrentUserResponse.Grant::new).toList()
                 : List.of();
-        var user = new CurrentUserResponse.User(account.getId(), account.getUserType(), account.getUsername(), person.getFirstName(),
-                person.getMiddleName(), person.getLastName(), person.getEmail(), person.getPhoneNumber(),
-                account.getStatus(), account.isPasswordChangeRequired());
-        return new CurrentUserResponse(user, roles, grants);
+        CurrentUserResponse.User user = CurrentUserResponse.User.builder()
+                .id(account.getId())
+                .userType(account.getUserType())
+                .username(account.getUsername())
+                .firstName(person.getFirstName())
+                .middleName(person.getMiddleName())
+                .lastName(person.getLastName())
+                .email(person.getEmail())
+                .phoneNumber(person.getPhoneNumber())
+                .status(account.getStatus())
+                .passwordChangeRequired(account.isPasswordChangeRequired())
+                .build();
+        return CurrentUserResponse.builder().user(user).roles(roles).grants(grants).build();
     }
 }
