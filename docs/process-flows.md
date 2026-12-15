@@ -67,20 +67,20 @@ Logging out or detecting a reused user refresh token kills the relevant family.
 
 ### 2.1 Login
 
-`POST /identity/auth/login` → `AuthController.login` → `SignInService.login`.
+`POST /identity/auth/login` → `AuthSessionController.login` → `SignInService.login`.
 
 ```mermaid
 sequenceDiagram
     participant Client
-    participant AuthController
+    participant AuthSessionController
     participant SignInService
     participant SignInLockout
     participant UserAccountRepository
     participant SessionService
     participant Redis
 
-    Client->>AuthController: POST /identity/auth/login {username, password}
-    AuthController->>SignInService: login(username, password)
+    Client->>AuthSessionController: POST /identity/auth/login {username, password}
+    AuthSessionController->>SignInService: login(username, password)
     SignInService->>UserAccountRepository: findByUsername(username)
     SignInService->>SignInLockout: subjectFor(accountId?, username)
     SignInService->>SignInLockout: requireNotLocked(subject)
@@ -134,7 +134,7 @@ the lower-cased username when the account doesn't exist at all.
 
 ### 2.3 Token refresh and rotation
 
-`POST /identity/auth/refresh` → `AuthController.refresh` → `SessionService.refreshSession`. This is
+`POST /identity/auth/refresh` → `AuthSessionController.refresh` → `SessionService.refreshSession`. This is
 the most involved flow in the service, because it has to handle concurrent refreshes from the same
 client (e.g. two browser tabs) safely, without either tab getting signed out.
 
@@ -233,22 +233,22 @@ request to those services, and forwards the result as headers.
 ```mermaid
 sequenceDiagram
     participant Gateway as Reverse proxy / gateway
-    participant AuthController
+    participant PeerTokenValidationController
     participant IntrospectionService
     participant SignedGrantsSigner
     participant Peer as Collection or Payout service
 
-    Gateway->>AuthController: POST /identity/auth/validate?audience=psp.collection<br/>(Bearer: caller's own session token)
-    AuthController->>IntrospectionService: snapshotFor(session)
-    IntrospectionService-->>AuthController: roles + role grants
-    AuthController->>SignedGrantsSigner: sign(session, "psp.collection", snapshot)
+    Gateway->>PeerTokenValidationController: POST /identity/auth/validate?audience=psp.collection<br/>(Bearer: caller's own session token)
+    PeerTokenValidationController->>IntrospectionService: snapshotFor(session)
+    IntrospectionService-->>PeerTokenValidationController: roles + role grants
+    PeerTokenValidationController->>SignedGrantsSigner: sign(session, "psp.collection", snapshot)
     alt audience not psp.collection or psp.payout
         SignedGrantsSigner-->>Gateway: 422 ValidationException
     else no SIGNED_GRANTS_PRIVATE_KEY configured
         SignedGrantsSigner-->>Gateway: 503 ServiceUnavailableException (fails closed)
     else signing succeeds
-        SignedGrantsSigner-->>AuthController: RS256 JWT, 60s TTL
-        AuthController-->>Gateway: 200, headers:<br/>X-User-Id, X-User-Roles,<br/>X-User-Grants, X-User-Grants-Signed
+        SignedGrantsSigner-->>PeerTokenValidationController: RS256 JWT, 60s TTL
+        PeerTokenValidationController-->>Gateway: 200, headers:<br/>X-User-Id, X-User-Roles,<br/>X-User-Grants, X-User-Grants-Signed
         Gateway->>Peer: forwards request with those headers<br/>(overwriting any incoming X-User-* first)
         Peer->>Peer: SignedGrantsVerifier checks signature,<br/>audience and expiry
     end
