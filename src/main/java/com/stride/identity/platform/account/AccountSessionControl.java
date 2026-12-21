@@ -11,5 +11,5 @@ public interface AccountSessionControl {
     void endAllSessions(long userAccountId);
 
     /** Clears a sign-in lockout caused by too many wrong passwords. */
-    void clearSignInLockout(long userAccountId, String username);
+    void clearSignInLockout(long userAccountId);
 }

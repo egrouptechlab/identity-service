@@ -405,7 +405,7 @@ public class UserService {
                 .phoneNumberMasked(TextValues.maskPhone(person.getPhoneNumber()))
                 .status(account.getStatus())
                 .statusDescription(account.getStatusDescription())
-                .locked(lockout.isLocked(account.getId(), account.getUsername()))
+                .locked(lockout.isLocked(account.getId()))
                 .passwordChangeRequired(account.isPasswordChangeRequired())
                 .roles(active.stream().map(row -> new UserResponse.Role(row.getRole().getCode(), row.getRole().getName())).toList())
                 .permissions(permissionCodes(active.stream().map(RoleAssignment::getRole).toList()))

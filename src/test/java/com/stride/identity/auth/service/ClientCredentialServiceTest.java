@@ -69,7 +69,7 @@ class ClientCredentialServiceTest {
     void exchangesAnActiveClientSecretForAnAccessOnlyToken() {
         var client = activeSandboxClient();
         when(clients.findByClientIdAndDeletedFalse(client.getClientId())).thenReturn(Optional.of(client));
-        when(lockout.subjectFor(null, "client:" + client.getClientId())).thenReturn("subject");
+        when(lockout.subjectForIdentifier("client:" + client.getClientId())).thenReturn("subject");
         when(encoder.matches("secret", "current-hash")).thenReturn(true);
         var role = mock(Role.class);
         when(role.getCode()).thenReturn("MERCHANT_MAKER");
@@ -93,7 +93,7 @@ class ClientCredentialServiceTest {
         client.setPreviousSecretHash("old-hash");
         client.setPreviousSecretExpiresAt(NOW.minusSeconds(1));
         when(clients.findByClientIdAndDeletedFalse(client.getClientId())).thenReturn(Optional.of(client));
-        when(lockout.subjectFor(null, "client:" + client.getClientId())).thenReturn("subject");
+        when(lockout.subjectForIdentifier("client:" + client.getClientId())).thenReturn("subject");
         when(lockout.recordFailure("subject")).thenReturn(new ForbiddenException("Invalid credentials."));
 
         assertThatThrownBy(() -> service.exchange(ClientCredentialsRequest.builder().clientId(client.getClientId()).clientSecret("old").build()))

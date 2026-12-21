@@ -40,7 +40,9 @@ public class SignInService {
      */
     public LoginOutcome login(final String username, final String password) {
         Optional<UserAccount> account = userAccountRepository.findByUsername(username);
-        String subject = lockout.subjectFor(account.map(UserAccount::getId).orElse(null), username);
+        String subject = account.map(UserAccount::getId)
+                .map(lockout::subjectForAccount)
+                .orElseGet(() -> lockout.subjectForIdentifier(username));
         lockout.requireNotLocked(subject);
 
         String passwordHash = account.map(UserAccount::getPasswordHash).orElse(TimingSafeHash.NO_MATCH);

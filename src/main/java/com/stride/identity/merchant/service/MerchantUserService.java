@@ -240,7 +240,7 @@ public class MerchantUserService {
                                        final boolean mayChangeSharedAccount) {
         OrganisationUser link = requireLink(merchantId, linkId);
         UserAccount account = requireAccountChangeableHere(link, mayChangeSharedAccount);
-        accountSessions.clearSignInLockout(account.getId(), account.getUsername());
+        accountSessions.clearSignInLockout(account.getId());
         recordAudit(AuditAction.MERCHANT_USER_UNLOCKED, link, actor, null,
                 Map.of(AuditFields.USER_ACCOUNT_ID, account.getId()));
         return toResponse(merchantId, link);
@@ -392,7 +392,7 @@ public class MerchantUserService {
             MerchantUserAccess access = MerchantUserAccess.builder()
                     .roleCodes(roleCodes(assignments))
                     .permissionCodes(permissionCodes(assignments))
-                    .locked(signInLockout.isLocked(account.getId(), account.getUsername()))
+                    .locked(signInLockout.isLocked(account.getId()))
                     .build();
             return merchantUserMapper.toUserResponse(new MerchantUserRecord(link, account, person), access,
                     ownerPersonIds.contains(person.getId()), creators.get(link.getId()));

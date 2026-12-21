@@ -5,6 +5,7 @@ import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.LockedException;
 import com.stride.identity.shared.redis.RedisKeys;
 import com.stride.identity.shared.redis.RedisUtil;
+import com.stride.identity.shared.util.Hashing;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -69,11 +70,12 @@ class SignInLockoutTest {
 
     @Test
     void subjectForTwoCaseVariantsOfAnUnknownUsernameShareOneCounter() {
-        assertThat(lockout.subjectFor(null, "Admin")).isEqualTo(lockout.subjectFor(null, "ADMIN"));
+        assertThat(lockout.subjectForIdentifier(" Admin ")).isEqualTo(lockout.subjectForIdentifier("ADMIN"));
     }
 
     @Test
-    void subjectForAKnownAccountKeysOnTheAccountIdRegardlessOfUsernameCase() {
-        assertThat(lockout.subjectFor(42L, "Admin")).isEqualTo(lockout.subjectFor(42L, "ADMIN"));
+    void subjectForAKnownAccountKeysOnTheAccountIdNeverOnAUsername() {
+        assertThat(lockout.subjectForAccount(42L)).isEqualTo(Hashing.hashSha256("user:42"));
+        assertThat(lockout.subjectForAccount(42L)).isNotEqualTo(lockout.subjectForIdentifier("42"));
     }
 }

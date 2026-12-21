@@ -311,7 +311,7 @@ class MerchantUserServiceTest {
         when(personRepository.findByIdAndDeletedFalse(7L)).thenReturn(Optional.of(person));
         when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L))
                 .thenReturn(List.of());
-        when(signInLockout.isLocked(99L, "ann@example.com")).thenReturn(true);
+        when(signInLockout.isLocked(99L)).thenReturn(true);
 
         assertThat(service.list(12L).getItems().getFirst().isLocked()).isTrue();
     }
@@ -412,7 +412,7 @@ class MerchantUserServiceTest {
 
         service.unlock(12L, link.getId(), actor, true);
 
-        verify(accountSessions).clearSignInLockout(99L, "ann@example.com");
+        verify(accountSessions).clearSignInLockout(99L);
         verify(organisationUserRepository, never()).countByUserAccountIdAndDeletedFalse(anyLong());
     }
 

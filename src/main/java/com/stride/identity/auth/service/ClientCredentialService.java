@@ -43,7 +43,7 @@ public class ClientCredentialService {
     @Transactional
     public ClientAccessTokenResponse exchange(final ClientCredentialsRequest request) {
         ApiClient client = clients.findByClientIdAndDeletedFalse(request.getClientId()).orElse(null);
-        String subject = lockout.subjectFor(null, "client:" + request.getClientId());
+        String subject = lockout.subjectForIdentifier("client:" + request.getClientId());
         lockout.requireNotLocked(subject);
 
         String currentHash = client == null || client.getClientSecretHash() == null

@@ -60,12 +60,13 @@ class SignInServiceTest {
     void rejectsAnUnknownUsernameWithTheSameMessageAsAWrongPassword() {
         when(userAccountRepository.findByUsername("ghost")).thenReturn(Optional.empty());
         when(passwordEncoder.matches(any(), any())).thenReturn(false);
-        when(lockout.recordFailure(any())).thenReturn(new ForbiddenException("Incorrect username or password."));
+        when(lockout.subjectForIdentifier("ghost")).thenReturn("ghost-subject");
+        when(lockout.recordFailure("ghost-subject")).thenReturn(new ForbiddenException("Incorrect username or password."));
 
         assertThatThrownBy(() -> signInService.login("ghost", "whatever"))
             .isInstanceOf(ForbiddenException.class)
             .hasMessageContaining("Incorrect username or password");
-        verify(lockout).recordFailure(any());
+        verify(lockout).recordFailure("ghost-subject");
     }
 
     @Test
@@ -93,12 +94,13 @@ class SignInServiceTest {
         var account = activeAccount("alice", "hashed"); // account.id() == 7L
         when(userAccountRepository.findByUsername("alice")).thenReturn(Optional.of(account));
         when(passwordEncoder.matches("right", "hashed")).thenReturn(true);
+        when(lockout.subjectForAccount(7L)).thenReturn("account-subject");
         when(sessionService.openSession(account)).thenReturn(aTokenPair());
 
         var result = signInService.login("alice", "right");
 
         assertThat(result).isEqualTo(aTokenPair());
-        verify(lockout).clearFailures(any());
+        verify(lockout).clearFailures("account-subject");
     }
 
     @Test

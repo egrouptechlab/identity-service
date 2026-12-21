@@ -28,14 +28,16 @@ public class SignInLockout implements AccountLockoutReader {
     private final AuthProperties properties;
 
     /**
-     * The lock/failure subject for a sign-in attempt: keyed on the account id when the account is
-     * known, so {@code Admin}/{@code ADMIN}/{@code aDmIn} share one counter instead of each getting
-     * their own threshold; falls back to the normalized identifier only when the account is unknown.
+     * The lock/failure subject of a known account: keyed on its id, so {@code Admin}/{@code ADMIN}/
+     * {@code aDmIn} share one counter instead of each getting their own threshold.
      */
-    public String subjectFor(final Long accountId, final String identifier) {
-        return accountId != null
-                ? Hashing.hashSha256("user:" + accountId)
-                : Hashing.hashSha256("name:" + identifier.trim().toLowerCase(Locale.ROOT));
+    public String subjectForAccount(final long accountId) {
+        return Hashing.hashSha256("user:" + accountId);
+    }
+
+    /** The lock/failure subject of an identifier with no known account, ignoring letter case. */
+    public String subjectForIdentifier(final String identifier) {
+        return Hashing.hashSha256("name:" + identifier.trim().toLowerCase(Locale.ROOT));
     }
 
     /** Throws {@link LockedException} while the subject's lock key exists. */
@@ -47,8 +49,8 @@ public class SignInLockout implements AccountLockoutReader {
 
     /** Whether the account currently has a sign-in lockout, for management screens. */
     @Override
-    public boolean isLocked(final long userAccountId, final String username) {
-        return redisUtil.get(RedisKeys.signInLock(subjectFor(userAccountId, username))) != null;
+    public boolean isLocked(final long userAccountId) {
+        return redisUtil.get(RedisKeys.signInLock(subjectForAccount(userAccountId))) != null;
     }
 
     /**

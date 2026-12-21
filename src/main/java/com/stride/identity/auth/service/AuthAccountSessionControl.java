@@ -18,7 +18,7 @@ public class AuthAccountSessionControl implements AccountSessionControl {
     }
 
     @Override
-    public void clearSignInLockout(final long userAccountId, final String username) {
-        signInLockout.unlock(signInLockout.subjectFor(userAccountId, username));
+    public void clearSignInLockout(final long userAccountId) {
+        signInLockout.unlock(signInLockout.subjectForAccount(userAccountId));
     }
 }

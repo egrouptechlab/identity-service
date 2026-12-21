@@ -196,7 +196,7 @@ class UserServiceTest {
             public long getTotal() { return 2; }
         }));
         when(people.findAllById(List.of(5L, 6L))).thenReturn(List.of(person(5L, "Ann"), person(6L, "Ben")));
-        when(lockout.isLocked(8L, "ann.locked")).thenReturn(true);
+        when(lockout.isLocked(8L)).thenReturn(true);
         Role role = mock(Role.class);
         Permission permission = mock(Permission.class);
         when(permission.getCode()).thenReturn("psp.audit.view");
