@@ -95,7 +95,9 @@ public class ClientCredentialService {
         if (grants.isEmpty()) {
             throw new UnauthorizedException(UserMessages.SESSION_ENDED);
         }
-        return new IntrospectionSnapshot(grants.stream().map(RoleGrant::getRole).collect(Collectors.toUnmodifiableSet()),
+        return new IntrospectionSnapshot(grants.stream()
+                .map(RoleGrant::getRole)
+                .collect(Collectors.toUnmodifiableSet()),
                 new UserGrants(client.getOrganisationId(), grants));
     }
 

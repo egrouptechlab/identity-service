@@ -233,22 +233,22 @@ request to those services, and forwards the result as headers.
 ```mermaid
 sequenceDiagram
     participant Gateway as Reverse proxy / gateway
-    participant PeerTokenValidationController
+    participant TokenValidationController
     participant IntrospectionService
     participant SignedGrantsSigner
     participant Peer as Collection or Payout service
 
-    Gateway->>PeerTokenValidationController: POST /identity/auth/validate?audience=psp.collection<br/>(Bearer: caller's own session token)
-    PeerTokenValidationController->>IntrospectionService: resolveGrants(session)
-    IntrospectionService-->>PeerTokenValidationController: roles + role grants
-    PeerTokenValidationController->>SignedGrantsSigner: sign(session, "psp.collection", snapshot)
+    Gateway->>TokenValidationController: POST /identity/auth/validate?audience=psp.collection<br/>(Bearer: caller's own session token)
+    TokenValidationController->>IntrospectionService: resolveGrants(session)
+    IntrospectionService-->>TokenValidationController: roles + role grants
+    TokenValidationController->>SignedGrantsSigner: sign(session, "psp.collection", snapshot)
     alt audience not psp.collection or psp.payout
         SignedGrantsSigner-->>Gateway: 422 ValidationException
     else no SIGNED_GRANTS_PRIVATE_KEY configured
         SignedGrantsSigner-->>Gateway: 503 ServiceUnavailableException (fails closed)
     else signing succeeds
-        SignedGrantsSigner-->>PeerTokenValidationController: RS256 JWT, 60s TTL
-        PeerTokenValidationController-->>Gateway: 200, headers:<br/>X-User-Id, X-User-Roles,<br/>X-User-Grants, X-User-Grants-Signed
+        SignedGrantsSigner-->>TokenValidationController: RS256 JWT, 60s TTL
+        TokenValidationController-->>Gateway: 200, headers:<br/>X-User-Id, X-User-Roles,<br/>X-User-Grants, X-User-Grants-Signed
         Gateway->>Peer: forwards request with those headers<br/>(overwriting any incoming X-User-* first)
         Peer->>Peer: SignedGrantsVerifier checks signature,<br/>audience and expiry
     end
