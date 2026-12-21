@@ -25,7 +25,6 @@ import com.stride.identity.platform.person.PersonRepository;
 import com.stride.identity.platform.person.PersonService;
 import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.platform.security.AccessSession;
-import com.stride.identity.shared.dto.ListFilter;
 import com.stride.identity.shared.dto.PagedResponse;
 import com.stride.identity.shared.dto.StatusCount;
 import com.stride.identity.shared.exception.ForbiddenException;
@@ -36,7 +35,6 @@ import com.stride.identity.shared.util.DbTime;
 import com.stride.identity.shared.util.RowVersions;
 import com.stride.identity.shared.util.TextValues;
 import com.stride.identity.shared.validation.ReasonValidator;
-import jakarta.persistence.criteria.Predicate;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -50,7 +48,6 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -99,7 +96,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public PagedResponse<UserResponse> list(UserListFilter filter) {
         filter.validate();
-        Page<UserAccount> page = userAccountRepository.findAll(specification(filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
+        Page<UserAccount> page = userAccountRepository.findAll(UserSpecifications.backOfficeUsersMatching(filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
         return PagedResponse.of(toResponses(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(),
                 StatusCount.toTotals(userAccountRepository.countByStatus(AccountCodes.BACK_OFFICE_USER_TYPE)));
     }
@@ -287,22 +284,6 @@ public class UserService {
         record(AuditAction.STAFF_CREDENTIALS_RESET, id, actor, Map.of("reason", reason, "passwordChangeRequired", true));
         log.info("[Users][Credentials] credentials reset: accountId={}, actorId={}", id, actor.getPrincipalId());
         return toResponse(account);
-    }
-
-    private static Specification<UserAccount> specification(UserListFilter filter) {
-        return (account, query, criteria) -> {
-            List<Predicate> conditions = new ArrayList<>();
-            conditions.add(criteria.equal(account.get("userType"), AccountCodes.BACK_OFFICE_USER_TYPE));
-            if (filter.getStatus() != null && !filter.getStatus().isBlank()) {
-                conditions.add(criteria.equal(account.get("status"), filter.getStatus().trim()));
-            }
-            if (filter.getFrom() != null) conditions.add(criteria.greaterThanOrEqualTo(account.get("createdAt"), filter.getFrom()));
-            if (filter.getTo() != null) conditions.add(criteria.lessThan(account.get("createdAt"), filter.getTo()));
-            if (filter.searchPattern() != null) {
-                conditions.add(criteria.like(account.get("username"), filter.searchPattern(), ListFilter.LIKE_ESCAPE));
-            }
-            return criteria.and(conditions.toArray(Predicate[]::new));
-        };
     }
 
     private UserAccount newAccount(long personId, String username, String passwordHash) {

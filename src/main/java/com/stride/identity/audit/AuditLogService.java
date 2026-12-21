@@ -71,7 +71,7 @@ public class AuditLogService {
 
     public PagedResponse<AuditLogResponse> list(AuditLogFilter filter) {
         filter.validate();
-        Page<AuditLog> page = auditLogRepository.findAll(specification(filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
+        Page<AuditLog> page = auditLogRepository.findAll(auditLogsMatching(filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
         return PagedResponse.of(toResponses(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(), totals());
     }
 
@@ -99,7 +99,7 @@ public class AuditLogService {
         return totals;
     }
 
-    private static Specification<AuditLog> specification(AuditLogFilter filter) {
+    private static Specification<AuditLog> auditLogsMatching(AuditLogFilter filter) {
         return (row, criteriaQuery, criteria) -> {
             List<Predicate> conditions = new ArrayList<>();
             if (filter.getUserAccountId() != null) conditions.add(criteria.equal(row.get("userAccountId"), filter.getUserAccountId()));

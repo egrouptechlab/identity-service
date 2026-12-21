@@ -77,11 +77,11 @@ public class MerchantListService {
     private final AccountDirectory accountDirectory;
 
     public PagedResponse<MerchantRowResponse> list(MerchantListFilter filter) {
-        Specification<Organisation> filters = filterSpecification(filter);
+        Specification<Organisation> filters = merchantsMatching(filter);
         filter.validate();
         Specification<Organisation> filtersAndStage = filter.getStage() == null
                 ? filters
-                : filters.and(stageSpecification(Stage.fromQueryValue(filter.getStage())));
+                : filters.and(merchantsInStage(Stage.fromQueryValue(filter.getStage())));
 
         Pageable pageable = filter.pageable(SORT_PROPERTIES, DEFAULT_SORT);
         Page<Organisation> page = organisationRepository.findAll(filtersAndStage, pageable);
@@ -91,12 +91,12 @@ public class MerchantListService {
 
     /** One column per stage, each with its total and its newest {@link #BOARD_COLUMN_SIZE} merchants. */
     public MerchantBoardResponse board(String search, String countryCode) {
-        Specification<Organisation> filters = filterSpecification(MerchantListFilter.forBoard(search, countryCode));
+        Specification<Organisation> filters = merchantsMatching(MerchantListFilter.forBoard(search, countryCode));
         Map<String, Long> totals = totalsByStage(filters);
         Pageable newestFirst = PageRequest.of(0, BOARD_COLUMN_SIZE, Sort.by(SORT_PROPERTIES.get(SORT_CREATED_AT)).descending());
         List<MerchantBoardResponse.StageColumn> columns = java.util.Arrays.stream(Stage.values())
                 .map(stage -> new MerchantBoardResponse.StageColumn(stage.name(), totals.get(stage.name()),
-                        toRows(organisationRepository.findAll(filters.and(stageSpecification(stage)), newestFirst).getContent())))
+                        toRows(organisationRepository.findAll(filters.and(merchantsInStage(stage)), newestFirst).getContent())))
                 .toList();
         return new MerchantBoardResponse(columns);
     }
@@ -196,7 +196,7 @@ public class MerchantListService {
     }
 
     /** Every filter except stage; a filter that wasn't sent adds nothing. */
-    private static Specification<Organisation> filterSpecification(MerchantListFilter filter) {
+    private static Specification<Organisation> merchantsMatching(MerchantListFilter filter) {
         Specification<Organisation> spec = OrganisationSpecifications.notDeleted();
         if (filter.getCountryCode() != null) {
             spec = spec.and(OrganisationSpecifications.countryCode(filter.getCountryCode()));
@@ -222,7 +222,7 @@ public class MerchantListService {
         return spec;
     }
 
-    private static Specification<Organisation> stageSpecification(Stage stage) {
+    private static Specification<Organisation> merchantsInStage(Stage stage) {
         return switch (stage) {
             case CAPTURED -> OrganisationSpecifications.stageCaptured();
             case KYB_IN_REVIEW -> OrganisationSpecifications.stageKybInReview();
@@ -234,7 +234,7 @@ public class MerchantListService {
     private Map<String, Long> totalsByStage(Specification<Organisation> filters) {
         Map<String, Long> totals = new LinkedHashMap<>();
         for (Stage stage : Stage.values()) {
-            totals.put(stage.name(), organisationRepository.count(filters.and(stageSpecification(stage))));
+            totals.put(stage.name(), organisationRepository.count(filters.and(merchantsInStage(stage))));
         }
         return totals;
     }
