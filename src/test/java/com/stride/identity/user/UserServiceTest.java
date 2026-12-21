@@ -205,7 +205,7 @@ class UserServiceTest {
         RoleAssignment assignment = new RoleAssignment();
         assignment.setUserAccountId(8L);
         assignment.setRole(role);
-        when(assignments.findByUserAccountIdInAndOrganisationIdIsNullAndDeletedFalseAndRole_DeletedFalse(List.of(8L, 9L)))
+        when(assignments.findActiveGlobalByUserAccountIdIn(List.of(8L, 9L)))
                 .thenReturn(List.of(assignment));
         AuditLog created = new AuditLog();
         created.setUserAccountId(1L);

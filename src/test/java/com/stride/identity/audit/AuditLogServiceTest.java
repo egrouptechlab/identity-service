@@ -20,7 +20,6 @@ import com.stride.identity.platform.organisation.OrganisationRepository;
 import com.stride.identity.shared.dto.PagedResponse;
 import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.exception.ValidationException;
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.time.Clock;
 import java.time.Instant;
@@ -43,6 +42,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("AuditLogService: GET /audit-logs -- paging, names, totals, validation")
@@ -82,9 +82,7 @@ class AuditLogServiceTest {
     }
 
     private static void set(Object target, String field, Object value) throws Exception {
-        Field f = target.getClass().getDeclaredField(field);
-        f.setAccessible(true);
-        f.set(target, value);
+        ReflectionTestUtils.setField(target, field, value);
     }
 
     @Test

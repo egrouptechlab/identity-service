@@ -126,7 +126,9 @@ class SignInServiceTest {
     }
 
     private static TokenPairResponse aTokenPair() {
-        return new TokenPairResponse("access-token", Instant.parse("2026-11-22T08:00:00Z"),
-                "refresh-token", Instant.parse("2026-11-29T08:00:00Z"));
+        return TokenPairResponse.builder()
+                .accessToken("access-token").accessExpireAt(Instant.parse("2026-11-22T08:00:00Z"))
+                .refreshToken("refresh-token").refreshExpireAt(Instant.parse("2026-11-29T08:00:00Z"))
+                .build();
     }
 }

@@ -1,4 +1,6 @@
 package com.stride.identity.platform.account;
+
+import com.stride.identity.shared.persistence.BaseEntity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -12,9 +14,7 @@ import java.time.Instant;
 @Entity
 @Table(name = "api_client")
 @Getter @Setter @NoArgsConstructor
-public class ApiClient {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+public class ApiClient extends BaseEntity {
     @Column(name = "client_type", nullable = false)
     private String clientType;
     @Column(name = "organisation_id")
@@ -35,14 +35,6 @@ public class ApiClient {
     private Instant lastUsedAt;
     @Column(name = "access_token_ttl_seconds", nullable = false)
     private int accessTokenTtlSeconds;
-    @Column(name = "status", nullable = false)
-    private String status;
-    @Column(name = "status_description")
-    private String statusDescription;
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted;
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
 }

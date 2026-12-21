@@ -1,8 +1,8 @@
 package com.stride.identity.platform.reference;
 
+import com.stride.identity.shared.persistence.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -12,10 +12,7 @@ import lombok.NoArgsConstructor;
 @Table(name = "currency")
 @Getter
 @NoArgsConstructor
-public class Currency {
-
-    @Id
-    private Long id;
+public class Currency extends BaseEntity {
 
     @Column(name = "currency_code", nullable = false)
     private String currencyCode;

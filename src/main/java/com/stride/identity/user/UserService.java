@@ -146,7 +146,7 @@ public class UserService {
                         + ". Change it when you first sign in.");
         record(AuditAction.STAFF_CREATED, account.getId(), actor,
                 Map.of("username", username, "status", account.getStatus()));
-        log.info("[Users][Create] account created: accountId={}, actorId={}", account.getId(), actor.principalId());
+        log.info("[Users][Create] account created: accountId={}, actorId={}", account.getId(), actor.getPrincipalId());
         return toResponse(account);
     }
 
@@ -176,10 +176,11 @@ public class UserService {
         personService.changeContact(person, request.getEmail(), request.getPhoneNumber());
         if (request.getEmail() != null) changed.add("email");
         if (request.getPhoneNumber() != null) changed.add("phoneNumber");
+        person.setUpdatedAt(DbTime.now(clock));
         people.save(person);
         touch(account);
         record(AuditAction.STAFF_UPDATED, id, actor, Map.of("changedFields", changed));
-        log.info("[Users][Update] profile updated: accountId={}, fields={}, actorId={}", id, changed, actor.principalId());
+        log.info("[Users][Update] profile updated: accountId={}, fields={}, actorId={}", id, changed, actor.getPrincipalId());
         return toResponse(account);
     }
 
@@ -198,7 +199,7 @@ public class UserService {
         touch(account);
         sessions.endAllSessions(id);
         record(AuditAction.STAFF_STATUS_CHANGED, id, actor, Map.of("status", previous), Map.of("status", account.getStatus(), "reason", reason));
-        log.info("[Users][Status] status changed: accountId={}, status={}, actorId={}", id, account.getStatus(), actor.principalId());
+        log.info("[Users][Status] status changed: accountId={}, status={}, actorId={}", id, account.getStatus(), actor.getPrincipalId());
         return toResponse(account);
     }
 
@@ -217,7 +218,7 @@ public class UserService {
         touch(account);
         sessions.endAllSessions(id);
         record(AuditAction.STAFF_ROLE_ASSIGNED, id, actor, Map.of("roleCode", code));
-        log.info("[Users][Roles] role assigned: accountId={}, role={}, actorId={}", id, code, actor.principalId());
+        log.info("[Users][Roles] role assigned: accountId={}, role={}, actorId={}", id, code, actor.getPrincipalId());
         return toResponse(account);
     }
 
@@ -228,10 +229,11 @@ public class UserService {
         RoleAssignment assignment = globalRoles(id).stream().filter(row -> row.getRole().getCode().equals(code))
                 .findFirst().orElseThrow(() -> new NotFoundException("Role assignment not found."));
         assignment.setDeleted(true);
+        assignment.setUpdatedAt(DbTime.now(clock));
         touch(account);
         sessions.endAllSessions(id);
         record(AuditAction.STAFF_ROLE_REMOVED, id, actor, Map.of("roleCode", code));
-        log.info("[Users][Roles] role removed: accountId={}, role={}, actorId={}", id, code, actor.principalId());
+        log.info("[Users][Roles] role removed: accountId={}, role={}, actorId={}", id, code, actor.getPrincipalId());
         return toResponse(account);
     }
 
@@ -253,13 +255,14 @@ public class UserService {
         access.setChannel(AccountCodes.BACK_OFFICE_CHANNEL);
         access.setStatus(request.getStatus());
         access.setStatusDescription(reason);
+        access.setUpdatedAt(DbTime.now(clock));
         channels.save(access);
         touch(account);
         sessions.endAllSessions(id);
         record(AuditAction.STAFF_CHANNEL_CHANGED, id, actor,
                 Map.of("channel", AccountCodes.BACK_OFFICE_CHANNEL, "status", request.getStatus(), "reason", reason));
         log.info("[Users][Channel] channel access changed: accountId={}, channel={}, status={}, actorId={}",
-                id, AccountCodes.BACK_OFFICE_CHANNEL, request.getStatus(), actor.principalId());
+                id, AccountCodes.BACK_OFFICE_CHANNEL, request.getStatus(), actor.getPrincipalId());
         return toResponse(account);
     }
 
@@ -283,7 +286,7 @@ public class UserService {
                 person.getEmail(), "Your Stride username is " + account.getUsername()
                         + " and your new temporary password is " + password + ". Change it when you sign in.");
         record(AuditAction.STAFF_CREDENTIALS_RESET, id, actor, Map.of("reason", reason, "passwordChangeRequired", true));
-        log.info("[Users][Credentials] credentials reset: accountId={}, actorId={}", id, actor.principalId());
+        log.info("[Users][Credentials] credentials reset: accountId={}, actorId={}", id, actor.getPrincipalId());
         return toResponse(account);
     }
 
@@ -317,7 +320,7 @@ public class UserService {
     }
 
     private List<RoleAssignment> globalRoles(long id) {
-        return assignments.findByUserAccountIdAndDeletedFalseAndRole_DeletedFalse(id).stream()
+        return assignments.findActiveByUserAccountId(id).stream()
                 .filter(row -> row.getOrganisationId() == null).toList();
     }
 
@@ -342,7 +345,7 @@ public class UserService {
     }
 
     private static void requireOtherUser(UserAccount account, AccessSession actor) {
-        if (actor.isUser() && account.getId().equals(actor.principalId())) {
+        if (actor.isUser() && account.getId().equals(actor.getPrincipalId())) {
             throw new ForbiddenException("Ask another admin to change your access.");
         }
     }
@@ -375,7 +378,7 @@ public class UserService {
                 .filter(person -> !person.isDeleted())
                 .collect(Collectors.toMap(Person::getId, Function.identity()));
         Map<Long, List<RoleAssignment>> rolesByAccount = groupByAccount(
-                assignments.findByUserAccountIdInAndOrganisationIdIsNullAndDeletedFalseAndRole_DeletedFalse(ids),
+                assignments.findActiveGlobalByUserAccountIdIn(ids),
                 RoleAssignment::getUserAccountId);
         Map<Long, List<UserChannelAccess>> channelsByAccount = groupByAccount(channels.findByUserAccountIdIn(ids),
                 UserChannelAccess::getUserAccountId);

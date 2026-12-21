@@ -25,7 +25,7 @@ class AuthValidateSignedGrantsTest {
         var snapshot = new IntrospectionSnapshot(Set.of("MERCHANT_MAKER"), grants);
         when(introspection.snapshotFor(session)).thenReturn(snapshot);
         when(signer.sign(session, "psp.collection", snapshot)).thenReturn("signed.jwt.value");
-        var controller = new PeerTokenValidationController(introspection, new ObjectMapper(), signer);
+        var controller = new TokenValidationController(introspection, new ObjectMapper(), signer);
 
         var response = controller.validate(session, "psp.collection");
 

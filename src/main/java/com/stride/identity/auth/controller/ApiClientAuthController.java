@@ -17,7 +17,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** API-client credential exchange and client-session endpoints under {@code /identity/auth}. */
+/**
+ * Exposes API-client sign-in and logout under {@code /identity/auth}. The credential exchange is
+ * public; logout requires the API client's own access token.
+ */
 @RestController
 @RequestMapping("/identity/auth")
 @RequiredArgsConstructor
@@ -33,6 +36,7 @@ public class ApiClientAuthController {
         return ApiResponses.ok(clientCredentials.exchange(body));
     }
 
+    /** Ends the current client session, or every session of the API client when {@code allDevices} is true. */
     @PostMapping("/client-logout")
     public ResponseEntity<Void> clientLogout(@AuthenticationPrincipal final AccessSession session,
                                              @RequestParam(defaultValue = "false") final boolean allDevices) {

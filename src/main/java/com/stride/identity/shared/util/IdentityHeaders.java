@@ -1,4 +1,4 @@
-package com.stride.identity.auth.controller;
+package com.stride.identity.shared.util;
 
 import lombok.experimental.UtilityClass;
 

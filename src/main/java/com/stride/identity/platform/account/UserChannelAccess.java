@@ -1,10 +1,8 @@
 package com.stride.identity.platform.account;
 
+import com.stride.identity.shared.persistence.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
@@ -14,10 +12,7 @@ import lombok.Setter;
 @Table(name = "staff_channel_access")
 @Getter
 @Setter
-public class UserChannelAccess {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
+public class UserChannelAccess extends BaseEntity {
     @Column(name = "user_account_id", nullable = false) private Long userAccountId;
     @Column(name = "channel", nullable = false) private String channel;
-    @Column(name = "status", nullable = false) private String status;
-    @Column(name = "status_description") private String statusDescription;
 }

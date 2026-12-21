@@ -96,11 +96,11 @@ class MerchantUserServiceTest {
             for (Long id : call.<Iterable<Long>>getArgument(0)) personRepository.findByIdAndDeletedFalse(id).ifPresent(found::add);
             return found;
         });
-        lenient().when(roleAssignmentRepository.findByUserAccountIdInAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(any(), anyLong()))
+        lenient().when(roleAssignmentRepository.findActiveByUserAccountIdInAndOrganisationId(any(), anyLong()))
                 .thenAnswer(call -> {
                     List<RoleAssignment> found = new ArrayList<>();
                     for (Long id : call.<Iterable<Long>>getArgument(0)) {
-                        roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(id, call.getArgument(1))
+                        roleAssignmentRepository.findActiveByUserAccountIdAndOrganisationId(id, call.getArgument(1))
                                 .forEach(assignment -> {
                                     assignment.setUserAccountId(id);
                                     found.add(assignment);
@@ -259,7 +259,7 @@ class MerchantUserServiceTest {
         when(passwordEncoder.encode(anyString())).thenReturn("new-hash");
         when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L))
                 .thenReturn(List.of());
-        when(roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(99L, 12L))
+        when(roleAssignmentRepository.findActiveByUserAccountIdAndOrganisationId(99L, 12L))
                 .thenReturn(List.of());
 
         service.resendCredentials(12L, 5L, actor, false);
@@ -340,7 +340,7 @@ class MerchantUserServiceTest {
         org.mockito.Mockito.lenient().when(role.getPermissions()).thenReturn(java.util.Set.of(permission));
         com.stride.identity.platform.accesscontrol.RoleAssignment assignment = new com.stride.identity.platform.accesscontrol.RoleAssignment();
         assignment.setRole(role);
-        when(roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(accountId, 12L))
+        when(roleAssignmentRepository.findActiveByUserAccountIdAndOrganisationId(accountId, 12L))
                 .thenReturn(List.of(assignment));
         return link;
     }
@@ -386,7 +386,7 @@ class MerchantUserServiceTest {
 
         verify(auditCreations).firstByEntity(AuditEntityType.ORGANISATION_USER, List.of(5L, 6L), AuditAction.MERCHANT_USER_CREATED);
         verify(organisationPersonRepository).findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L);
-        verify(roleAssignmentRepository).findByUserAccountIdInAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(List.of(99L, 100L), 12L);
+        verify(roleAssignmentRepository).findActiveByUserAccountIdInAndOrganisationId(List.of(99L, 100L), 12L);
     }
 
     @Test void aMerchantAdminCannotResetTheSignInOfAnAccountSharedWithAnotherMerchant() {
@@ -444,7 +444,7 @@ class MerchantUserServiceTest {
         when(viewer.getCode()).thenReturn("MERCHANT_VIEWER");
         RoleAssignment current = new RoleAssignment();
         current.setRole(viewer);
-        when(roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(99L, 12L))
+        when(roleAssignmentRepository.findActiveByUserAccountIdAndOrganisationId(99L, 12L))
                 .thenReturn(List.of(current));
 
         service.update(12L, 5L, new MerchantUserUpdateRequest(List.of("MERCHANT_ADMIN"), null, link.getUpdatedAt()), actor);

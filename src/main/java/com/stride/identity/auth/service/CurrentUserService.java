@@ -25,7 +25,7 @@ public class CurrentUserService {
     @Transactional(readOnly = true)
     public CurrentUserResponse get(AccessSession session) {
         if (!session.isUser()) throw new NotFoundException("User account not found.");
-        UserAccount account = accounts.findById(session.principalId())
+        UserAccount account = accounts.findById(session.getPrincipalId())
                 .orElseThrow(() -> new NotFoundException("User account not found."));
         Person person = people.findByIdAndDeletedFalse(account.getPersonId())
                 .orElseThrow(() -> new NotFoundException("Person not found."));

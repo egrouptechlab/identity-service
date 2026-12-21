@@ -78,8 +78,8 @@ class SessionServiceTest {
     void openSessionIssuesAFreshFamilyAndWritesAllFourRedisRecords() {
         var pair = sessionService.openSession(42L);
 
-        assertThat(pair.accessToken()).isNotBlank();
-        assertThat(pair.refreshToken()).isNotEqualTo(pair.accessToken());
+        assertThat(pair.getAccessToken()).isNotBlank();
+        assertThat(pair.getRefreshToken()).isNotEqualTo(pair.getAccessToken());
         verify(redis).set(startsWith("central-auth:refresh:"), any(), any());
         verify(redis).addToSet(eq(RedisKeys.userFamilies(42L)), any(), any());
     }
@@ -87,8 +87,8 @@ class SessionServiceTest {
     @Test
     void clientSessionHasNoRefreshTokenAndCanBeRevokedByClientId() {
         var token = sessionService.openClientSession(9L, Duration.ofMinutes(5));
-        assertThat(token.tokenType()).isEqualTo("Bearer");
-        verify(redis).set(eq(RedisKeys.accessSession(Hashing.hashSha256(token.accessToken()))), any(), eq(Duration.ofMinutes(5)));
+        assertThat(token.getTokenType()).isEqualTo("Bearer");
+        verify(redis).set(eq(RedisKeys.accessSession(Hashing.hashSha256(token.getAccessToken()))), any(), eq(Duration.ofMinutes(5)));
         verify(redis).addToSet(eq(RedisKeys.clientFamilies(9L)), any(), eq(Duration.ofDays(1)));
         verify(redis, never()).set(startsWith("central-auth:refresh:"), any(), any());
 
@@ -111,46 +111,46 @@ class SessionServiceTest {
     @DisplayName("refresh rotates and the old token no longer works once spent")
     void refreshRotatesAndTheOldTokenNoLongerWorksOnceSpent() {
         var first = sessionService.openSession(42L);
-        stubRefreshSessionLookup(first.refreshToken(), 42L, "fam-1");
+        stubRefreshSessionLookup(first.getRefreshToken(), 42L, "fam-1");
 
-        var second = sessionService.refreshSession(first.refreshToken());
+        var second = sessionService.refreshSession(first.getRefreshToken());
 
-        assertThat(second.refreshToken()).isNotEqualTo(first.refreshToken());
+        assertThat(second.getRefreshToken()).isNotEqualTo(first.getRefreshToken());
     }
 
     @Test
     void refreshRejectsAnAccountSuspendedAfterSignIn() {
         var first = sessionService.openSession(42L);
-        stubRefreshSessionLookup(first.refreshToken(), 42L, "fam-1");
+        stubRefreshSessionLookup(first.getRefreshToken(), 42L, "fam-1");
         var suspended = new UserAccount();
         suspended.setStatus("SUSPENDED");
         when(userAccountRepository.findById(42L)).thenReturn(java.util.Optional.of(suspended));
 
-        assertThatThrownBy(() -> sessionService.refreshSession(first.refreshToken()))
+        assertThatThrownBy(() -> sessionService.refreshSession(first.getRefreshToken()))
                 .isInstanceOf(UnauthorizedException.class);
     }
 
     @Test
     void refreshCarriesTheCurrentPasswordChangeRequirement() {
         var first = sessionService.openSession(42L);
-        stubRefreshSessionLookup(first.refreshToken(), 42L, "fam-1");
+        stubRefreshSessionLookup(first.getRefreshToken(), 42L, "fam-1");
         var account = new UserAccount();
         account.setStatus("ACTIVE");
         account.setPasswordChangeRequired(true);
         when(userAccountRepository.findById(42L)).thenReturn(java.util.Optional.of(account));
 
-        assertThat(sessionService.refreshSession(first.refreshToken()).passwordChangeRequired()).isTrue();
+        assertThat(sessionService.refreshSession(first.getRefreshToken()).isPasswordChangeRequired()).isTrue();
     }
 
     @Test
     @DisplayName("refreshing the same old token again within the grace window returns the same successor pair")
     void refreshingTheSameOldTokenAgainWithinTheGraceWindowReturnsTheSameSuccessorPair() {
         var first = sessionService.openSession(42L);
-        stubRefreshSessionLookup(first.refreshToken(), 42L, "fam-1");
-        var rotated = sessionService.refreshSession(first.refreshToken());
-        stubRotatedPairLookup(first.refreshToken(), rotated); // simulates the sealed successor still cached
+        stubRefreshSessionLookup(first.getRefreshToken(), 42L, "fam-1");
+        var rotated = sessionService.refreshSession(first.getRefreshToken());
+        stubRotatedPairLookup(first.getRefreshToken(), rotated); // simulates the sealed successor still cached
 
-        var replay = sessionService.refreshSession(first.refreshToken());
+        var replay = sessionService.refreshSession(first.getRefreshToken());
 
         assertThat(replay).isEqualTo(rotated);
     }
@@ -211,7 +211,7 @@ class SessionServiceTest {
     private void stubRotatedPairLookup(final String oldRefreshToken, final TokenPairResponse rotatedPair) {
         String oldHash = Hashing.hashSha256(oldRefreshToken);
         when(redis.get(RedisKeys.rotatedRefresh(oldHash))).thenReturn(RotatedPairCipher.seal(oldRefreshToken, toJson(rotatedPair)));
-        when(redis.get(RedisKeys.refreshSession(Hashing.hashSha256(rotatedPair.refreshToken())))).thenReturn("{}");
+        when(redis.get(RedisKeys.refreshSession(Hashing.hashSha256(rotatedPair.getRefreshToken())))).thenReturn("{}");
     }
 
     /** Makes the refresh token look already spent (its successor no longer live), owned by {@code userAccountId}. */

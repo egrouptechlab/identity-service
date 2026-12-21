@@ -33,7 +33,7 @@ public class RoleAssignmentAuthorityResolver implements RequestAuthorityResolver
         if (!session.isUser()) {
             return List.of();
         }
-        long userAccountId = session.principalId();
+        long userAccountId = session.getPrincipalId();
         Long merchantIdInPath = merchantIdFrom(request.getRequestURI());
         return activeRoleAssignments.forUser(userAccountId).stream()
                 .filter(assignment -> appliesToRequest(assignment, merchantIdInPath, userAccountId))

@@ -4,6 +4,11 @@ This is a working cheat sheet for the imported identity database. The original b
 longer in this repository; current additions and removals are in `database/identity_mssql_patch.sql`.
 Check entity mappings and the live database before relying on a historical column description.
 
+Every business table has `id`, `created_at`, `updated_at`, `status` and `status_description`, mapped by
+`BaseEntity`; `database/identity_common_columns.sql` adds the missing ones with `status` defaulting to `ACTIVE`. Exceptions:
+`audit_log`, `identity_outbox_event` and `customer_profile`. A role, permission or role assignment
+grants access only while it is `ACTIVE`.
+
 ## Core onboarding tables
 
 | Table | Key columns | Notes |

@@ -1,20 +1,23 @@
 package com.stride.identity.auth.dto;
 
 import java.time.Instant;
+import lombok.Builder;
+import lombok.ToString;
+import lombok.Value;
+import lombok.extern.jackson.Jacksonized;
 
 /**
- * The session's tokens, as sign-in and refresh return them. {@link #toString()} leaves the tokens
+ * The session's tokens, as sign-in and refresh return them. {@code toString()} leaves the tokens
  * out, so a stray log statement never prints a live credential.
  */
-public record TokenPairResponse(String accessToken, Instant accessExpireAt, String refreshToken, Instant refreshExpireAt,
-                                   boolean passwordChangeRequired) implements LoginOutcome {
-
-    public TokenPairResponse(String accessToken, Instant accessExpireAt, String refreshToken, Instant refreshExpireAt) {
-        this(accessToken, accessExpireAt, refreshToken, refreshExpireAt, false);
-    }
-
-    @Override
-    public String toString() {
-        return "TokenPairResponse[accessExpireAt=%s, refreshExpireAt=%s]".formatted(accessExpireAt, refreshExpireAt);
-    }
+@Value
+@Builder(toBuilder = true)
+@Jacksonized
+public class TokenPairResponse implements LoginOutcome {
+    @ToString.Exclude String accessToken;
+    Instant accessExpireAt;
+    @ToString.Exclude String refreshToken;
+    Instant refreshExpireAt;
+    /** {@code true} when the user must change their password before their roles take effect. */
+    boolean passwordChangeRequired;
 }

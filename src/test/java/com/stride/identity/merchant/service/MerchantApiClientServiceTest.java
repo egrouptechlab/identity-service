@@ -88,7 +88,7 @@ class MerchantApiClientServiceTest {
         client.setStatus("ACTIVE");
         when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(new Organisation()));
         when(clients.findByIdAndOrganisationIdAndDeletedFalse(4L, 12L)).thenReturn(Optional.of(client));
-        when(assignments.findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(4L, 12L)).thenReturn(List.of());
+        when(assignments.findActiveByApiClientIdAndOrganisationId(4L, 12L)).thenReturn(List.of());
 
         service.changeStatus(12, 4, new ApiClientStatusRequest("SUSPEND", "Merchant requested suspension."), actor);
 
@@ -125,8 +125,8 @@ class MerchantApiClientServiceTest {
         assertThat(result.getTotalItems()).isEqualTo(1);
         assertThat(result.getTotals()).containsEntry("ACTIVE", 2L).containsEntry("REVOKED", 1L);
         verify(clients, never()).findByOrganisationIdAndDeletedFalseOrderByCreatedAtDesc(12L);
-        verify(assignments).findByApiClientIdInAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(org.mockito.ArgumentMatchers.anyCollection(), org.mockito.ArgumentMatchers.eq(12L));
-        verify(assignments, never()).findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(
+        verify(assignments).findActiveByApiClientIdInAndOrganisationId(org.mockito.ArgumentMatchers.anyCollection(), org.mockito.ArgumentMatchers.eq(12L));
+        verify(assignments, never()).findActiveByApiClientIdAndOrganisationId(
                 org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong());
     }
 

@@ -26,7 +26,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.lang.reflect.Field;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
@@ -88,9 +87,7 @@ class MerchantCaptureServiceTest {
                         .extracting(com.stride.identity.shared.dto.FieldErrorDto::field).containsExactly("people.1.relationship"));
 
         Country country = new Country();
-        Field id = Country.class.getDeclaredField("id");
-        id.setAccessible(true);
-        id.set(country, 1L);
+        country.setId(1L);
         when(countries.findByCountryCodeAndDeletedFalse("KE")).thenReturn(Optional.of(country));
         when(countries.findByCountryCodeAndDeletedFalse("ZZ")).thenReturn(Optional.empty());
         when(products.findByCodeAndDeletedFalse(any())).thenReturn(Optional.of(new com.stride.identity.platform.reference.Product()));
@@ -110,9 +107,7 @@ class MerchantCaptureServiceTest {
     @Test
     void duplicateRegistrationReturnsExistingMerchantIdBeforeWrite() throws Exception {
         Country country = new Country();
-        Field id = Country.class.getDeclaredField("id");
-        id.setAccessible(true);
-        id.set(country, 1L);
+        country.setId(1L);
         Organisation existing = new Organisation();
         existing.setId(91L);
         when(countries.findByCountryCodeAndDeletedFalse("KE")).thenReturn(Optional.of(country));

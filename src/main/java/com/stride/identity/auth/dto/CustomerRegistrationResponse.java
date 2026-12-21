@@ -1,4 +1,10 @@
 package com.stride.identity.auth.dto;
 
+import lombok.Value;
+
 /** Response acknowledging a customer registration. */
-public record CustomerRegistrationResponse(long accountId, String status) {}
+@Value
+public class CustomerRegistrationResponse {
+    long accountId;
+    String status;
+}

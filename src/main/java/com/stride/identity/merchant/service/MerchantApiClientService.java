@@ -253,8 +253,11 @@ public class MerchantApiClientService {
 
     /** Soft-deletes the client's current role assignments and adds one per new role. */
     private void replaceRoles(final ApiClient client, final List<Role> roles) {
-        List<RoleAssignment> current = roleAssignmentRepository.findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(client.getId(), client.getOrganisationId());
-        current.forEach(assignment -> assignment.setDeleted(true));
+        List<RoleAssignment> current = roleAssignmentRepository.findActiveByApiClientIdAndOrganisationId(client.getId(), client.getOrganisationId());
+        current.forEach(assignment -> {
+            assignment.setDeleted(true);
+            assignment.setUpdatedAt(DbTime.now(clock));
+        });
         roleAssignmentRepository.saveAll(current);
         roles.forEach(role -> roleAssignmentRepository.save(apiClientMapper.toNewRoleAssignment(client, role)));
     }
@@ -266,7 +269,7 @@ public class MerchantApiClientService {
     }
 
     private ApiClientResponse toResponse(final ApiClient client) {
-        List<String> roleCodes = roleAssignmentRepository.findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(client.getId(), client.getOrganisationId())
+        List<String> roleCodes = roleAssignmentRepository.findActiveByApiClientIdAndOrganisationId(client.getId(), client.getOrganisationId())
                 .stream().map(assignment -> assignment.getRole().getCode()).toList();
         return apiClientMapper.toClientResponse(client, roleCodes);
     }
@@ -277,7 +280,7 @@ public class MerchantApiClientService {
             return List.of();
         }
         Map<Long, List<String>> roleCodes = roleAssignmentRepository
-                .findByApiClientIdInAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(
+                .findActiveByApiClientIdInAndOrganisationId(
                         clients.stream().map(ApiClient::getId).toList(), merchantId).stream()
                 .collect(Collectors.groupingBy(RoleAssignment::getApiClientId,
                         Collectors.mapping(assignment -> assignment.getRole().getCode(), Collectors.toList())));

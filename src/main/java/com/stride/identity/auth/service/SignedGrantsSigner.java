@@ -106,19 +106,19 @@ public class SignedGrantsSigner {
                 .notBeforeTime(Date.from(issuedAt))
                 .expirationTime(Date.from(issuedAt.plus(TOKEN_LIFETIME)))
                 .jwtID(UUID.randomUUID().toString())
-                .claim(SignedGrantsClaims.ROLES, snapshot.roles().stream().sorted().toList())
+                .claim(SignedGrantsClaims.ROLES, snapshot.getRoles().stream().sorted().toList())
                 .claim(SignedGrantsClaims.GRANT_SCHEMA_VERSION, 2)
-                .claim(SignedGrantsClaims.ROLE_GRANTS, snapshot.grants().roleGrants().stream().map(SignedGrantsSigner::toPeerGrant).toList())
-                .claim(SignedGrantsClaims.ORGANISATION_ID, snapshot.grants().organisationId())
+                .claim(SignedGrantsClaims.ROLE_GRANTS, snapshot.getGrants().getRoleGrants().stream().map(SignedGrantsSigner::toPeerGrant).toList())
+                .claim(SignedGrantsClaims.ORGANISATION_ID, snapshot.getGrants().getOrganisationId())
                 .build();
     }
 
     /** Preserve each assignment's scope and merchant ID so equal role codes remain distinct. */
     private static Map<String, Object> toPeerGrant(final RoleGrant grant) {
-        if (grant.organisationId() == null) {
-            return Map.of(SignedGrantsClaims.GRANT_ROLE, grant.role(), SignedGrantsClaims.GRANT_SCOPE, SCOPE_GLOBAL);
+        if (grant.getOrganisationId() == null) {
+            return Map.of(SignedGrantsClaims.GRANT_ROLE, grant.getRole(), SignedGrantsClaims.GRANT_SCOPE, SCOPE_GLOBAL);
         }
-        return Map.of(SignedGrantsClaims.GRANT_ROLE, grant.role(), SignedGrantsClaims.GRANT_SCOPE, SCOPE_MERCHANT,
-                SignedGrantsClaims.ORGANISATION_ID, grant.organisationId());
+        return Map.of(SignedGrantsClaims.GRANT_ROLE, grant.getRole(), SignedGrantsClaims.GRANT_SCOPE, SCOPE_MERCHANT,
+                SignedGrantsClaims.ORGANISATION_ID, grant.getOrganisationId());
     }
 }

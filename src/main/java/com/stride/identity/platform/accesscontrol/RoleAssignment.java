@@ -1,16 +1,14 @@
 package com.stride.identity.platform.accesscontrol;
 
+import com.stride.identity.platform.reference.StatusCodes;
+import com.stride.identity.shared.persistence.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
@@ -20,12 +18,7 @@ import lombok.Setter;
 @Table(name = "role_assignment")
 @Getter
 @Setter
-@NoArgsConstructor
-public class RoleAssignment {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+public class RoleAssignment extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "role_id", nullable = false)
@@ -42,4 +35,9 @@ public class RoleAssignment {
 
     @Column(name = "is_deleted")
     private boolean deleted;
+
+    /** A new row starts {@code ACTIVE}. */
+    public RoleAssignment() {
+        setStatus(StatusCodes.ACTIVE);
+    }
 }

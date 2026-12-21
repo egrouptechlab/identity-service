@@ -42,17 +42,17 @@ public class ClientCredentialService {
 
     @Transactional
     public ClientAccessTokenResponse exchange(final ClientCredentialsRequest request) {
-        ApiClient client = clients.findByClientIdAndDeletedFalse(request.clientId()).orElse(null);
-        String subject = lockout.subjectFor(null, "client:" + request.clientId());
+        ApiClient client = clients.findByClientIdAndDeletedFalse(request.getClientId()).orElse(null);
+        String subject = lockout.subjectFor(null, "client:" + request.getClientId());
         lockout.requireNotLocked(subject);
 
         String currentHash = client == null || client.getClientSecretHash() == null
                 ? TimingSafeHash.NO_MATCH : client.getClientSecretHash();
-        boolean currentMatches = passwordEncoder.matches(request.clientSecret(), currentHash);
+        boolean currentMatches = passwordEncoder.matches(request.getClientSecret(), currentHash);
         boolean previousMatches = client != null && client.getPreviousSecretHash() != null
                 && client.getPreviousSecretExpiresAt() != null
                 && client.getPreviousSecretExpiresAt().isAfter(clock.instant())
-                && passwordEncoder.matches(request.clientSecret(), client.getPreviousSecretHash());
+                && passwordEncoder.matches(request.getClientSecret(), client.getPreviousSecretHash());
         if (client == null || (!currentMatches && !previousMatches) || !isActive(client)) {
             throw lockout.recordFailure(subject);
         }
@@ -77,7 +77,7 @@ public class ClientCredentialService {
         if (grants.isEmpty()) {
             throw new UnauthorizedException(UserMessages.SESSION_ENDED);
         }
-        return new IntrospectionSnapshot(grants.stream().map(RoleGrant::role).collect(java.util.stream.Collectors.toUnmodifiableSet()),
+        return new IntrospectionSnapshot(grants.stream().map(RoleGrant::getRole).collect(java.util.stream.Collectors.toUnmodifiableSet()),
                 new UserGrants(client.getOrganisationId(), grants));
     }
 
@@ -105,7 +105,7 @@ public class ClientCredentialService {
     }
 
     private List<String> activeRoles(final ApiClient client) {
-        return assignments.findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(client.getId(), client.getOrganisationId()).stream()
+        return assignments.findActiveByApiClientIdAndOrganisationId(client.getId(), client.getOrganisationId()).stream()
                 .map(assignment -> assignment.getRole().getCode())
                 .filter(CLIENT_ROLES::contains)
                 .distinct()

@@ -35,13 +35,13 @@ public class CustomerRegistrationController {
 
     @PostMapping("/verify")
     public ResponseEntity<Void> verify(@RequestBody @Valid CustomerVerificationRequest request) {
-        registration.verifyEmail(request.token());
+        registration.verifyEmail(request.getToken());
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/resend-verification")
     public ResponseEntity<Void> resend(@RequestBody @Valid CustomerEmailRequest request) {
-        registration.resendVerification(request.email());
+        registration.resendVerification(request.getEmail());
         return ResponseEntity.noContent().build();
     }
 

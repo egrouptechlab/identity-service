@@ -204,7 +204,7 @@ public class MerchantUserService {
         OrganisationUser link = requireLink(merchantId, linkId);
         link.setDeleted(true);
         markUpdatedAndSave(link);
-        currentRoles(merchantId, link.getUserAccountId()).forEach(assignment -> assignment.setDeleted(true));
+        removeCurrentRoles(merchantId, link.getUserAccountId());
         accountSessions.endAllSessions(link.getUserAccountId());
         recordAudit(AuditAction.MERCHANT_USER_REMOVED, link, actor, null,
                 Map.of(AuditFields.USER_ACCOUNT_ID, link.getUserAccountId()));
@@ -222,6 +222,7 @@ public class MerchantUserService {
         OrganisationUser link = requireLink(merchantId, linkId);
         UserAccount account = requireAccountChangeableHere(link, mayChangeSharedAccount);
         account.setPasswordChangeRequired(true);
+        account.setUpdatedAt(RowVersions.nextUpdatedAt(account.getUpdatedAt(), clock));
         userAccountRepository.save(account);
         accountSessions.endAllSessions(account.getId());
         recordAudit(AuditAction.MERCHANT_USER_PASSWORD_CHANGE_REQUIRED, link, actor, null,
@@ -263,6 +264,7 @@ public class MerchantUserService {
         String password = RandomTokens.password(INITIAL_PASSWORD_LENGTH);
         account.setPasswordHash(passwordEncoder.encode(password));
         account.setPasswordChangeRequired(true);
+        account.setUpdatedAt(RowVersions.nextUpdatedAt(account.getUpdatedAt(), clock));
         userAccountRepository.save(account);
         accountSessions.endAllSessions(account.getId());
         credentialsNotifier.sendCredentials(account.getId(), account.getUsername(), password, person.getEmail(), person.getPhoneNumber());
@@ -331,12 +333,19 @@ public class MerchantUserService {
     }
 
     private List<RoleAssignment> currentRoles(final long merchantId, final long userAccountId) {
-        return roleAssignmentRepository.findByUserAccountIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(userAccountId, merchantId);
+        return roleAssignmentRepository.findActiveByUserAccountIdAndOrganisationId(userAccountId, merchantId);
+    }
+
+    private void removeCurrentRoles(final long merchantId, final long userAccountId) {
+        currentRoles(merchantId, userAccountId).forEach(assignment -> {
+            assignment.setDeleted(true);
+            assignment.setUpdatedAt(DbTime.now(clock));
+        });
     }
 
     /** Soft-deletes the user's current roles at this merchant and adds one assignment per new role. */
     private void replaceRoles(final long merchantId, final long userAccountId, final List<Role> roles) {
-        currentRoles(merchantId, userAccountId).forEach(assignment -> assignment.setDeleted(true));
+        removeCurrentRoles(merchantId, userAccountId);
         roles.forEach(role -> roleAssignmentRepository.save(merchantUserMapper.toNewRoleAssignment(merchantId, userAccountId, role)));
     }
 
@@ -366,7 +375,7 @@ public class MerchantUserService {
                 .stream().filter(person -> !person.isDeleted())
                 .collect(Collectors.toMap(Person::getId, Function.identity()));
         Map<Long, List<RoleAssignment>> rolesByAccount = roleAssignmentRepository
-                .findByUserAccountIdInAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(accountIds, merchantId).stream()
+                .findActiveByUserAccountIdInAndOrganisationId(accountIds, merchantId).stream()
                 .collect(Collectors.groupingBy(RoleAssignment::getUserAccountId));
         Set<Long> ownerPersonIds = beneficialOwnerPersonIds(merchantId);
         Map<Long, MerchantUserResponse.CreatedBy> creators = creators(links.stream().map(OrganisationUser::getId).toList());

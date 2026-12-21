@@ -3,6 +3,7 @@ package com.stride.identity.shared.util;
 import java.util.Locale;
 import lombok.experimental.UtilityClass;
 
+//TODO: this class need a better descriptive noun name that is understandable
 /** Null-safe helpers for cleaning text that arrives in a request. */
 @UtilityClass
 public class TextValues {

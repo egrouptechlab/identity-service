@@ -19,8 +19,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.lang.reflect.Field;
 import java.util.List;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -68,18 +68,16 @@ class IntrospectionServiceTest {
     }
 
     private static void set(final Object target, final String field, final Object value) throws Exception {
-        Field f = target.getClass().getDeclaredField(field);
-        f.setAccessible(true);
-        f.set(target, value);
+        ReflectionTestUtils.setField(target, field, value);
     }
 
     @Test
     void rolesForAUserWithTwoAssignmentsReturnsBothRoleCodesNotPermissionCodes() throws Exception {
         var session = userSession(7L);
-        when(roleAssignmentRepository.findByUserAccountIdAndDeletedFalseAndRole_DeletedFalse(7L))
+        when(roleAssignmentRepository.findActiveByUserAccountId(7L))
                 .thenReturn(List.of(assignmentFor(roleWith("ROLE_MERCHANT")), assignmentFor(roleWith("ROLE_ADMIN"))));
 
-        assertThat(introspectionService.snapshotFor(session).roles()).containsExactlyInAnyOrder("ROLE_MERCHANT", "ROLE_ADMIN");
+        assertThat(introspectionService.snapshotFor(session).getRoles()).containsExactlyInAnyOrder("ROLE_MERCHANT", "ROLE_ADMIN");
     }
 
     @Test
@@ -90,15 +88,15 @@ class IntrospectionServiceTest {
         merchant.setOrganisationId(81L);
         OrganisationUser membership = new OrganisationUser();
         membership.setStatus("ACTIVE");
-        when(roleAssignmentRepository.findByUserAccountIdAndDeletedFalseAndRole_DeletedFalse(7L))
+        when(roleAssignmentRepository.findActiveByUserAccountId(7L))
                 .thenReturn(List.of(global, merchant));
         when(organisationUserRepository.findByOrganisationIdAndUserAccountIdAndDeletedFalse(81L, 7L))
                 .thenReturn(java.util.Optional.of(membership));
 
         var snapshot = introspectionService.snapshotFor(userSession(7L));
 
-        assertThat(snapshot.roles()).containsExactly("FINANCE_TEAM");
-        assertThat(snapshot.grants().roleGrants()).containsExactly(
+        assertThat(snapshot.getRoles()).containsExactly("FINANCE_TEAM");
+        assertThat(snapshot.getGrants().getRoleGrants()).containsExactly(
                 new com.stride.identity.auth.dto.RoleGrant("FINANCE_TEAM", null),
                 new com.stride.identity.auth.dto.RoleGrant("FINANCE_TEAM", 81L));
     }
@@ -113,12 +111,12 @@ class IntrospectionServiceTest {
     @Test
     void grantsForAUserWithNoRoleAssignmentsIsEmptyNotNull() {
         var session = userSession(7L);
-        when(roleAssignmentRepository.findByUserAccountIdAndDeletedFalseAndRole_DeletedFalse(7L)).thenReturn(List.of());
+        when(roleAssignmentRepository.findActiveByUserAccountId(7L)).thenReturn(List.of());
 
-        var grants = introspectionService.snapshotFor(session).grants();
+        var grants = introspectionService.snapshotFor(session).getGrants();
 
-        assertThat(grants.organisationId()).isNull();
-        assertThat(grants.roleGrants()).isEmpty();
+        assertThat(grants.getOrganisationId()).isNull();
+        assertThat(grants.getRoleGrants()).isEmpty();
     }
 
     @Test
@@ -129,8 +127,8 @@ class IntrospectionServiceTest {
         when(userAccountRepository.findById(7L)).thenReturn(java.util.Optional.of(account));
 
         var snapshot = introspectionService.snapshotFor(userSession(7L));
-        assertThat(snapshot.roles()).isEmpty();
-        assertThat(snapshot.grants().roleGrants()).isEmpty();
+        assertThat(snapshot.getRoles()).isEmpty();
+        assertThat(snapshot.getGrants().getRoleGrants()).isEmpty();
         org.mockito.Mockito.verifyNoInteractions(roleAssignmentRepository);
     }
 }

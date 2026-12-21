@@ -84,6 +84,7 @@ public class MerchantContactService {
             throw ValidationException.field("person", "A merchant needs at least one linked person.");
         }
         link.setDeleted(true);
+        link.setUpdatedAt(DbTime.now(clock));
         organisationPersonRepository.save(link);
         markUpdated(merchant);
         recordAudit(AuditAction.PERSON_REMOVED, merchantId, link.getId(), actor);
@@ -92,7 +93,10 @@ public class MerchantContactService {
     private void removeAddressesOfType(final long merchantId, final String addressType) {
         addressRepository.findByOrganisationIdAndDeletedFalseOrderByIdAsc(merchantId).stream()
                 .filter(address -> address.getAddressType().equals(addressType))
-                .forEach(address -> address.setDeleted(true));
+                .forEach(address -> {
+                    address.setDeleted(true);
+                    address.setUpdatedAt(DbTime.now(clock));
+                });
     }
 
     private void requireNewRelationship(final long merchantId, final long personId, final String relationship) {

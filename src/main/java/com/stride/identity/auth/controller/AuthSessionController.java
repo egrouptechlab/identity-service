@@ -24,7 +24,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** User sign-in and session lifecycle endpoints under {@code /identity/auth}. */
+/**
+ * Exposes user sign-in and session routes under {@code /identity/auth}: the current user, login,
+ * refresh, logout and password change. Login and refresh are public; the other routes require a
+ * signed-in user.
+ */
 @RestController
 @RequestMapping("/identity/auth")
 @RequiredArgsConstructor
@@ -41,24 +45,31 @@ public class AuthSessionController {
         return ApiResponses.ok(currentUsers.get(session));
     }
 
+    /**
+     * Checks the password and returns a session, or a code challenge for a back-office account; see
+     * {@link SignInService#login}.
+     */
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<LoginOutcome>> login(@RequestBody @Valid final LoginRequest body) {
-        return ApiResponses.ok(signInService.login(body.username(), body.password()));
+    public ResponseEntity<ApiResponse<LoginOutcome>> login(@RequestBody @Valid final LoginRequest loginRequest) {
+        return ApiResponses.ok(signInService.login(loginRequest.getUsername(), loginRequest.getPassword()));
     }
 
+    /** Exchanges a refresh token for a new token pair; see {@link SessionService#refreshSession}. */
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<TokenPairResponse>> refresh(@RequestBody @Valid final RefreshTokenRequest body) {
-        return ApiResponses.ok(sessionService.refreshSession(body.refreshToken()));
+        return ApiResponses.ok(sessionService.refreshSession(body.getRefreshToken()));
     }
 
+    /** Ends the current session, or every session of the user when {@code allDevices} is true. */
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(@AuthenticationPrincipal final AccessSession session,
                                        @RequestBody @Valid final RefreshTokenRequest body,
                                        @RequestParam(defaultValue = "false") final boolean allDevices) {
-        sessionService.logout(session, body.refreshToken(), allDevices);
+        sessionService.logout(session, body.getRefreshToken(), allDevices);
         return ResponseEntity.noContent().build();
     }
 
+    /** Changes the user's password and ends all of their sessions, so every device must sign in again. */
     @PostMapping("/change-password")
     public ResponseEntity<Void> changePassword(@AuthenticationPrincipal final AccessSession session,
                                                @RequestBody @Valid final ChangePasswordRequest body) {

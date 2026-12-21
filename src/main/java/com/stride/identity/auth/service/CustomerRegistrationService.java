@@ -12,8 +12,10 @@ import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.exception.ValidationException;
+import com.stride.identity.shared.util.DbTime;
 import com.stride.identity.shared.util.Hashing;
 import com.stride.identity.shared.util.RandomTokens;
+import com.stride.identity.shared.util.RowVersions;
 import com.stride.identity.shared.util.TextValues;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -59,6 +61,8 @@ public class CustomerRegistrationService {
 
         UserAccount account = new UserAccount();
         account.setUserType(CUSTOMER);
+        //TODO: doesnt this tie the recode to type customer only? what if the user is also a staff and later a merchant?
+        // or will this allow more than one row with same person id and username but different usertype?
         account.setPersonId(person.getId());
         account.setUsername(email);
         account.setPasswordHash(passwords.encode(request.getPassword()));
@@ -72,7 +76,7 @@ public class CustomerRegistrationService {
         profile.setRegisteredAt(now());
         profiles.save(profile);
 
-        CustomerEmailVerification verification = new CustomerEmailVerification();
+        CustomerEmailVerification verification = new CustomerEmailVerification();// TODO: what is this class about?
         verification.setUserAccountId(account.getId());
         issueVerificationCode(verification, email);
         verifications.save(verification);
@@ -85,7 +89,7 @@ public class CustomerRegistrationService {
         if (!actor.isUser()) {
             throw new ForbiddenException("User sign-in required.");
         }
-        UserAccount account = accounts.findById(actor.principalId())
+        UserAccount account = accounts.findById(actor.getPrincipalId())
                 .filter(UserAccount::canUseRoles)
                 .orElseThrow(() -> new UnauthorizedException("Active user account required."));
         if (!profiles.existsById(account.getId())) {
@@ -104,11 +108,12 @@ public class CustomerRegistrationService {
     @Transactional
     public void resendVerification(String requestedEmail) {
         String email = TextValues.lowerCaseOrNull(requestedEmail);
+        //TODO: this should return optional and not null, returning null is against clean code principles
         UserAccount account = accounts.findByUsername(email).orElse(null);
         if (account == null || !isPendingCustomer(account)) {
             return;
         }
-
+        //TODO: this should return optional and not null, returning null is against clean code principles
         CustomerEmailVerification verification = verifications.findByUserAccountId(account.getId()).orElse(null);
         if (verification == null || verification.getConsumedAt() != null || !mayReissue(verification)) {
             return;
@@ -125,12 +130,14 @@ public class CustomerRegistrationService {
             throw invalidVerificationCode();
         }
         UserAccount account = accounts.findById(verification.getUserAccountId())
-                .orElseThrow(CustomerRegistrationService::invalidVerificationCode);
+                .orElseThrow(CustomerRegistrationService::invalidVerificationCode);//TODO: this should be a different exception since the user is missing
         if (!isPendingCustomer(account)) {
             throw invalidVerificationCode();
         }
         account.setStatus(StatusCodes.ACTIVE);
+        account.setUpdatedAt(RowVersions.nextUpdatedAt(account.getUpdatedAt(), clock));
         verification.setConsumedAt(now());
+        verification.setUpdatedAt(DbTime.now(clock));
     }
 
     private boolean mayReissue(CustomerEmailVerification verification) {
@@ -147,7 +154,9 @@ public class CustomerRegistrationService {
         String token = RandomTokens.urlSafe(32);
         verification.setTokenHash(Hashing.hashSha256(token));
         verification.setLastIssuedAt(issuedAt);
+        verification.setUpdatedAt(DbTime.now(clock));
         verification.setExpiresAt(issuedAt.plusHours(VERIFICATION_LIFETIME_HOURS));
+        //TODO: Such message should be a final field or probably be put in a constants class.
         communication.requestEmail("customer-registration:" + verification.getUserAccountId() + ":" + UUID.randomUUID(), email,
                 "Your Stride verification code is: " + token + ". It expires in 24 hours.");
     }

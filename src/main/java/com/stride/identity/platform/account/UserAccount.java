@@ -1,11 +1,9 @@
 package com.stride.identity.platform.account;
 
+import com.stride.identity.shared.persistence.BaseEntity;
 import com.stride.identity.platform.reference.StatusCodes;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -23,11 +21,7 @@ import org.hibernate.annotations.SQLRestriction;
 @Getter
 @Setter
 @NoArgsConstructor
-public class UserAccount {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+public class UserAccount extends BaseEntity {
 
     @jakarta.persistence.Version
     @Column(name = "version_number", nullable = false)
@@ -57,21 +51,9 @@ public class UserAccount {
     @Column(name = "mfa_secret")
     private byte[] mfaSecret;
 
-    @Column(name = "status", nullable = false)
-    private String status;
-
-    @Column(name = "status_description")
-    private String statusDescription;
-
-    @Column(name = "created_at")
-    private java.time.Instant createdAt;
-
-    @Column(name = "updated_at")
-    private java.time.Instant updatedAt;
-
     /** Only an {@code ACTIVE} account may sign in. */
     public boolean canSignIn() {
-        return StatusCodes.ACTIVE.equals(status);
+        return StatusCodes.ACTIVE.equals(getStatus());
     }
 
     /** A back-office (staff) account, which signs in with a password and then a code. */

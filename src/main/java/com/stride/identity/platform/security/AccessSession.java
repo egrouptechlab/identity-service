@@ -2,15 +2,29 @@ package com.stride.identity.platform.security;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Value;
+import lombok.extern.jackson.Jacksonized;
 
 /**
- * The value stored at {@code auth:access:<hash(token)>}: which principal the session belongs to
- * and its session family, for revocation (logout, a disabled account, token-reuse detection).
- * Written by sign-in and credential exchange, and read by {@link HeaderAuthFilter}.
- * Holds no authority codes: those come from {@link RequestAuthorityResolver}.
+ * Who is making the request: the signed-in user or API client behind an access token. Sign-in and
+ * credential exchange store it as JSON in Redis under the token's hash; {@link HeaderAuthFilter}
+ * reads it back on each request, and controllers receive it as the authenticated principal.
+ *
+ * <p>The family id links every token issued from one sign-in, so ending the family ends them all.
+ * Roles and permissions are not stored here: {@link RequestAuthorityResolver} looks them up.</p>
  */
+@Value
+@Builder
+@Jacksonized
+@AllArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record AccessSession(PrincipalType principalType, long principalId, String familyId) {
+public class AccessSession {
+    PrincipalType principalType;
+    /** The {@code user_account.id} or {@code api_client.id}, depending on {@code principalType}. */
+    long principalId;
+    String familyId;
 
     /** Which {@code identity.sql} table the session's {@code principalId} is a row of. */
     public enum PrincipalType {

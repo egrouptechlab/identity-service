@@ -57,8 +57,8 @@ class CustomerRegistrationServiceTest {
         });
         var result = service.register(CustomerRegistrationRequest.builder().firstName("Ann").lastName("Lee").email(" Ann@Example.com ").password("safe-password-123").build());
 
-        assertThat(result.accountId()).isEqualTo(42L);
-        assertThat(result.status()).isEqualTo("PENDING");
+        assertThat(result.getAccountId()).isEqualTo(42L);
+        assertThat(result.getStatus()).isEqualTo("PENDING");
         verify(profiles).save(any(CustomerProfile.class));
         ArgumentCaptor<CustomerEmailVerification> code = ArgumentCaptor.forClass(CustomerEmailVerification.class);
         verify(verifications).save(code.capture());
@@ -97,7 +97,7 @@ class CustomerRegistrationServiceTest {
         when(accounts.findById(42L)).thenReturn(Optional.of(account));
         var actor = new AccessSession(AccessSession.PrincipalType.USER, 42L, "family");
         var result = service.enroll(actor);
-        assertThat(result.accountId()).isEqualTo(42L);
+        assertThat(result.getAccountId()).isEqualTo(42L);
         verify(profiles).save(any(CustomerProfile.class));
         verifyNoInteractions(people, communication);
     }

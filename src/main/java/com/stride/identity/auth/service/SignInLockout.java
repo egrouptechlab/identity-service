@@ -10,6 +10,8 @@ import com.stride.identity.shared.util.Hashing;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.util.Locale;
+
 /**
  * Counts failed sign-in passwords per subject and locks sign-in once the threshold is reached.
  * Redis-only: the failure counter and the lock both expire on their own.
@@ -33,7 +35,7 @@ public class SignInLockout implements AccountLockoutReader {
     public String subjectFor(final Long accountId, final String identifier) {
         return accountId != null
                 ? Hashing.hashSha256("user:" + accountId)
-                : Hashing.hashSha256("name:" + identifier.trim().toLowerCase(java.util.Locale.ROOT));
+                : Hashing.hashSha256("name:" + identifier.trim().toLowerCase(Locale.ROOT));
     }
 
     /** Throws {@link LockedException} while the subject's lock key exists. */

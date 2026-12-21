@@ -1,17 +1,16 @@
 package com.stride.identity.merchant.model;
+
+import com.stride.identity.platform.reference.StatusCodes;
+import com.stride.identity.shared.persistence.BaseEntity;
 import jakarta.persistence.*;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
-import java.time.Instant;
 
 /** {@code identity.sql}'s {@code kyc_check}: one KYB check on exactly one subject. */
 @Entity
 @Table(name = "kyc_check")
-@Getter @Setter @NoArgsConstructor
-public class KycCheck {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+@Getter @Setter
+public class KycCheck extends BaseEntity {
     @Column(name = "kyc_document_id")
     private Long kycDocumentId;
     @Column(name = "person_id")
@@ -28,8 +27,11 @@ public class KycCheck {
     private String note;
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted;
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
+
+    /** A new row starts {@code ACTIVE}. */
+    public KycCheck() {
+        setStatus(StatusCodes.ACTIVE);
+    }
 
     /** What this check is about: {@code ORGANISATION}, {@code PERSON} or {@code DOCUMENT}. */
     public KybSubjectType subjectType() {

@@ -64,9 +64,9 @@ public class SessionService {
 
     /** Opens a session for an account that just signed in, flagged when it must still change its password. */
     public TokenPairResponse openSession(final UserAccount account) {
-        TokenPairResponse pair = openSession(account.getId());
-        return new TokenPairResponse(pair.accessToken(), pair.accessExpireAt(), pair.refreshToken(), pair.refreshExpireAt(),
-                account.isPasswordChangeRequired());
+        return openSession(account.getId()).toBuilder()
+                .passwordChangeRequired(account.isPasswordChangeRequired())
+                .build();
     }
 
     /** Issues a machine token without a refresh token. Its family allows immediate revocation. */
@@ -120,7 +120,7 @@ public class SessionService {
      * longer is.
      */
     private TokenPairResponse requireLiveSuccessor(final TokenPairResponse pair) {
-        if (redis.get(RedisKeys.refreshSession(Hashing.hashSha256(pair.refreshToken()))) == null) {
+        if (redis.get(RedisKeys.refreshSession(Hashing.hashSha256(pair.getRefreshToken()))) == null) {
             throw new UnauthorizedException(UserMessages.SESSION_ENDED);
         }
         return pair;
@@ -136,9 +136,8 @@ public class SessionService {
             revokeFamily(session.getFamilyId());
             throw new UnauthorizedException(UserMessages.SESSION_ENDED);
         }
-        TokenPairResponse issued = issueTokens(session.getUserAccountId(), session.getFamilyId(), session.getRefreshExpireAt());
-        TokenPairResponse rotatedPair = new TokenPairResponse(issued.accessToken(), issued.accessExpireAt(),
-                issued.refreshToken(), issued.refreshExpireAt(), account.isPasswordChangeRequired());
+        TokenPairResponse rotatedPair = issueTokens(session.getUserAccountId(), session.getFamilyId(), session.getRefreshExpireAt())
+                .toBuilder().passwordChangeRequired(account.isPasswordChangeRequired()).build();
         Duration untilExpiry = Duration.between(clock.instant(), session.getRefreshExpireAt());
         redis.set(RedisKeys.rotatedRefresh(refreshHash), RotatedPairCipher.seal(refreshToken, toJson(rotatedPair)), properties.getRotationGrace());
         redis.set(RedisKeys.spentRefresh(refreshHash), String.valueOf(session.getUserAccountId()), untilExpiry);
@@ -175,14 +174,14 @@ public class SessionService {
         }
         log.info("[AUTH][Logout] signed out: principal={}, allDevices={}", current.principalKey(), allDevices);
         if (allDevices) {
-            revokeAllSessions(current.principalId());
+            revokeAllSessions(current.getPrincipalId());
             return;
         }
-        revokeFamily(current.familyId());
+        revokeFamily(current.getFamilyId());
 
         String sessionJson = redis.get(RedisKeys.refreshSession(Hashing.hashSha256(refreshToken)));
         fromJson(sessionJson, RefreshSession.class)
-                .filter(session -> session.getUserAccountId() == current.principalId())
+                .filter(session -> session.getUserAccountId() == current.getPrincipalId())
                 .ifPresent(session -> revokeFamily(session.getFamilyId()));
     }
 
@@ -192,9 +191,9 @@ public class SessionService {
             throw new ForbiddenException("API client sign-in required.");
         }
         if (allDevices) {
-            revokeAllClientSessions(current.principalId());
+            revokeAllClientSessions(current.getPrincipalId());
         } else {
-            revokeFamily(current.familyId());
+            revokeFamily(current.getFamilyId());
         }
     }
 
@@ -230,7 +229,12 @@ public class SessionService {
         redis.set(RedisKeys.sessionFamily(familyId), refreshHash, refreshTtl);
         redis.addToSet(RedisKeys.userFamilies(userAccountId), familyId, properties.getRefreshTokenTtl());
 
-        return new TokenPairResponse(accessToken, accessExpireAt, refreshToken, refreshExpireAt);
+        return TokenPairResponse.builder()
+                .accessToken(accessToken)
+                .accessExpireAt(accessExpireAt)
+                .refreshToken(refreshToken)
+                .refreshExpireAt(refreshExpireAt)
+                .build();
     }
 
     private Optional<TokenPairResponse> findRotatedPair(final String refreshToken, final String refreshHash) {

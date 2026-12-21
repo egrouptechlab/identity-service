@@ -9,7 +9,7 @@ import lombok.experimental.UtilityClass;
  * <table>
  *   <caption>Redis session keys</caption>
  *   <tr><th>Key</th><th>Value</th><th>Owner</th></tr>
- *   <tr><td>{@code auth:access:<hash(token)>}</td><td>access session JSON (the {@code AccessSession} record)</td><td>auth</td></tr>
+ *   <tr><td>{@code auth:access:<hash(token)>}</td><td>{@code AccessSession} JSON (principal type, principal id, family)</td><td>auth</td></tr>
  *   <tr><td>{@code auth:family:<familyId>}</td><td>the hash of the family's current refresh token, so revoking the family deletes it; {@code 1} for an API client's family, which has none</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:refresh:<hash(refreshToken)>}</td><td>{@code RefreshSession} JSON (user, family, refresh expiry)</td><td>auth</td></tr>
  *   <tr><td>{@code central-auth:rotated:<hash(refreshToken)>}</td><td>the rotated token pair, AES-GCM sealed under the spent token</td><td>auth</td></tr>

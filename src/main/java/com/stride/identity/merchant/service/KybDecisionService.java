@@ -89,7 +89,7 @@ public class KybDecisionService {
         }
         MerchantProfileResponse.Actor creator = Optional.ofNullable(auditReader.profileActors(merchantId).getCreatedBy())
                 .orElseThrow(() -> new IllegalStateException("Merchant creation audit row is missing"));
-        if (Objects.equals(creator.getId(), actor.principalId())) {
+        if (Objects.equals(creator.getId(), actor.getPrincipalId())) {
             throw ForbiddenException.makerChecker("The person who captured this merchant cannot decide its KYB.");
         }
     }

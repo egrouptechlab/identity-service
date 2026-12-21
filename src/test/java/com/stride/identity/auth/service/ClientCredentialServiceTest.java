@@ -75,11 +75,11 @@ class ClientCredentialServiceTest {
         when(role.getCode()).thenReturn("MERCHANT_MAKER");
         var assignment = new RoleAssignment();
         assignment.setRole(role);
-        when(assignments.findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(9L, 12L)).thenReturn(List.of(assignment));
+        when(assignments.findActiveByApiClientIdAndOrganisationId(9L, 12L)).thenReturn(List.of(assignment));
         var token = new ClientAccessTokenResponse("opaque", NOW.plusSeconds(3600), "Bearer");
         when(sessions.openClientSession(9L, Duration.ofHours(1))).thenReturn(token);
 
-        assertThat(service.exchange(new ClientCredentialsRequest(client.getClientId(), "secret")))
+        assertThat(service.exchange(ClientCredentialsRequest.builder().clientId(client.getClientId()).clientSecret("secret").build()))
                 .isEqualTo(token);
         verify(clients).markUsed(9L, NOW);
         // A full-row save would write back the status read before the exchange and undo a concurrent suspension.
@@ -96,7 +96,7 @@ class ClientCredentialServiceTest {
         when(lockout.subjectFor(null, "client:" + client.getClientId())).thenReturn("subject");
         when(lockout.recordFailure("subject")).thenReturn(new ForbiddenException("Invalid credentials."));
 
-        assertThatThrownBy(() -> service.exchange(new ClientCredentialsRequest(client.getClientId(), "old")))
+        assertThatThrownBy(() -> service.exchange(ClientCredentialsRequest.builder().clientId(client.getClientId()).clientSecret("old").build()))
                 .isInstanceOf(ForbiddenException.class);
         verifyNoInteractions(sessions);
     }
@@ -109,12 +109,12 @@ class ClientCredentialServiceTest {
         when(role.getCode()).thenReturn("MERCHANT_MAKER");
         var assignment = new RoleAssignment();
         assignment.setRole(role);
-        when(assignments.findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(9L, 12L)).thenReturn(List.of(assignment));
+        when(assignments.findActiveByApiClientIdAndOrganisationId(9L, 12L)).thenReturn(List.of(assignment));
 
         var snapshot = service.snapshotFor(9L);
-        assertThat(snapshot.roles()).containsExactly("MERCHANT_MAKER");
-        assertThat(snapshot.grants().organisationId()).isEqualTo(12L);
-        assertThat(snapshot.grants().roleGrants()).hasSize(1);
+        assertThat(snapshot.getRoles()).containsExactly("MERCHANT_MAKER");
+        assertThat(snapshot.getGrants().getOrganisationId()).isEqualTo(12L);
+        assertThat(snapshot.getGrants().getRoleGrants()).hasSize(1);
     }
 
     @Test
@@ -147,7 +147,7 @@ class ClientCredentialServiceTest {
         when(role.getCode()).thenReturn("MERCHANT_ADMIN");
         var assignment = new RoleAssignment();
         assignment.setRole(role);
-        when(assignments.findByApiClientIdAndOrganisationIdAndDeletedFalseAndRole_DeletedFalse(9L, 12L)).thenReturn(List.of(assignment));
+        when(assignments.findActiveByApiClientIdAndOrganisationId(9L, 12L)).thenReturn(List.of(assignment));
 
         assertThatThrownBy(() -> service.snapshotFor(9L)).isInstanceOf(UnauthorizedException.class);
     }

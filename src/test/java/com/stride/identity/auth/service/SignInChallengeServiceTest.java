@@ -104,7 +104,8 @@ class SignInChallengeServiceTest {
     @Test
     void theRightCodeOpensTheSessionOnce() {
         UserAccount account = account();
-        TokenPairResponse pair = new TokenPairResponse("a", Instant.EPOCH, "r", Instant.EPOCH, true);
+        TokenPairResponse pair = TokenPairResponse.builder().accessToken("a").accessExpireAt(Instant.EPOCH)
+                .refreshToken("r").refreshExpireAt(Instant.EPOCH).passwordChangeRequired(true).build();
         openChallenge(CODE_HASH);
         when(redis.getAndDelete(RedisKeys.challenge(CHALLENGE))).thenReturn("7");
         when(users.findById(7L)).thenReturn(Optional.of(account));

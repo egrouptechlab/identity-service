@@ -12,33 +12,19 @@ import org.springframework.stereotype.Service;
 
 /**
  * Username/password sign-in. A back-office (STAFF) account's password opens a code challenge
- * ({@link SignInChallengeService}); every other account goes straight into a session. Customer accounts must first confirm
- * their email and become ACTIVE; a new merchant user signs in with its generated password right
- * away, flagged to change it before its roles take effect.
+ * ({@link SignInChallengeService}); every other account goes straight into a session.
  *
- * <p><b>Not revealing accounts.</b> An unknown username, a wrong password and an account that can't
- * sign in all draw the same 403 and count against the same {@link SignInLockout} failure streak —
- * {@link SignInLockout#recordFailure} decides the response for all three the same way, so the
- * attempt that happens to cross the lockout threshold reports 423 immediately rather than waiting
- * for the next attempt's {@link SignInLockout#requireNotLocked} to catch it. An unknown username is
- * still compared against a fixed bcrypt hash so the response takes as long as a real account's
- * would.</p>
+ * <p>An unknown username, a wrong password and an account that can't sign in all get the same
+ * response and count towards the same {@link SignInLockout}, so sign-in never reveals which
+ * accounts exist. An unknown username is still checked against a fixed hash, so it takes as long
+ * as a real one.</p>
  */
 @Service
 @RequiredArgsConstructor
 public class SignInService {
 
-    /**
-     * A fixed, valid bcrypt hash of a value no real account has. It isn't a saved password's hash;
-     * it only exists so an unknown username still has something to run through
-     * {@code passwordEncoder.matches()}, so the wasted comparison costs as much time as a real one
-     * (see the class javadoc).
-     */
-
     private final UserAccountRepository userAccountRepository;
-
     private final PasswordEncoder passwordEncoder;
-
     private final SessionService sessionService;
     private final SignInLockout lockout;
     private final SignInChallengeService challenges;

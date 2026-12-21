@@ -140,7 +140,10 @@ database is loaded from the converted identity schema. Apply
 [`database/identity_mssql_patch.sql`](database/identity_mssql_patch.sql) to bring it up to
 the columns and reference rows required by this service; the script is safe to rerun and drops
 the old `api_client.allowed_ips` column. It also adds JPA version columns to mutable identity
-rows; apply it before deploying this code. The imported
+rows; apply it before deploying this code. Then run
+[`database/identity_common_columns.sql`](database/identity_common_columns.sql), which gives every
+business table the `created_at`, `updated_at`, `status` and `status_description` columns that
+`BaseEntity` maps: without them this code's queries fail. The imported
 schema uses `decimal(20,0)` for MySQL unsigned IDs, so Hibernate's `Long` type validator cannot
 validate it — schema checks run through the manual patch and integration checks instead. The old
 MySQL migration scripts under `src/main/resources/db/migration` are retained only as historical

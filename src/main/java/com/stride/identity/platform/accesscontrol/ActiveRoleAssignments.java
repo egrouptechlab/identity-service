@@ -35,7 +35,7 @@ public class ActiveRoleAssignments {
         boolean accountMayUseRoles = userAccountRepository.findById(userAccountId)
                 .map(account -> account.canUseRoles() && backOfficeAllowed(account))
                 .orElse(false);
-        return accountMayUseRoles ? roleAssignmentRepository.findByUserAccountIdAndDeletedFalseAndRole_DeletedFalse(userAccountId) : List.of();
+        return accountMayUseRoles ? roleAssignmentRepository.findActiveByUserAccountId(userAccountId) : List.of();
     }
 
     private boolean backOfficeAllowed(UserAccount account) {

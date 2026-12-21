@@ -1,12 +1,10 @@
 package com.stride.identity.platform.organisation;
 
+import com.stride.identity.shared.persistence.BaseEntity;
 import com.stride.identity.platform.reference.Country;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -14,8 +12,6 @@ import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-
-import java.time.Instant;
 
 /**
  * {@code identity.sql}'s {@code organisation} table: a business known to the platform. A merchant is
@@ -27,11 +23,7 @@ import java.time.Instant;
 @Getter
 @Setter
 @NoArgsConstructor
-public class Organisation {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+public class Organisation extends BaseEntity {
 
     @Version
     @Column(name = "version_number", nullable = false)
@@ -65,18 +57,7 @@ public class Organisation {
     @JoinColumn(name = "country_id", nullable = false)
     private Country country;
 
-    @Column(name = "status", nullable = false)
-    private String status;
-
-    @Column(name = "status_description")
-    private String statusDescription;
-
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
 }
