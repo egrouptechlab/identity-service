@@ -58,7 +58,9 @@ public class MerchantDocumentService {
         validateDocumentType(request);
         validateFile(request.getFile());
 
-        KycDocument document = kycDocumentRepository.saveAndFlush(documentMapper.toNewDocument(merchantId, request, DbTime.now(clock)));
+        KycDocument document = documentMapper.toNewDocument(merchantId, request, DbTime.now(clock));
+        requireNewFileUrl(document.getFileUrl());
+        document = kycDocumentRepository.saveAndFlush(document);
         recordAudit(AuditAction.DOCUMENT_UPLOADED, merchantId, document.getId(), document.getStatus(), actor);
         return profileService.get(merchantId);
     }
@@ -103,6 +105,13 @@ public class MerchantDocumentService {
     private void validateDocumentType(DocumentUploadRequest request) {
         if (!optionsService.permitsDocumentType(request.getOwnerType(), request.getDocumentType())) {
             throw ValidationException.field("documentType", "Choose a supported document type.");
+        }
+    }
+
+    /** The message doesn't say whose document it is: it may belong to another merchant. */
+    private void requireNewFileUrl(String fileUrl) {
+        if (kycDocumentRepository.existsByFileUrl(fileUrl)) {
+            throw ValidationException.duplicate("file.url", "This file is already registered. Upload it again to get a new URL.");
         }
     }
 

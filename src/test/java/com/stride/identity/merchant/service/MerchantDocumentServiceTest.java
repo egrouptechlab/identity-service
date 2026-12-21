@@ -11,6 +11,7 @@ import com.stride.identity.platform.organisation.OrganisationPersonRepository;
 import com.stride.identity.platform.organisation.OrganisationRepository;
 import com.stride.identity.platform.audit.AuditWriter;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.shared.exception.ErrorCode;
 import com.stride.identity.shared.exception.ValidationException;
 import java.time.Clock;
 import java.util.Optional;
@@ -24,6 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -66,6 +68,21 @@ class MerchantDocumentServiceTest {
         assertThatThrownBy(() -> service.upload(12, organisationDocument("text/plain"), actor))
                 .isInstanceOf(ValidationException.class);
         verifyNoInteractions(documents, audit);
+    }
+
+    @Test
+    void refusesAFileUrlAlreadyRegisteredNamingTheField() {
+        when(documents.existsByFileUrl(FILE_URL)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.upload(12, organisationDocument("application/pdf"), actor))
+                .isInstanceOf(ValidationException.class)
+                .satisfies(e -> {
+                    var failure = (ValidationException) e;
+                    assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.DUPLICATE);
+                    assertThat(failure.getErrors()).extracting("field").containsExactly("file.url");
+                });
+        verify(documents, never()).saveAndFlush(any());
+        verifyNoInteractions(audit);
     }
 
     @Test

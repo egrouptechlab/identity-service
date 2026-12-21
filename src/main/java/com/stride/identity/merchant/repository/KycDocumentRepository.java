@@ -10,6 +10,9 @@ import java.util.Optional;
 public interface KycDocumentRepository extends JpaRepository<KycDocument, Long> {
     Optional<KycDocument> findByIdAndDeletedFalse(Long id);
 
+    /** Includes deleted documents: a file URL is unique across every row. */
+    boolean existsByFileUrl(String fileUrl);
+
     @Query("""
             select kd from KycDocument kd where kd.deleted = false and
             (kd.organisationId = :organisationId or kd.personId in :personIds)
