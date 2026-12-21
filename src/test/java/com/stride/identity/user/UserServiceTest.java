@@ -22,6 +22,7 @@ import com.stride.identity.platform.account.AccountLockoutReader;
 import com.stride.identity.platform.account.AccountSessionControl;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
+import com.stride.identity.platform.account.UserChannelAccess;
 import com.stride.identity.platform.account.UserChannelAccessRepository;
 import com.stride.identity.platform.audit.AuditAction;
 import com.stride.identity.platform.audit.AuditCreations;
@@ -36,6 +37,7 @@ import com.stride.identity.platform.person.PersonService;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.dto.StatusCount;
 import com.stride.identity.shared.exception.ForbiddenException;
+import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.exception.ValidationException;
 import java.time.Clock;
 import java.time.Instant;
@@ -45,6 +47,8 @@ import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -63,6 +67,8 @@ class UserServiceTest {
     private RoleAssignmentRepository assignments;
     private CommunicationOutboxWriter communication;
     private PasswordEncoder passwords;
+    private UserChannelAccessRepository channels;
+    private AccountSessionControl sessions;
     private AuditWriter audit;
     private AccountLockoutReader lockout;
     private AuditCreations creations;
@@ -77,12 +83,14 @@ class UserServiceTest {
         assignments = mock(RoleAssignmentRepository.class);
         communication = mock(CommunicationOutboxWriter.class);
         passwords = mock(PasswordEncoder.class);
+        channels = mock(UserChannelAccessRepository.class);
+        sessions = mock(AccountSessionControl.class);
         audit = mock(AuditWriter.class);
         lockout = mock(AccountLockoutReader.class);
         creations = mock(AuditCreations.class);
         directory = mock(AccountDirectory.class);
         users = new UserService(accounts, people, new PersonService(people, new PersonMapper()), roles, assignments,
-                mock(UserChannelAccessRepository.class), mock(AccountSessionControl.class), communication, passwords, audit,
+                channels, sessions, communication, passwords, audit,
                 Clock.systemUTC(), lockout, creations, directory);
     }
 
@@ -186,6 +194,105 @@ class UserServiceTest {
     }
 
     @Test
+    void removeRoleDeletesTheAssignmentEndsSessionsAndAuditsTheRoleCode() {
+        UserAccount account = loadedAccount();
+        RoleAssignment assignment = assignment("KYB_REVIEWER", null);
+        when(assignments.findActiveByUserAccountId(8L)).thenReturn(List.of(assignment));
+
+        users.removeRole(8L, "KYB_REVIEWER", admin);
+
+        assertThat(assignment.isDeleted()).isTrue();
+        assertThat(account.getUpdatedAt()).isAfter(LOADED);
+        verify(sessions).endAllSessions(8L);
+        assertThat(auditOf(AuditAction.STAFF_ROLE_REMOVED).getNewValues()).isEqualTo(Map.of("roleCode", "KYB_REVIEWER"));
+    }
+
+    @Test
+    void removeRoleLeavesARoleHeldOnAMerchantAlone() {
+        loadedAccount();
+        RoleAssignment merchantRole = assignment("KYB_REVIEWER", 12L);
+        when(assignments.findActiveByUserAccountId(8L)).thenReturn(List.of(merchantRole));
+
+        assertThatThrownBy(() -> users.removeRole(8L, "KYB_REVIEWER", admin)).isInstanceOf(NotFoundException.class);
+        assertThat(merchantRole.isDeleted()).isFalse();
+        verifyNoInteractions(sessions, audit);
+    }
+
+    @Test
+    void blockingTheChannelSavesItEndsSessionsAndAuditsTheReason() {
+        loadedAccount();
+        when(channels.findByUserAccountIdAndChannel(8L, "BACK_OFFICE")).thenReturn(Optional.empty());
+
+        users.setChannelAccess(8L, channelRequest("BACK_OFFICE", "BLOCKED"), admin);
+
+        ArgumentCaptor<UserChannelAccess> saved = ArgumentCaptor.forClass(UserChannelAccess.class);
+        verify(channels).save(saved.capture());
+        assertThat(saved.getValue().getUserAccountId()).isEqualTo(8L);
+        assertThat(saved.getValue().getChannel()).isEqualTo("BACK_OFFICE");
+        assertThat(saved.getValue().getStatus()).isEqualTo("BLOCKED");
+        assertThat(saved.getValue().getStatusDescription()).isEqualTo("Security review");
+        verify(sessions).endAllSessions(8L);
+        assertThat(auditOf(AuditAction.STAFF_CHANNEL_CHANGED).getNewValues())
+                .isEqualTo(Map.of("channel", "BACK_OFFICE", "status", "BLOCKED", "reason", "Security review"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"MERCHANT_PORTAL, BLOCKED", "BACK_OFFICE, SUSPENDED"})
+    void channelAccessRefusesAnotherChannelOrStatus(String channel, String status) {
+        loadedAccount();
+
+        assertThatThrownBy(() -> users.setChannelAccess(8L, channelRequest(channel, status), admin))
+                .isInstanceOf(ValidationException.class);
+        verifyNoInteractions(channels, sessions, audit);
+    }
+
+    @Test
+    void resetCredentialsEmailsATemporaryPasswordAndEndsSessionsWithoutAuditingIt() {
+        UserAccount account = loadedAccount();
+        when(people.findByIdAndDeletedFalse(5L)).thenReturn(Optional.of(person(5L, "Ann")));
+        when(passwords.encode(anyString())).thenReturn("new-hash");
+
+        users.resetCredentials(8L, resetRequest(LOADED), admin);
+
+        ArgumentCaptor<String> password = ArgumentCaptor.forClass(String.class);
+        verify(passwords).encode(password.capture());
+        assertThat(account.getPasswordHash()).isEqualTo("new-hash");
+        assertThat(account.isPasswordChangeRequired()).isTrue();
+        verify(sessions).endAllSessions(8L);
+        verify(communication).requestEmail(startsWith("staff-credentials-reset:8:"), eq("ann@example.com"), contains(password.getValue()));
+        assertThat(auditOf(AuditAction.STAFF_CREDENTIALS_RESET).getNewValues())
+                .isEqualTo(Map.of("reason", "Security review", "passwordChangeRequired", true));
+    }
+
+    @Test
+    void resetCredentialsRefusesASuspendedAccount() {
+        loadedAccount().setStatus("SUSPENDED");
+
+        assertThatThrownBy(() -> users.resetCredentials(8L, resetRequest(LOADED), admin)).isInstanceOf(ValidationException.class);
+        verifyNoInteractions(passwords, communication, sessions, audit);
+    }
+
+    @Test
+    void resetCredentialsRefusesAnOutdatedUpdatedAt() {
+        loadedAccount();
+
+        assertThatThrownBy(() -> users.resetCredentials(8L, resetRequest(LOADED.minusSeconds(60)), admin))
+                .hasMessageContaining("changed since you loaded it");
+        verifyNoInteractions(passwords, communication, sessions, audit);
+    }
+
+    @Test
+    void usersCannotChangeTheirOwnRolesChannelOrCredentials() {
+        when(accounts.findById(1L)).thenReturn(Optional.of(account(1L, 5L, "me", false)));
+
+        assertThatThrownBy(() -> users.removeRole(1L, "KYB_REVIEWER", admin)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> users.setChannelAccess(1L, channelRequest("BACK_OFFICE", "ACTIVE"), admin))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> users.resetCredentials(1L, resetRequest(LOADED), admin)).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(passwords, communication, channels, sessions, audit);
+    }
+
+    @Test
     void listShowsLockoutPasswordStateCreatorAndPermissionsForOnePageInBatchQueries() {
         UserAccount locked = account(8L, 5L, "ann.locked", true);
         UserAccount open = account(9L, 6L, "ben.open", false);
@@ -240,6 +347,32 @@ class UserServiceTest {
         verify(accounts).findAll(org.mockito.ArgumentMatchers.<Specification<UserAccount>>any(), pageable.capture());
         assertThat(pageable.getValue().getSort())
                 .isEqualTo(Sort.by("updatedAt").descending().and(Sort.by(Sort.Direction.DESC, "id")));
+    }
+
+    /** Account 8, held by person 5 and ready for one change and its response. */
+    private UserAccount loadedAccount() {
+        UserAccount account = account(8L, 5L, "ann", false);
+        when(accounts.findById(8L)).thenReturn(Optional.of(account));
+        when(people.findAllById(List.of(5L))).thenReturn(List.of(person(5L, "Ann")));
+        return account;
+    }
+
+    private static RoleAssignment assignment(String roleCode, Long organisationId) {
+        Role role = mock(Role.class);
+        when(role.getCode()).thenReturn(roleCode);
+        RoleAssignment assignment = new RoleAssignment();
+        assignment.setUserAccountId(8L);
+        assignment.setOrganisationId(organisationId);
+        assignment.setRole(role);
+        return assignment;
+    }
+
+    private static UserChannelAccessRequest channelRequest(String channel, String status) {
+        return UserChannelAccessRequest.builder().channel(channel).status(status).reason("Security review").build();
+    }
+
+    private static UserCredentialsResetRequest resetRequest(Instant updatedAt) {
+        return UserCredentialsResetRequest.builder().reason("Security review").updatedAt(updatedAt).build();
     }
 
     private AuditEntry auditOf(AuditAction action) {
