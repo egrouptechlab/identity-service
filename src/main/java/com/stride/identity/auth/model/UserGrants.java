@@ -1,4 +1,4 @@
-package com.stride.identity.auth.dto;
+package com.stride.identity.auth.model;
 
 import java.util.List;
 import lombok.Value;

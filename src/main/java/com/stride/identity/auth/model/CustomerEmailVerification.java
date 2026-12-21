@@ -1,4 +1,4 @@
-package com.stride.identity.auth.service;
+package com.stride.identity.auth.model;
 
 import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.shared.persistence.BaseEntity;

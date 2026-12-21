@@ -2,7 +2,7 @@ package com.stride.identity.auth.controller;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.stride.identity.auth.dto.IntrospectionSnapshot;
+import com.stride.identity.auth.model.IntrospectionSnapshot;
 import com.stride.identity.auth.service.IntrospectionService;
 import com.stride.identity.auth.service.SignedGrantsSigner;
 import com.stride.identity.platform.security.AccessSession;

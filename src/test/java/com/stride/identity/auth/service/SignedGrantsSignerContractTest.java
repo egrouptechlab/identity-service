@@ -1,9 +1,9 @@
 package com.stride.identity.auth.service;
 
 import com.stride.identity.auth.config.SignedGrantsConfig;
-import com.stride.identity.auth.dto.IntrospectionSnapshot;
-import com.stride.identity.auth.dto.RoleGrant;
-import com.stride.identity.auth.dto.UserGrants;
+import com.stride.identity.auth.model.IntrospectionSnapshot;
+import com.stride.identity.auth.model.RoleGrant;
+import com.stride.identity.auth.model.UserGrants;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.exception.ValidationException;
 import java.security.KeyPairGenerator;

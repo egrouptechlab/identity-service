@@ -1,5 +1,6 @@
-package com.stride.identity.auth.service;
+package com.stride.identity.auth.repository;
 
+import com.stride.identity.auth.model.CustomerEmailVerification;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 

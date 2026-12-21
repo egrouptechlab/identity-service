@@ -9,7 +9,7 @@ import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.exception.ValidationException;
 import lombok.RequiredArgsConstructor;
-import com.stride.identity.auth.dto.PasswordPolicy;
+import com.stride.identity.auth.model.PasswordPolicy;
 import com.stride.identity.shared.util.RowVersions;
 import java.time.Clock;
 import org.springframework.security.crypto.password.PasswordEncoder;

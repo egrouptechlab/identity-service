@@ -1,5 +1,6 @@
 package com.stride.identity.auth.dto;
 
+import com.stride.identity.auth.model.PasswordPolicy;
 import lombok.Builder;
 import lombok.Value;
 import lombok.extern.jackson.Jacksonized;

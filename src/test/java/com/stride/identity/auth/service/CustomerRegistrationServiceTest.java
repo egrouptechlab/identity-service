@@ -1,6 +1,10 @@
 package com.stride.identity.auth.service;
 
 import com.stride.identity.auth.dto.CustomerRegistrationRequest;
+import com.stride.identity.auth.model.CustomerEmailVerification;
+import com.stride.identity.auth.model.CustomerProfile;
+import com.stride.identity.auth.repository.CustomerEmailVerificationRepository;
+import com.stride.identity.auth.repository.CustomerProfileRepository;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.notification.CommunicationOutboxWriter;

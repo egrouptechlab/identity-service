@@ -9,8 +9,8 @@ import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.organisation.OrganisationUserRepository;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.organisation.OrganisationUser;
-import com.stride.identity.auth.dto.IntrospectionSnapshot;
-import com.stride.identity.auth.dto.UserGrants;
+import com.stride.identity.auth.model.IntrospectionSnapshot;
+import com.stride.identity.auth.model.UserGrants;
 import com.stride.identity.platform.security.AccessSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -101,8 +101,8 @@ class IntrospectionServiceTest {
 
         assertThat(snapshot.getRoles()).containsExactly("FINANCE_TEAM");
         assertThat(snapshot.getGrants().getRoleGrants()).containsExactly(
-                new com.stride.identity.auth.dto.RoleGrant("FINANCE_TEAM", null),
-                new com.stride.identity.auth.dto.RoleGrant("FINANCE_TEAM", 81L));
+                new com.stride.identity.auth.model.RoleGrant("FINANCE_TEAM", null),
+                new com.stride.identity.auth.model.RoleGrant("FINANCE_TEAM", 81L));
     }
 
     @Test

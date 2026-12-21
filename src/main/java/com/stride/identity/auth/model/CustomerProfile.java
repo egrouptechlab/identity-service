@@ -1,4 +1,4 @@
-package com.stride.identity.auth.service;
+package com.stride.identity.auth.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
