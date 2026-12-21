@@ -3,6 +3,8 @@ package com.stride.identity.auth.service;
 import com.stride.identity.auth.dto.CurrentUserResponse;
 import com.stride.identity.platform.accesscontrol.ActiveRoleAssignments;
 import com.stride.identity.platform.accesscontrol.Permission;
+import com.stride.identity.platform.accesscontrol.Role;
+import com.stride.identity.platform.accesscontrol.RoleAssignment;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.person.Person;
@@ -23,20 +25,40 @@ public class CurrentUserService {
     private final ActiveRoleAssignments assignments;
 
     @Transactional(readOnly = true)
-    public CurrentUserResponse get(AccessSession session) {
+    public CurrentUserResponse getCurrentUser(AccessSession session) {
         if (!session.isUser()) throw new NotFoundException("User account not found.");
         UserAccount account = accounts.findById(session.getPrincipalId())
                 .orElseThrow(() -> new NotFoundException("User account not found."));
         Person person = people.findByIdAndDeletedFalse(account.getPersonId())
                 .orElseThrow(() -> new NotFoundException("Person not found."));
-        var global = assignments.forUser(account.getId()).stream()
-                .filter(ActiveRoleAssignments::isGlobal).toList();
-        List<String> roles = global.stream().map(row -> row.getRole().getCode()).distinct().sorted().toList();
-        List<CurrentUserResponse.Grant> grants = account.canUseRoles()
-                ? global.stream().flatMap(row -> row.getRole().getPermissions().stream())
-                    .map(Permission::getCode).distinct().sorted().map(CurrentUserResponse.Grant::new).toList()
-                : List.of();
-        CurrentUserResponse.User user = CurrentUserResponse.User.builder()
+        // Empty when the account may not use its roles, e.g. before it changes its first password.
+        List<Role> globalRoles = assignments.forUser(account.getId()).stream()
+                .filter(ActiveRoleAssignments::isGlobal)
+                .map(RoleAssignment::getRole)
+                .toList();
+        return CurrentUserResponse.builder()
+                .user(toUser(account, person))
+                .roles(roleCodes(globalRoles))
+                .grants(permissionGrants(globalRoles))
+                .build();
+    }
+
+    private static List<String> roleCodes(List<Role> roles) {
+        return roles.stream().map(Role::getCode).distinct().sorted().toList();
+    }
+
+    private static List<CurrentUserResponse.Grant> permissionGrants(List<Role> roles) {
+        return roles.stream()
+                .flatMap(role -> role.getPermissions().stream())
+                .map(Permission::getCode)
+                .distinct()
+                .sorted()
+                .map(CurrentUserResponse.Grant::new)
+                .toList();
+    }
+
+    private static CurrentUserResponse.User toUser(UserAccount account, Person person) {
+        return CurrentUserResponse.User.builder()
                 .id(account.getId())
                 .userType(account.getUserType())
                 .username(account.getUsername())
@@ -48,6 +70,5 @@ public class CurrentUserService {
                 .status(account.getStatus())
                 .passwordChangeRequired(account.isPasswordChangeRequired())
                 .build();
-        return CurrentUserResponse.builder().user(user).roles(roles).grants(grants).build();
     }
 }

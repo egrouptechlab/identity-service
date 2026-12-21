@@ -34,4 +34,22 @@ class ActiveRoleAssignmentsTest {
         assertThat(active.forUser(7L)).isEmpty();
         verifyNoInteractions(assignments);
     }
+
+    @Test
+    void aUserWhoMustChangeTheirPasswordHasNoUsableRoles() {
+        UserAccountRepository accounts = mock(UserAccountRepository.class);
+        RoleAssignmentRepository assignments = mock(RoleAssignmentRepository.class);
+        UserAccount user = new UserAccount();
+        user.setId(7L);
+        user.setUserType("STAFF");
+        user.setStatus("ACTIVE");
+        user.setPasswordChangeRequired(true);
+        when(accounts.findById(7L)).thenReturn(Optional.of(user));
+
+        var active = new ActiveRoleAssignments(assignments, accounts,
+                mock(OrganisationUserRepository.class), mock(UserChannelAccessRepository.class));
+
+        assertThat(active.forUser(7L)).isEmpty();
+        verifyNoInteractions(assignments);
+    }
 }

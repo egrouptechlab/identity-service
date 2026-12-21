@@ -42,7 +42,7 @@ public class AuthSessionController {
     /** Returns this session's account and live global grants for dashboard navigation. */
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<CurrentUserResponse>> me(@AuthenticationPrincipal AccessSession session) {
-        return ApiResponses.ok(currentUsers.get(session));
+        return ApiResponses.ok(currentUsers.getCurrentUser(session));
     }
 
     /**
