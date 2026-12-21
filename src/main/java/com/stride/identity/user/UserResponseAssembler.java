@@ -27,8 +27,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Builds the user responses from accounts and what belongs to them: the person, global roles,
- * channel access, lockout state and creator, each loaded once for a whole page.
+ * Builds the user responses from accounts and what belongs to them. People, global roles, channel
+ * access and creators are loaded once for a whole page; lockout state is read per account.
  */
 @Component
 @RequiredArgsConstructor

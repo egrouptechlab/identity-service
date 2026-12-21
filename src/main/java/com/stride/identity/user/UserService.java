@@ -107,26 +107,13 @@ public class UserService {
     /** Creates an active account that must change the emailed temporary password at first sign-in. */
     @Transactional
     public UserResponse create(UserCreateRequest request, AccessSession actor) {
-        String username = TextValues.lowerCaseOrNull(request.getUsername());
-        if (userAccountRepository.findByUsername(username).isPresent()) {
-            throw ValidationException.duplicate("username", "Username is already used.");
-        }
-        Person person = personService.findOrCreateAccountHolder(NewPerson.builder()
-                .firstName(request.getFirstName())
-                .middleName(request.getMiddleName())
-                .lastName(request.getLastName())
-                .email(request.getEmail())
-                .phoneNumber(request.getPhoneNumber())
-                .build());
-        if (userAccountRepository.findByUserTypeAndPersonId(AccountCodes.BACK_OFFICE_USER_TYPE, person.getId()).isPresent()) {
-            throw ValidationException.duplicate("email", "This person already has a back-office account.");
-        }
+        String username = requireFreeUsername(request.getUsername());
+        Person person = personService.findOrCreateAccountHolder(toNewPerson(request));
+        requireNoBackOfficeAccount(person);
         String password = RandomTokens.password(TEMPORARY_PASSWORD_LENGTH);
         UserAccount account = userAccountRepository.saveAndFlush(
                 newAccount(person.getId(), username, passwords.encode(password)));
-        communication.requestEmail("staff-credentials:" + account.getId(), person.getEmail(),
-                "Your Stride username is " + username + " and your initial password is " + password
-                        + ". Change it when you first sign in.");
+        emailInitialPassword(account, person, password);
         recordAudit(AuditAction.STAFF_CREATED, account.getId(), actor,
                 Map.of("username", username, "status", account.getStatus()));
         log.info("[Users][Create] account created: accountId={}, actorId={}", account.getId(), actor.getPrincipalId());
@@ -143,28 +130,13 @@ public class UserService {
         requireOtherUser(account, actor);
         RowVersions.requireCurrent(account.getUpdatedAt(), request.getUpdatedAt(), STALE_USER);
         Person person = requirePerson(account);
-        List<String> changed = new ArrayList<>();
-        if (request.getFirstName() != null) {
-            person.setFirstName(request.getFirstName().trim());
-            changed.add("firstName");
-        }
-        if (request.getMiddleName() != null) {
-            person.setMiddleName(TextValues.trimOrNull(request.getMiddleName()));
-            changed.add("middleName");
-        }
-        if (request.getLastName() != null) {
-            person.setLastName(request.getLastName().trim());
-            changed.add("lastName");
-        }
-        personService.changeContact(person, request.getEmail(), request.getPhoneNumber());
-        if (request.getEmail() != null) changed.add("email");
-        if (request.getPhoneNumber() != null) changed.add("phoneNumber");
+        List<String> changedFields = applyProfileChanges(person, request);
         person.setUpdatedAt(DbTime.now(clock));
         personRepository.save(person);
         saveWithNewUpdatedAt(account);
-        recordAudit(AuditAction.STAFF_UPDATED, id, actor, Map.of("changedFields", changed));
+        recordAudit(AuditAction.STAFF_UPDATED, id, actor, Map.of("changedFields", changedFields));
         log.info("[Users][Update] profile updated: accountId={}, fields={}, actorId={}",
-                id, changed, actor.getPrincipalId());
+                id, changedFields, actor.getPrincipalId());
         return userResponseAssembler.toResponse(account);
     }
 
@@ -194,13 +166,8 @@ public class UserService {
         UserAccount account = requireUser(id);
         requireOtherUser(account, actor);
         Role role = requireBackOfficeRole(code);
-        if (globalRoles(id).stream().anyMatch(row -> row.getRole().getCode().equals(code))) {
-            throw ValidationException.duplicate("roleCode", "This role is already assigned.");
-        }
-        RoleAssignment assignment = new RoleAssignment();
-        assignment.setUserAccountId(id);
-        assignment.setRole(role);
-        roleAssignmentRepository.save(assignment);
+        requireRoleNotAssigned(id, code);
+        roleAssignmentRepository.save(newGlobalAssignment(id, role));
         saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
         recordAudit(AuditAction.STAFF_ROLE_ASSIGNED, id, actor, Map.of("roleCode", code));
@@ -231,22 +198,9 @@ public class UserService {
     public UserResponse setChannelAccess(long id, UserChannelAccessRequest request, AccessSession actor) {
         UserAccount account = requireUser(id);
         requireOtherUser(account, actor);
-        if (!AccountCodes.BACK_OFFICE_CHANNEL.equals(request.getChannel())) {
-            throw ValidationException.field("channel", "Use BACK_OFFICE.");
-        }
-        if (!List.of(StatusCodes.ACTIVE, AccountCodes.CHANNEL_BLOCKED).contains(request.getStatus())) {
-            throw ValidationException.field("status", "Use ACTIVE or BLOCKED.");
-        }
+        requireSupportedChannelChange(request);
         String reason = ReasonValidator.requireReason("reason", request.getReason());
-        UserChannelAccess access = userChannelAccessRepository
-                .findByUserAccountIdAndChannel(id, AccountCodes.BACK_OFFICE_CHANNEL)
-                .orElseGet(UserChannelAccess::new);
-        access.setUserAccountId(id);
-        access.setChannel(AccountCodes.BACK_OFFICE_CHANNEL);
-        access.setStatus(request.getStatus());
-        access.setStatusDescription(reason);
-        access.setUpdatedAt(DbTime.now(clock));
-        userChannelAccessRepository.save(access);
+        saveBackOfficeChannel(id, request.getStatus(), reason);
         saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
         recordAudit(AuditAction.STAFF_CHANNEL_CHANGED, id, actor,
@@ -263,22 +217,115 @@ public class UserService {
         requireOtherUser(account, actor);
         RowVersions.requireCurrent(account.getUpdatedAt(), request.getUpdatedAt(), STALE_USER);
         String reason = ReasonValidator.requireReason("reason", request.getReason());
-        if (!StatusCodes.ACTIVE.equals(account.getStatus())) {
-            throw ValidationException.field("status", "Reactivate the account before resetting its credentials.");
-        }
+        requireActive(account);
         Person person = requirePerson(account);
         String password = RandomTokens.password(TEMPORARY_PASSWORD_LENGTH);
         account.setPasswordHash(passwords.encode(password));
         account.setPasswordChangeRequired(true);
         saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
-        communication.requestEmail("staff-credentials-reset:" + id + ":" + account.getVersionNumber(),
-                person.getEmail(), "Your Stride username is " + account.getUsername()
-                        + " and your new temporary password is " + password + ". Change it when you sign in.");
+        emailTemporaryPassword(account, person, password);
         recordAudit(AuditAction.STAFF_CREDENTIALS_RESET, id, actor,
                 Map.of("reason", reason, "passwordChangeRequired", true));
         log.info("[Users][Credentials] credentials reset: accountId={}, actorId={}", id, actor.getPrincipalId());
         return userResponseAssembler.toResponse(account);
+    }
+
+    private String requireFreeUsername(String requested) {
+        String username = TextValues.lowerCaseOrNull(requested);
+        if (userAccountRepository.findByUsername(username).isPresent()) {
+            throw ValidationException.duplicate("username", "Username is already used.");
+        }
+        return username;
+    }
+
+    private void requireNoBackOfficeAccount(Person person) {
+        if (userAccountRepository.findByUserTypeAndPersonId(AccountCodes.BACK_OFFICE_USER_TYPE, person.getId()).isPresent()) {
+            throw ValidationException.duplicate("email", "This person already has a back-office account.");
+        }
+    }
+
+    private static void requireActive(UserAccount account) {
+        if (!StatusCodes.ACTIVE.equals(account.getStatus())) {
+            throw ValidationException.field("status", "Reactivate the account before resetting its credentials.");
+        }
+    }
+
+    private static void requireSupportedChannelChange(UserChannelAccessRequest request) {
+        if (!AccountCodes.BACK_OFFICE_CHANNEL.equals(request.getChannel())) {
+            throw ValidationException.field("channel", "Use BACK_OFFICE.");
+        }
+        if (!List.of(StatusCodes.ACTIVE, AccountCodes.CHANNEL_BLOCKED).contains(request.getStatus())) {
+            throw ValidationException.field("status", "Use ACTIVE or BLOCKED.");
+        }
+    }
+
+    private void requireRoleNotAssigned(long accountId, String code) {
+        if (globalRoles(accountId).stream().anyMatch(row -> row.getRole().getCode().equals(code))) {
+            throw ValidationException.duplicate("roleCode", "This role is already assigned.");
+        }
+    }
+
+    private static NewPerson toNewPerson(UserCreateRequest request) {
+        return NewPerson.builder()
+                .firstName(request.getFirstName())
+                .middleName(request.getMiddleName())
+                .lastName(request.getLastName())
+                .email(request.getEmail())
+                .phoneNumber(request.getPhoneNumber())
+                .build();
+    }
+
+    /** Applies the fields that were sent and returns their names for the audit row. */
+    private List<String> applyProfileChanges(Person person, UserUpdateRequest request) {
+        List<String> changedFields = new ArrayList<>();
+        if (request.getFirstName() != null) {
+            person.setFirstName(request.getFirstName().trim());
+            changedFields.add("firstName");
+        }
+        if (request.getMiddleName() != null) {
+            person.setMiddleName(TextValues.trimOrNull(request.getMiddleName()));
+            changedFields.add("middleName");
+        }
+        if (request.getLastName() != null) {
+            person.setLastName(request.getLastName().trim());
+            changedFields.add("lastName");
+        }
+        personService.changeContact(person, request.getEmail(), request.getPhoneNumber());
+        if (request.getEmail() != null) changedFields.add("email");
+        if (request.getPhoneNumber() != null) changedFields.add("phoneNumber");
+        return changedFields;
+    }
+
+    private void saveBackOfficeChannel(long accountId, String status, String reason) {
+        UserChannelAccess access = userChannelAccessRepository
+                .findByUserAccountIdAndChannel(accountId, AccountCodes.BACK_OFFICE_CHANNEL)
+                .orElseGet(UserChannelAccess::new);
+        access.setUserAccountId(accountId);
+        access.setChannel(AccountCodes.BACK_OFFICE_CHANNEL);
+        access.setStatus(status);
+        access.setStatusDescription(reason);
+        access.setUpdatedAt(DbTime.now(clock));
+        userChannelAccessRepository.save(access);
+    }
+
+    private static RoleAssignment newGlobalAssignment(long accountId, Role role) {
+        RoleAssignment assignment = new RoleAssignment();
+        assignment.setUserAccountId(accountId);
+        assignment.setRole(role);
+        return assignment;
+    }
+
+    private void emailInitialPassword(UserAccount account, Person person, String password) {
+        communication.requestEmail("staff-credentials:" + account.getId(), person.getEmail(),
+                "Your Stride username is " + account.getUsername() + " and your initial password is " + password
+                        + ". Change it when you first sign in.");
+    }
+
+    private void emailTemporaryPassword(UserAccount account, Person person, String password) {
+        communication.requestEmail("staff-credentials-reset:" + account.getId() + ":" + account.getVersionNumber(),
+                person.getEmail(), "Your Stride username is " + account.getUsername()
+                        + " and your new temporary password is " + password + ". Change it when you sign in.");
     }
 
     private UserAccount newAccount(long personId, String username, String passwordHash) {
