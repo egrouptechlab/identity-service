@@ -48,8 +48,7 @@ public class PasswordChangeService {
         }
         int length = request.getNewPassword().length();
         if (length < PasswordPolicy.MIN_LENGTH || length > PasswordPolicy.MAX_LENGTH) {
-            throw ValidationException.field("newPassword",
-                    "Use a password of " + PasswordPolicy.MIN_LENGTH + " to " + PasswordPolicy.MAX_LENGTH + " characters.");
+            throw ValidationException.field("newPassword", "Use a password of " + PasswordPolicy.MIN_LENGTH + " to " + PasswordPolicy.MAX_LENGTH + " characters.");
         }
         if (passwordEncoder.matches(request.getNewPassword(), account.getPasswordHash())) {
             throw ValidationException.field("newPassword", "Choose a different password.");

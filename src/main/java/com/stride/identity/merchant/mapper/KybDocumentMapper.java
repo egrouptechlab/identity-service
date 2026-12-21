@@ -38,8 +38,7 @@ public class KybDocumentMapper {
      * @param uploadedBy name of whoever uploaded it, from the audit log
      * @param reviewedBy name of whoever reviewed it, from the audit log
      */
-    public MerchantProfileResponse.Document toDocumentResponse(KycDocument document, String ownerName,
-            String uploadedBy, String reviewedBy) {
+    public MerchantProfileResponse.Document toDocumentResponse(KycDocument document, String ownerName, String uploadedBy, String reviewedBy) {
         return MerchantProfileResponse.Document.builder()
                 .id(document.getId())
                 .ownerType(document.getOrganisationId() == null ? DocumentOwnerType.PERSON : DocumentOwnerType.ORGANISATION)

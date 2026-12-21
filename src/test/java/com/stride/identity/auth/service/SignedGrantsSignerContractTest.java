@@ -27,12 +27,10 @@ class SignedGrantsSignerContractTest {
         var keys = generator.generateKeyPair();
         var config = new SignedGrantsConfig();
         config.setPrivateKey("-----BEGIN PRIVATE KEY-----\n"
-                + Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(keys.getPrivate().getEncoded())
-                + "\n-----END PRIVATE KEY-----");
+                + Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(keys.getPrivate().getEncoded()) + "\n-----END PRIVATE KEY-----");
         var signer = new SignedGrantsSigner(config, Clock.systemUTC());
         var session = new AccessSession(AccessSession.PrincipalType.API_CLIENT, 9L, "family");
-        var sessionGrants = new SessionGrants(Set.of("MERCHANT_MAKER"),
-                new UserGrants(12L, List.of(new RoleGrant("MERCHANT_MAKER", 12L))));
+        var sessionGrants = new SessionGrants(Set.of("MERCHANT_MAKER"), new UserGrants(12L, List.of(new RoleGrant("MERCHANT_MAKER", 12L))));
 
         String signed = signer.sign(session, "psp.collection", sessionGrants);
         var decoded = NimbusJwtDecoder.withPublicKey((RSAPublicKey) keys.getPublic()).build().decode(signed);
@@ -55,14 +53,11 @@ class SignedGrantsSignerContractTest {
         var keys = generator.generateKeyPair();
         var config = new SignedGrantsConfig();
         config.setPrivateKey("-----BEGIN PRIVATE KEY-----\n"
-                + Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(keys.getPrivate().getEncoded())
-                + "\n-----END PRIVATE KEY-----");
+                + Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(keys.getPrivate().getEncoded()) + "\n-----END PRIVATE KEY-----");
         var signer = new SignedGrantsSigner(config, Clock.systemUTC());
         var session = new AccessSession(AccessSession.PrincipalType.USER, 42L, "family");
         var sessionGrants = new SessionGrants(Set.of("FINANCE_TEAM"),
-                new UserGrants(null, List.of(new RoleGrant("FINANCE_TEAM", null),
-                        new RoleGrant("FINANCE_TEAM", 81L),
-                        new RoleGrant("FINANCE_TEAM", 82L))));
+                new UserGrants(null, List.of(new RoleGrant("FINANCE_TEAM", null), new RoleGrant("FINANCE_TEAM", 81L), new RoleGrant("FINANCE_TEAM", 82L))));
 
         String signed = signer.sign(session, SignedGrantsSigner.AUDIENCE_FINANCE, sessionGrants);
         var decoded = NimbusJwtDecoder.withPublicKey((RSAPublicKey) keys.getPublic()).build().decode(signed);

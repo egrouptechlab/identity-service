@@ -45,8 +45,7 @@ public class RoleAssignmentAuthorityResolver implements RequestAuthorityResolver
         if (assignment.isGlobal()) {
             return true;
         }
-        return assignment.getOrganisationId().equals(merchantIdInPath)
-                && activeRoleAssignments.isActiveMemberOf(merchantIdInPath, userAccountId);
+        return assignment.getOrganisationId().equals(merchantIdInPath) && activeRoleAssignments.isActiveMemberOf(merchantIdInPath, userAccountId);
     }
 
     /** The {@code 12} in {@code /merchants/12/users}, or {@code null} on any other route. */

@@ -56,8 +56,7 @@ class ClientCredentialServiceTest {
     void setUp() {
         var properties = new AuthProperties();
         properties.setClientEnvironment("SANDBOX");
-        service = new ClientCredentialService(clients, organisations, products, assignments, encoder, lockout, sessions,
-                Clock.fixed(NOW, ZoneOffset.UTC), properties);
+        service = new ClientCredentialService(clients, organisations, products, assignments, encoder, lockout, sessions, Clock.fixed(NOW, ZoneOffset.UTC), properties);
     }
 
     private ApiClient activeSandboxClient() {
@@ -200,8 +199,7 @@ class ClientCredentialServiceTest {
     private boolean liveClientIsAccepted(String merchantStatus, String kybStatus, String featureStatus) {
         var properties = new AuthProperties();
         properties.setClientEnvironment("LIVE");
-        var liveService = new ClientCredentialService(clients, organisations, products, assignments, encoder, lockout, sessions,
-                Clock.fixed(NOW, ZoneOffset.UTC), properties);
+        var liveService = new ClientCredentialService(clients, organisations, products, assignments, encoder, lockout, sessions, Clock.fixed(NOW, ZoneOffset.UTC), properties);
         var client = activeSandboxClient();
         client.setEnvironment("LIVE");
         var merchant = new Organisation();

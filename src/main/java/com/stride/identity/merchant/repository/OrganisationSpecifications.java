@@ -117,8 +117,7 @@ public class OrganisationSpecifications {
         personLink.where(cb.and(cb.equal(link.get("organisationId"), root.get("id")),
                 cb.equal(link.get("person").get("id"), kyc.get("personId")), cb.isFalse(link.get("deleted"))));
         subquery.select(kyc.get("id"));
-        subquery.where(cb.and(cb.or(cb.equal(kyc.get("organisationId"), root.get("id")), cb.exists(personLink)),
-                cb.isFalse(kyc.get("deleted"))));
+        subquery.where(cb.and(cb.or(cb.equal(kyc.get("organisationId"), root.get("id")), cb.exists(personLink)), cb.isFalse(kyc.get("deleted"))));
         return subquery;
     }
 }

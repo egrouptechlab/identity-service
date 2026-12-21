@@ -60,8 +60,7 @@ public class ReferenceDeliveryService {
                 ? paymentServiceClient.put(paymentServices.getPayout(), COUNTRIES_PATH + copy.getId(), copy)
                 : "CURRENCY_NOT_DELIVERED");
         Map<String, String> countryOutcomes = Map.copyOf(countryResults);
-        log.info("[Reference][Deliver] country delivery finished: code={}, currency={}, country={}",
-                code, currencyResults, countryOutcomes);
+        log.info("[Reference][Deliver] country delivery finished: code={}, currency={}, country={}", code, currencyResults, countryOutcomes);
         return new ReferenceDeliveryResult("COUNTRY", code, currencyResults, countryOutcomes);
     }
 

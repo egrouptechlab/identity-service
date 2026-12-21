@@ -28,8 +28,7 @@ class ActiveRoleAssignmentsTest {
         access.setStatus("BLOCKED");
         when(channels.findByUserAccountIdAndChannel(7L, "BACK_OFFICE")).thenReturn(Optional.of(access));
 
-        var active = new ActiveRoleAssignments(assignments, accounts,
-                mock(OrganisationUserRepository.class), channels);
+        var active = new ActiveRoleAssignments(assignments, accounts, mock(OrganisationUserRepository.class), channels);
 
         assertThat(active.forUser(7L)).isEmpty();
         verifyNoInteractions(assignments);
@@ -46,8 +45,7 @@ class ActiveRoleAssignmentsTest {
         user.setPasswordChangeRequired(true);
         when(accounts.findById(7L)).thenReturn(Optional.of(user));
 
-        var active = new ActiveRoleAssignments(assignments, accounts,
-                mock(OrganisationUserRepository.class), mock(UserChannelAccessRepository.class));
+        var active = new ActiveRoleAssignments(assignments, accounts, mock(OrganisationUserRepository.class), mock(UserChannelAccessRepository.class));
 
         assertThat(active.forUser(7L)).isEmpty();
         verifyNoInteractions(assignments);

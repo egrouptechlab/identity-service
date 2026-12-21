@@ -112,18 +112,15 @@ class MerchantApiClientServiceTest {
 
         String body = new ObjectMapper().findAndRegisterModules().writeValueAsString(client);
 
-        assertThat(body).contains("\"clientKey\":\"sandbox_m12_abcd\"",
-                "\"accessTokenTtlSeconds\":3600");
+        assertThat(body).contains("\"clientKey\":\"sandbox_m12_abcd\"", "\"accessTokenTtlSeconds\":3600");
         assertThat(body).doesNotContain("allowed_ips");
     }
 
     @Test
     void listPagesInSqlAndTotalsEveryStatusFromOneQuery() {
         when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(new Organisation()));
-        when(clients.findAll(org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<ApiClient>>any(),
-                any(org.springframework.data.domain.Pageable.class)))
-                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(apiClient("ACTIVE", "LIVE")),
-                        org.springframework.data.domain.PageRequest.of(0, 25), 1));
+        when(clients.findAll(org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<ApiClient>>any(), any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(apiClient("ACTIVE", "LIVE")), org.springframework.data.domain.PageRequest.of(0, 25), 1));
         when(clients.countByStatus(12L)).thenReturn(List.of(statusCount("ACTIVE", 2), statusCount("REVOKED", 1)));
 
         var result = service.list(12L, com.stride.identity.merchant.dto.ApiClientListFilter.builder()
@@ -137,8 +134,7 @@ class MerchantApiClientServiceTest {
         assertThat(pageable.getValue().getSort()).isEqualTo(org.springframework.data.domain.Sort.by("createdAt", "id").descending());
         verify(clients, never()).findByOrganisationIdAndDeletedFalseOrderByCreatedAtDesc(12L);
         verify(assignments).findActiveByApiClientIdInAndOrganisationId(org.mockito.ArgumentMatchers.anyCollection(), org.mockito.ArgumentMatchers.eq(12L));
-        verify(assignments, never()).findActiveByApiClientIdAndOrganisationId(
-                org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong());
+        verify(assignments, never()).findActiveByApiClientIdAndOrganisationId(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong());
     }
 
     private static com.stride.identity.shared.dto.StatusCount statusCount(String status, long total) {

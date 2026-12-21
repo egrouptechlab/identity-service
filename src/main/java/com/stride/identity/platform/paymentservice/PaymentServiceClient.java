@@ -38,8 +38,7 @@ public class PaymentServiceClient {
             log.warn("[PaymentService][Put] request refused: path={}, status={}", path, response.getStatusCode().value());
             return "HTTP_" + response.getStatusCode().value();
         } catch (RestClientException failure) {
-            log.warn("[PaymentService][Put] service unreachable: path={}, cause={}", path,
-                    failure.getMostSpecificCause().getClass().getSimpleName());
+            log.warn("[PaymentService][Put] service unreachable: path={}, cause={}", path, failure.getMostSpecificCause().getClass().getSimpleName());
             return UNREACHABLE;
         }
     }

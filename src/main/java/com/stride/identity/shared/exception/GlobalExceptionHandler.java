@@ -70,8 +70,7 @@ public class GlobalExceptionHandler {
         }
         ResponseEntity.BodyBuilder builder = ResponseEntity.status(status);
         exception.getRetryAfter().ifPresent(wait -> builder.header(HttpHeaders.RETRY_AFTER, String.valueOf(wait.toSeconds())));
-        return builder.body(new ApiResponse<>(status.value(), false, exception.getMessage(),
-                exception.getData(), exception.getErrorCode(), exception.getErrors()));
+        return builder.body(new ApiResponse<>(status.value(), false, exception.getMessage(), exception.getData(), exception.getErrorCode(), exception.getErrors()));
     }
 
     /**
@@ -90,8 +89,7 @@ public class GlobalExceptionHandler {
         }
 
         List<FieldErrorDto> errors = null;
-        if (cause instanceof InvalidFormatException invalid && invalid.getTargetType() != null && invalid.getTargetType().isEnum()
-                && !invalid.getPath().isEmpty()) {
+        if (cause instanceof InvalidFormatException invalid && invalid.getTargetType() != null && invalid.getTargetType().isEnum() && !invalid.getPath().isEmpty()) {
             errors = List.of(new FieldErrorDto(toFieldPath(invalid), FieldErrorDto.INVALID, listAllowedValues(invalid.getTargetType())));
         } else if (cause instanceof MismatchedInputException mismatched && !mismatched.getPath().isEmpty()) {
             errors = List.of(new FieldErrorDto(toFieldPath(mismatched), FieldErrorDto.INVALID, UserMessages.WRONG_TYPE_OR_FORMAT));
@@ -175,10 +173,8 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Object>> handleDataIntegrityViolation(DataIntegrityViolationException exception, HttpServletRequest request) {
-        if (exception.getCause() instanceof ConstraintViolationException constraint
-                && constraint.getKind() == ConstraintViolationException.ConstraintKind.UNIQUE) {
-            log.warn("[API][Error] status=422, duplicate key no service check caught, likely two requests at once: method={}, route={}",
-                    request.getMethod(), routeOf(request));
+        if (exception.getCause() instanceof ConstraintViolationException constraint && constraint.getKind() == ConstraintViolationException.ConstraintKind.UNIQUE) {
+            log.warn("[API][Error] status=422, duplicate key no service check caught, likely two requests at once: method={}, route={}", request.getMethod(), routeOf(request));
             return respond(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCode.DUPLICATE, "A record with these values already exists.", null);
         }
         return handleUnexpected(exception, request);
@@ -194,8 +190,7 @@ public class GlobalExceptionHandler {
     /** The catch-all: a generic 500, with only the exception class name logged, never its message. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Object>> handleUnexpected(Exception exception, HttpServletRequest request) {
-        log.error("[API][Error] status=500, unexpected exception: method={}, route={}, exception={}",
-                request.getMethod(), routeOf(request), exception.getClass().getName());
+        log.error("[API][Error] status=500, unexpected exception: method={}, route={}, exception={}", request.getMethod(), routeOf(request), exception.getClass().getName());
         return respond(HttpStatus.INTERNAL_SERVER_ERROR, null, UserMessages.SOMETHING_WENT_WRONG, null);
     }
 
@@ -205,17 +200,14 @@ public class GlobalExceptionHandler {
         return pattern == null ? UNMATCHED : pattern.toString();
     }
 
-    private static ResponseEntity<ApiResponse<Object>> respond(HttpStatus status, ErrorCode errorCode, String message,
-            List<FieldErrorDto> errors) {
+    private static ResponseEntity<ApiResponse<Object>> respond(HttpStatus status, ErrorCode errorCode, String message, List<FieldErrorDto> errors) {
         return ResponseEntity.status(status).body(ApiResponse.failure(status, errorCode, message, errors));
     }
 
     /** "Use ACTIVE or INACTIVE.": the enum's values as the client sends them. */
     private String listAllowedValues(Class<?> enumType) {
         List<String> values = Arrays.stream(enumType.getEnumConstants()).map(value -> objectMapper.convertValue(value, String.class)).toList();
-        String allowed = values.size() == 1
-                ? values.getFirst()
-                : String.join(", ", values.subList(0, values.size() - 1)) + " or " + values.getLast();
+        String allowed = values.size() == 1 ? values.getFirst() : String.join(", ", values.subList(0, values.size() - 1)) + " or " + values.getLast();
         return "Use " + allowed + ".";
     }
 

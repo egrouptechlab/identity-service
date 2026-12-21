@@ -137,8 +137,7 @@ class ReferenceDeliveryServiceTest {
     }
 
     private ReferenceDeliveryService service() {
-        return new ReferenceDeliveryService(countryRepository, currencyRepository, paymentServices,
-                new PaymentServiceClient(), audit);
+        return new ReferenceDeliveryService(countryRepository, currencyRepository, paymentServices, new PaymentServiceClient(), audit);
     }
 
     private static Currency shilling() {

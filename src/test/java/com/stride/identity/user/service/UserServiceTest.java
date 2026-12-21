@@ -96,8 +96,7 @@ class UserServiceTest {
         lockout = mock(AccountLockoutReader.class);
         creations = mock(AuditCreations.class);
         directory = mock(AccountDirectory.class);
-        users = new UserService(accounts, people, new PersonService(people, new PersonMapper()), roles, assignments,
-                channels, sessions, communication, passwords, audit,
+        users = new UserService(accounts, people, new PersonService(people, new PersonMapper()), roles, assignments, channels, sessions, communication, passwords, audit,
                 Clock.systemUTC(), new UserResponseAssembler(people, assignments, channels, lockout, creations, directory));
     }
 
@@ -150,8 +149,7 @@ class UserServiceTest {
         UserAccount account = account(1L, 5L, "me", false);
         when(accounts.findById(1L)).thenReturn(Optional.of(account));
 
-        assertThatThrownBy(() -> users.changeStatus(1L,
-                UserStatusRequest.builder().status("SUSPENDED").reason("Security review").updatedAt(account.getUpdatedAt()).build(), admin))
+        assertThatThrownBy(() -> users.changeStatus(1L, UserStatusRequest.builder().status("SUSPENDED").reason("Security review").updatedAt(account.getUpdatedAt()).build(), admin))
                 .isInstanceOf(ForbiddenException.class);
     }
 

@@ -78,8 +78,7 @@ public class ClientCredentialService {
                 .orElseThrow(() -> lockout.recordFailure(subject));
 
         lockout.clearFailures(subject);
-        ClientAccessTokenResponse token = sessions.openClientSession(client.getId(),
-                Duration.ofSeconds(client.getAccessTokenTtlSeconds()));
+        ClientAccessTokenResponse token = sessions.openClientSession(client.getId(), Duration.ofSeconds(client.getAccessTokenTtlSeconds()));
         apiClientRepository.markUsed(client.getId(), clock.instant());
         return token;
     }
@@ -97,16 +96,14 @@ public class ClientCredentialService {
         }
         return new SessionGrants(grants.stream()
                 .map(RoleGrant::getRole)
-                .collect(Collectors.toUnmodifiableSet()),
-                new UserGrants(client.getOrganisationId(), grants));
+                .collect(Collectors.toUnmodifiableSet()), new UserGrants(client.getOrganisationId(), grants));
     }
 
     /**
      * The secret replaced by the last rotation, which keeps working until its grace period ends.
      */
     private boolean matchesPreviousSecret(ApiClient client, String secret) {
-        return client.hasUsablePreviousSecret(clock.instant())
-                && passwordEncoder.matches(secret, client.getPreviousSecretHash());
+        return client.hasUsablePreviousSecret(clock.instant()) && passwordEncoder.matches(secret, client.getPreviousSecretHash());
     }
 
     /**
@@ -119,9 +116,7 @@ public class ClientCredentialService {
     }
 
     private boolean isEnabledHere(ApiClient client) {
-        return !client.isDeleted()
-                && StatusCodes.ACTIVE.equals(client.getStatus())
-                && client.getOrganisationId() != null
+        return !client.isDeleted() && StatusCodes.ACTIVE.equals(client.getStatus()) && client.getOrganisationId() != null
                 && properties.getClientEnvironment().equals(client.getEnvironment());
     }
 
@@ -138,8 +133,7 @@ public class ClientCredentialService {
 
     private static boolean hasActiveProduct(List<OrganisationProduct> merchantProducts, Set<String> productCodes) {
         return merchantProducts.stream()
-                .anyMatch(product -> productCodes.contains(product.getProduct().getCode())
-                        && StatusCodes.ACTIVE.equals(product.getStatus()));
+                .anyMatch(product -> productCodes.contains(product.getProduct().getCode()) && StatusCodes.ACTIVE.equals(product.getStatus()));
     }
 
     private boolean hasActiveRole(ApiClient client) {

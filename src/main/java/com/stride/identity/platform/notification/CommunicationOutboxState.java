@@ -50,8 +50,7 @@ public class CommunicationOutboxState {
         if (attempts >= MAX_ATTEMPTS) {
             row.setNextAttemptAt(null);
             if (attempts == MAX_ATTEMPTS) {
-                log.error("[IdentityOutbox][Undelivered] event exhausted retries; repair broker and reset row: eventType={}, eventId={}",
-                        row.getEventType(), row.getEventId());
+                log.error("[IdentityOutbox][Undelivered] event exhausted retries; repair broker and reset row: eventType={}, eventId={}", row.getEventType(), row.getEventId());
             }
             return;
         }

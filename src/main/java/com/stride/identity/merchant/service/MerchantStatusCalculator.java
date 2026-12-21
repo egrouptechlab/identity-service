@@ -30,8 +30,7 @@ public class MerchantStatusCalculator {
         return anyLive ? Stage.LIVE : Stage.CONFIGURING;
     }
 
-    public static EffectiveStatus effectiveStatus(boolean deleted, String organisationStatus, String kybStatus,
-            List<FeatureState> features) {
+    public static EffectiveStatus effectiveStatus(boolean deleted, String organisationStatus, String kybStatus, List<FeatureState> features) {
         if (deleted) {
             return EffectiveStatus.CLOSED;
         }
@@ -44,8 +43,7 @@ public class MerchantStatusCalculator {
         if (!StatusCodes.ACTIVE.equals(kybStatus)) {
             return EffectiveStatus.KYB_PENDING;
         }
-        boolean everyFeatureSuspended = !features.isEmpty()
-                && features.stream().allMatch(f -> StatusCodes.SUSPENDED.equals(f.status()));
+        boolean everyFeatureSuspended = !features.isEmpty() && features.stream().allMatch(f -> StatusCodes.SUSPENDED.equals(f.status()));
         return everyFeatureSuspended ? EffectiveStatus.SUSPENDED : EffectiveStatus.ACTIVE;
     }
 }

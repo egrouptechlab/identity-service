@@ -64,8 +64,7 @@ public class MerchantDocumentService {
     }
 
     @Transactional
-    public MerchantProfileResponse review(long merchantId, long documentId, DocumentReviewRequest request,
-            AccessSession actor) {
+    public MerchantProfileResponse review(long merchantId, long documentId, DocumentReviewRequest request, AccessSession actor) {
         KycDocument document = requireMerchantDocument(merchantId, documentId);
         if (!StatusCodes.UPLOADED.equals(document.getStatus())) {
             throw ValidationException.field("decision", "This document has already been reviewed.");
@@ -124,8 +123,7 @@ public class MerchantDocumentService {
         return document;
     }
 
-    private void recordAudit(AuditAction action, long merchantId, long documentId, String status,
-            AccessSession actor) {
+    private void recordAudit(AuditAction action, long merchantId, long documentId, String status, AccessSession actor) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(action)
                 .aboutMerchant(merchantId)

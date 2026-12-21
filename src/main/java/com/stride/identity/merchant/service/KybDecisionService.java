@@ -148,8 +148,7 @@ public class KybDecisionService {
         organisationProductRepository.save(kyb);
     }
 
-    private void recordAudit(long merchantId, boolean approved, String oldKybStatus, String newKybStatus,
-            AccessSession actor) {
+    private void recordAudit(long merchantId, boolean approved, String oldKybStatus, String newKybStatus, AccessSession actor) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(approved ? AuditAction.KYB_APPROVED : AuditAction.KYB_REJECTED)
                 .aboutMerchant(merchantId)

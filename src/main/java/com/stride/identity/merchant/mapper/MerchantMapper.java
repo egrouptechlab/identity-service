@@ -62,8 +62,7 @@ public class MerchantMapper {
      * @param stage           the derived onboarding stage
      * @param effectiveStatus the derived effective status
      */
-    public MerchantRowResponse toMerchantRowResponse(Organisation merchant, MerchantProgress progress,
-            MerchantRowCounts counts, MerchantProfileResponse.Actor createdBy) {
+    public MerchantRowResponse toMerchantRowResponse(Organisation merchant, MerchantProgress progress, MerchantRowCounts counts, MerchantProfileResponse.Actor createdBy) {
         return MerchantRowResponse.builder()
                 .id(merchant.getId())
                 .legalName(merchant.getLegalName())

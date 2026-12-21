@@ -98,8 +98,7 @@ class MerchantListServiceTest {
     @BeforeEach
     void setUp() {
         service = new MerchantListService(organisationRepository, organisationProductRepository, kycDocumentRepository,
-                new com.stride.identity.merchant.mapper.MerchantMapper(), organisationUserRepository, organisationPersonRepository,
-                auditCreations, accountDirectory);
+                new com.stride.identity.merchant.mapper.MerchantMapper(), organisationUserRepository, organisationPersonRepository, auditCreations, accountDirectory);
         lenient().when(organisationRepository.count(ArgumentMatchers.<Specification<Organisation>>any())).thenReturn(0L);
     }
 
@@ -123,8 +122,7 @@ class MerchantListServiceTest {
         return organisation;
     }
 
-    private static OrganisationProduct organisationProduct(long organisationId, String productCode, String productRole,
-            String status) throws Exception {
+    private static OrganisationProduct organisationProduct(long organisationId, String productCode, String productRole, String status) throws Exception {
         OrganisationProduct op = new OrganisationProduct();
         op.setOrganisationId(organisationId);
         op.setProductRole(productRole);

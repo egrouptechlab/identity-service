@@ -89,10 +89,8 @@ public class UserService {
     @Transactional(readOnly = true)
     public PagedResponse<UserResponse> list(UserListFilter filter) {
         filter.validate();
-        Page<UserAccount> page = userAccountRepository.findAll(UserSpecifications.backOfficeUsersMatching(filter),
-                filter.pageable(Sort.by("updatedAt").descending()));
-        return PagedResponse.of(userResponseAssembler.toResponses(page.getContent()), filter.getPage(),
-                filter.getPageSize(), page.getTotalElements(),
+        Page<UserAccount> page = userAccountRepository.findAll(UserSpecifications.backOfficeUsersMatching(filter), filter.pageable(Sort.by("updatedAt").descending()));
+        return PagedResponse.of(userResponseAssembler.toResponses(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(),
                 StatusCount.toTotals(userAccountRepository.countByStatus(AccountCodes.BACK_OFFICE_USER_TYPE)));
     }
 
@@ -122,8 +120,7 @@ public class UserService {
         String password = RandomTokens.password(TEMPORARY_PASSWORD_LENGTH);
         UserAccount account = userAccountRepository.saveAndFlush(newAccount(person.getId(), username, passwords.encode(password)));
         emailInitialPassword(account, person, password);
-        recordAudit(AuditAction.STAFF_CREATED, account.getId(), actor,
-                Map.of("username", username, "status", account.getStatus()));
+        recordAudit(AuditAction.STAFF_CREATED, account.getId(), actor, Map.of("username", username, "status", account.getStatus()));
         log.info("[Users][Create] account created: accountId={}, actorId={}", account.getId(), actor.getPrincipalId());
         return userResponseAssembler.toResponse(account);
     }
@@ -161,10 +158,8 @@ public class UserService {
         account.setStatusDescription(reason);
         saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
-        recordAudit(AuditAction.STAFF_STATUS_CHANGED, id, actor, Map.of("status", previous),
-                Map.of("status", account.getStatus(), "reason", reason));
-        log.info("[Users][Status] status changed: accountId={}, status={}, actorId={}",
-                id, account.getStatus(), actor.getPrincipalId());
+        recordAudit(AuditAction.STAFF_STATUS_CHANGED, id, actor, Map.of("status", previous), Map.of("status", account.getStatus(), "reason", reason));
+        log.info("[Users][Status] status changed: accountId={}, status={}, actorId={}", id, account.getStatus(), actor.getPrincipalId());
         return userResponseAssembler.toResponse(account);
     }
 
@@ -210,8 +205,7 @@ public class UserService {
         saveBackOfficeChannel(id, request.getStatus(), reason);
         saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
-        recordAudit(AuditAction.STAFF_CHANNEL_CHANGED, id, actor,
-                Map.of("channel", AccountCodes.BACK_OFFICE_CHANNEL, "status", request.getStatus(), "reason", reason));
+        recordAudit(AuditAction.STAFF_CHANNEL_CHANGED, id, actor, Map.of("channel", AccountCodes.BACK_OFFICE_CHANNEL, "status", request.getStatus(), "reason", reason));
         log.info("[Users][Channel] channel access changed: accountId={}, channel={}, status={}, actorId={}",
                 id, AccountCodes.BACK_OFFICE_CHANNEL, request.getStatus(), actor.getPrincipalId());
         return userResponseAssembler.toResponse(account);
@@ -232,8 +226,7 @@ public class UserService {
         saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
         emailTemporaryPassword(account, person, password);
-        recordAudit(AuditAction.STAFF_CREDENTIALS_RESET, id, actor,
-                Map.of("reason", reason, "passwordChangeRequired", true));
+        recordAudit(AuditAction.STAFF_CREDENTIALS_RESET, id, actor, Map.of("reason", reason, "passwordChangeRequired", true));
         log.info("[Users][Credentials] credentials reset: accountId={}, actorId={}", id, actor.getPrincipalId());
         return userResponseAssembler.toResponse(account);
     }
@@ -325,14 +318,12 @@ public class UserService {
 
     private void emailInitialPassword(UserAccount account, Person person, String password) {
         communication.requestEmail("staff-credentials:" + account.getId(), person.getEmail(),
-                "Your Stride username is " + account.getUsername() + " and your initial password is " + password
-                        + ". Change it when you first sign in.");
+                "Your Stride username is " + account.getUsername() + " and your initial password is " + password + ". Change it when you first sign in.");
     }
 
     private void emailTemporaryPassword(UserAccount account, Person person, String password) {
         communication.requestEmail("staff-credentials-reset:" + account.getId() + ":" + account.getVersionNumber(),
-                person.getEmail(), "Your Stride username is " + account.getUsername()
-                        + " and your new temporary password is " + password + ". Change it when you sign in.");
+                person.getEmail(), "Your Stride username is " + account.getUsername() + " and your new temporary password is " + password + ". Change it when you sign in.");
     }
 
     private UserAccount newAccount(long personId, String username, String passwordHash) {
@@ -389,8 +380,7 @@ public class UserService {
         recordAudit(action, accountId, actor, null, newValues);
     }
 
-    private void recordAudit(AuditAction action, long accountId, AccessSession actor,
-            Map<String, ?> oldValues, Map<String, ?> newValues) {
+    private void recordAudit(AuditAction action, long accountId, AccessSession actor, Map<String, ?> oldValues, Map<String, ?> newValues) {
         audit.record(AuditEntry.performedBy(actor).action(action).entityType(AuditEntityType.USER_ACCOUNT)
                 .entityId(accountId).oldValues(oldValues).newValues(newValues).build());
     }

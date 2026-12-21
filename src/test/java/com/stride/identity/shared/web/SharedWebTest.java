@@ -271,8 +271,7 @@ class SharedWebTest {
     @RestController
     static class ProbeController {
 
-        record EchoBody(@NotBlank(message = "Name is required.") @Size(max = 5, message = "Name is too long.") String name,
-                Integer count, Boolean flag) {}
+        record EchoBody(@NotBlank(message = "Name is required.") @Size(max = 5, message = "Name is too long.") String name, Integer count, Boolean flag) {}
 
         record CamelBody(@Size(max = 5, message = "Too long.") String firstName,
                 @NotNull(message = "Required.") Boolean deleted) {}
@@ -312,8 +311,7 @@ class SharedWebTest {
                 case "validation" -> ValidationException.field("name", "Required.");
                 case "duplicate" -> ValidationException.duplicate("registrationNumber", "A record with these values already exists.");
                 case "concurrent-update" -> new ObjectOptimisticLockingFailureException("Organisation", 1L);
-                case "kyb-blocked" -> new ValidationException(com.stride.identity.shared.exception.ErrorCode.KYB_BLOCKED,
-                        "KYB is blocked.", List.of());
+                case "kyb-blocked" -> new ValidationException(com.stride.identity.shared.exception.ErrorCode.KYB_BLOCKED, "KYB is blocked.", List.of());
                 default -> new IllegalStateException("leaked detail " + SECRET);
             };
         }

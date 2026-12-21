@@ -95,8 +95,7 @@ class MerchantUserServiceTest {
     @BeforeEach
     void setup() {
         service = new MerchantUserService(merchantLookup, personRepository, new PersonService(personRepository, new PersonMapper()),
-                userAccountRepository, organisationUserRepository,
-                organisationPersonRepository, roleRepository, roleAssignmentRepository, passwordEncoder, credentialsNotifier,
+                userAccountRepository, organisationUserRepository, organisationPersonRepository, roleRepository, roleAssignmentRepository, passwordEncoder, credentialsNotifier,
                 auditWriter, Clock.fixed(Instant.parse("2026-12-10T08:00:00Z"), ZoneOffset.UTC), accountSessions,
                 new MerchantUserMapper(), signInLockout, auditCreations, accountDirectory);
         // Responses load a page's accounts, people and roles in batch; answer those from the per-row stubs each test sets.
@@ -178,8 +177,7 @@ class MerchantUserServiceTest {
         verify(passwordEncoder).encode(rawPassword.capture());
         assertThat(rawPassword.getValue()).hasSizeGreaterThanOrEqualTo(12);
 
-        verify(credentialsNotifier).sendCredentials(eq(99L), eq("ann@example.com"), eq(rawPassword.getValue()),
-                eq("ann@example.com"), isNull());
+        verify(credentialsNotifier).sendCredentials(eq(99L), eq("ann@example.com"), eq(rawPassword.getValue()), eq("ann@example.com"), isNull());
     }
 
     @Test
@@ -227,8 +225,7 @@ class MerchantUserServiceTest {
 
         service.create(12L, request, actor);
 
-        verify(credentialsNotifier).sendCredentials(eq(99L), eq("ann@example.com"), anyString(),
-                eq("ann@example.com"), eq("254700000000"));
+        verify(credentialsNotifier).sendCredentials(eq(99L), eq("ann@example.com"), anyString(), eq("ann@example.com"), eq("254700000000"));
     }
 
     @Test
@@ -314,10 +311,7 @@ class MerchantUserServiceTest {
         when(organisationUserRepository.findByIdAndOrganisationIdAndDeletedFalse(5L, 12L))
                 .thenReturn(Optional.of(link));
 
-        assertThatThrownBy(() -> service.update(12L, 5L,
-                new MerchantUserUpdateRequest(List.of("MERCHANT_ADMIN"), null,
-                        Instant.parse("2026-12-10T07:00:00Z")),
-                actor))
+        assertThatThrownBy(() -> service.update(12L, 5L, new MerchantUserUpdateRequest(List.of("MERCHANT_ADMIN"), null, Instant.parse("2026-12-10T07:00:00Z")), actor))
                 .isInstanceOf(ConflictException.class);
         verifyNoInteractions(roleAssignmentRepository, accountSessions);
     }
@@ -343,8 +337,7 @@ class MerchantUserServiceTest {
         assertThat(service.list(12L).getItems().getFirst().isLocked()).isTrue();
     }
 
-    private OrganisationUser listedUser(long linkId, long accountId, long personId, String status, String first, String roleCode,
-            String permissionCode) {
+    private OrganisationUser listedUser(long linkId, long accountId, long personId, String status, String first, String roleCode, String permissionCode) {
         OrganisationUser link = new OrganisationUser();
         link.setId(linkId);
         link.setUserAccountId(accountId);
@@ -371,10 +364,8 @@ class MerchantUserServiceTest {
     }
 
     private void pageOf(OrganisationUser... links) {
-        when(organisationUserRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class),
-                any(org.springframework.data.domain.Pageable.class)))
-                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(links),
-                        org.springframework.data.domain.PageRequest.of(0, 25), links.length));
+        when(organisationUserRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(links), org.springframework.data.domain.PageRequest.of(0, 25), links.length));
     }
 
     private static com.stride.identity.shared.dto.StatusCount statusCount(String status, long total) {

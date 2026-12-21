@@ -182,8 +182,7 @@ public class MerchantUpdateService {
 
     /** A registration number belongs to one merchant per country. */
     private void requireUniqueRegistration(Organisation merchant) {
-        organisationRepository.findFirstByCountry_IdAndRegistrationNumberAndDeletedFalse(
-                merchant.getCountry().getId(), merchant.getRegistrationNumber())
+        organisationRepository.findFirstByCountry_IdAndRegistrationNumberAndDeletedFalse(merchant.getCountry().getId(), merchant.getRegistrationNumber())
                 .filter(other -> !other.getId().equals(merchant.getId()))
                 .ifPresent(other -> {
                     throw new DuplicateMerchantException(other.getId());
@@ -204,8 +203,7 @@ public class MerchantUpdateService {
         return value;
     }
 
-    private void recordAudit(long merchantId, Map<String, Object> oldValues, Map<String, Object> newValues,
-            AccessSession actor) {
+    private void recordAudit(long merchantId, Map<String, Object> oldValues, Map<String, Object> newValues, AccessSession actor) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(AuditAction.MERCHANT_UPDATED)
                 .aboutMerchant(merchantId)

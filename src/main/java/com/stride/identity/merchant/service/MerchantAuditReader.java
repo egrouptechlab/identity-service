@@ -38,8 +38,7 @@ public class MerchantAuditReader {
 
     /** Who created the merchant, who last decided its KYB, and who last acted on each document and check. */
     public MerchantProfileActors profileActors(long merchantId) {
-        List<AuditLog> rows = auditLogRepository.findByEntityTypeAndEntityIdAndActionInOrderByCreatedAtAscIdAsc(
-                AuditEntityType.ORGANISATION, merchantId, ACTIONS);
+        List<AuditLog> rows = auditLogRepository.findByEntityTypeAndEntityIdAndActionInOrderByCreatedAtAscIdAsc(AuditEntityType.ORGANISATION, merchantId, ACTIONS);
         Map<Long, Person> actors = actorPersons(rows);
         return MerchantProfileActors.builder()
                 .createdBy(rows.stream().filter(row -> AuditAction.MERCHANT_CREATED.name().equals(row.getAction()))
@@ -58,13 +57,11 @@ public class MerchantAuditReader {
     }
 
     /** Subject id -> name of whoever last did {@code action} to it. */
-    private static Map<Long, String> namesBySubject(List<AuditLog> rows, Map<Long, Person> actors,
-            AuditAction action) {
+    private static Map<Long, String> namesBySubject(List<AuditLog> rows, Map<Long, Person> actors, AuditAction action) {
         return rows.stream()
                 .filter(row -> action.name().equals(row.getAction()))
                 .filter(row -> subjectId(row.getNewValues()) != null && nameOf(actors.get(row.getUserAccountId())) != null)
-                .collect(Collectors.toMap(row -> subjectId(row.getNewValues()), row -> nameOf(actors.get(row.getUserAccountId())),
-                        (earlier, later) -> later));
+                .collect(Collectors.toMap(row -> subjectId(row.getNewValues()), row -> nameOf(actors.get(row.getUserAccountId())), (earlier, later) -> later));
     }
 
     private Map<Long, Person> actorPersons(List<AuditLog> rows) {

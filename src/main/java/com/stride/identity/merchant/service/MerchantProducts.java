@@ -17,8 +17,7 @@ import lombok.experimental.UtilityClass;
 class MerchantProducts {
 
     static boolean isKyb(OrganisationProduct product) {
-        return MerchantCodes.PSP_PRODUCT.equals(product.getProduct().getCode())
-                && MerchantCodes.MERCHANT_ROLE.equals(product.getProductRole());
+        return MerchantCodes.PSP_PRODUCT.equals(product.getProduct().getCode()) && MerchantCodes.MERCHANT_ROLE.equals(product.getProductRole());
     }
 
     /** A merchant feature row (Collection, Payout); KYB and every other product are not. */

@@ -164,8 +164,7 @@ public class CustomerRegistrationService {
     }
 
     private boolean mayReissue(CustomerEmailVerification verification) {
-        return verification.getLastIssuedAt() == null
-                || !verification.getLastIssuedAt().plusMinutes(RESEND_COOLDOWN_MINUTES).isAfter(now());
+        return verification.getLastIssuedAt() == null || !verification.getLastIssuedAt().plusMinutes(RESEND_COOLDOWN_MINUTES).isAfter(now());
     }
 
     private static boolean isPendingCustomer(UserAccount account) {
@@ -189,8 +188,7 @@ public class CustomerRegistrationService {
 
     /** The caller can't fix a missing account, so they get the usual refusal and the log says what is wrong. */
     private static ValidationException accountMissing(CustomerEmailVerification verification) {
-        log.warn("[Customers][Verify] verification refers to a missing account: verificationId={}, accountId={}",
-                verification.getId(), verification.getUserAccountId());
+        log.warn("[Customers][Verify] verification refers to a missing account: verificationId={}, accountId={}", verification.getId(), verification.getUserAccountId());
         return invalidVerificationCode();
     }
 

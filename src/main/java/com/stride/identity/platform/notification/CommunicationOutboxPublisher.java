@@ -64,16 +64,14 @@ public class CommunicationOutboxPublisher {
             rabbit.send(settings.getExchange(), settings.getRoutingKey(), new Message(json.writeValueAsBytes(envelope), properties), correlation);
             if (!correlation.getFuture().get(5, TimeUnit.SECONDS).isAck() || correlation.getReturned() != null) {
                 state.markFailed(row.getId(), "broker did not confirm a routed message");
-                log.warn("[IdentityOutbox][Publish] broker did not confirm a routed message: eventId={}, eventType={}",
-                        row.getEventId(), row.getEventType());
+                log.warn("[IdentityOutbox][Publish] broker did not confirm a routed message: eventId={}, eventType={}", row.getEventId(), row.getEventType());
                 return;
             }
             state.markPublished(row.getId());
             log.debug("[IdentityOutbox][Publish] published: eventId={}, eventType={}", row.getEventId(), row.getEventType());
         } catch (Exception error) {
             state.markFailed(row.getId(), error.getClass().getSimpleName());
-            log.error("[IdentityOutbox][Publish] delivery failed: eventId={}, errorType={}",
-                    row.getEventId(), error.getClass().getSimpleName());
+            log.error("[IdentityOutbox][Publish] delivery failed: eventId={}, errorType={}", row.getEventId(), error.getClass().getSimpleName());
         }
     }
 }

@@ -14,6 +14,5 @@ public interface OrganisationProductRepository extends JpaRepository<Organisatio
 
     /** Finds a live product row for one organisation, product code, and role. */
     @EntityGraph(attributePaths = "product")
-    Optional<OrganisationProduct> findByOrganisationIdAndProduct_CodeAndProductRoleAndDeletedFalse(
-            Long organisationId, String productCode, String productRole);
+    Optional<OrganisationProduct> findByOrganisationIdAndProduct_CodeAndProductRoleAndDeletedFalse(Long organisationId, String productCode, String productRole);
 }

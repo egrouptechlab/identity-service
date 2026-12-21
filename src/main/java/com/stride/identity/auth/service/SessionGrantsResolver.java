@@ -56,8 +56,7 @@ public class SessionGrantsResolver {
 
     private List<RoleAssignment> liveAssignments(long userAccountId) {
         return activeRoleAssignments.forUser(userAccountId).stream()
-                .filter(assignment -> assignment.isGlobal()
-                        || activeRoleAssignments.isActiveMemberOf(assignment.getOrganisationId(), userAccountId))
+                .filter(assignment -> assignment.isGlobal() || activeRoleAssignments.isActiveMemberOf(assignment.getOrganisationId(), userAccountId))
                 .toList();
     }
 }

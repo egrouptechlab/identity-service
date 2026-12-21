@@ -32,8 +32,7 @@ class MerchantUserCredentialsNotifierTest {
     void sendsByMobileNumberWhenOneIsOnFile() {
         notifier.sendCredentials(42L, "ann@example.com", "Tr0ub4dor!xyz", "ann@example.com", "254700000000");
 
-        verify(communication).requestSms(startsWith("merchant-user-credentials:42:"), eq("254700000000"),
-                contains("Tr0ub4dor!xyz"));
+        verify(communication).requestSms(startsWith("merchant-user-credentials:42:"), eq("254700000000"), contains("Tr0ub4dor!xyz"));
         verify(communication, never()).requestEmail(any(), any(), any());
     }
 
@@ -41,8 +40,7 @@ class MerchantUserCredentialsNotifierTest {
     void fallsBackToEmailWhenNoMobileNumberIsOnFile() {
         notifier.sendCredentials(42L, "ann@example.com", "Tr0ub4dor!xyz", "ann@example.com", null);
 
-        verify(communication).requestEmail(startsWith("merchant-user-credentials:42:"), eq("ann@example.com"),
-                contains("Tr0ub4dor!xyz"));
+        verify(communication).requestEmail(startsWith("merchant-user-credentials:42:"), eq("ann@example.com"), contains("Tr0ub4dor!xyz"));
         verify(communication, never()).requestSms(any(), any(), any());
     }
 
@@ -50,8 +48,7 @@ class MerchantUserCredentialsNotifierTest {
     void fallsBackToEmailWhenMobileNumberIsBlank() {
         notifier.sendCredentials(42L, "ann@example.com", "Tr0ub4dor!xyz", "ann@example.com", "   ");
 
-        verify(communication).requestEmail(startsWith("merchant-user-credentials:42:"), eq("ann@example.com"),
-                contains("Tr0ub4dor!xyz"));
+        verify(communication).requestEmail(startsWith("merchant-user-credentials:42:"), eq("ann@example.com"), contains("Tr0ub4dor!xyz"));
         verify(communication, never()).requestSms(any(), any(), any());
     }
 }

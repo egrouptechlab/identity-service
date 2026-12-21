@@ -188,8 +188,7 @@ public class MerchantUserService {
         markUpdatedAndSave(link);
         accountSessions.endAllSessions(link.getUserAccountId());
         AuditAction auditAction = action == StatusAction.SUSPEND ? AuditAction.MERCHANT_USER_SUSPENDED : AuditAction.MERCHANT_USER_REACTIVATED;
-        recordAudit(auditAction, link, actor, Map.of(AuditFields.STATUS, previous),
-                Map.of(AuditFields.STATUS, link.getStatus(), AuditFields.REASON, reason));
+        recordAudit(auditAction, link, actor, Map.of(AuditFields.STATUS, previous), Map.of(AuditFields.STATUS, link.getStatus(), AuditFields.REASON, reason));
         return toResponse(merchantId, link);
     }
 
@@ -201,8 +200,7 @@ public class MerchantUserService {
         markUpdatedAndSave(link);
         removeCurrentRoles(merchantId, link.getUserAccountId());
         accountSessions.endAllSessions(link.getUserAccountId());
-        recordAudit(AuditAction.MERCHANT_USER_REMOVED, link, actor, null,
-                Map.of(AuditFields.USER_ACCOUNT_ID, link.getUserAccountId()));
+        recordAudit(AuditAction.MERCHANT_USER_REMOVED, link, actor, null, Map.of(AuditFields.USER_ACCOUNT_ID, link.getUserAccountId()));
     }
 
     /**
@@ -212,16 +210,14 @@ public class MerchantUserService {
      *        other merchants (back-office users with {@code psp.merchant.edit})
      */
     @Transactional
-    public MerchantUserResponse requirePasswordChange(long merchantId, long linkId, AccessSession actor,
-            boolean mayChangeSharedAccount) {
+    public MerchantUserResponse requirePasswordChange(long merchantId, long linkId, AccessSession actor, boolean mayChangeSharedAccount) {
         OrganisationUser link = requireLink(merchantId, linkId);
         UserAccount account = requireAccountChangeableHere(link, mayChangeSharedAccount);
         account.setPasswordChangeRequired(true);
         account.setUpdatedAt(RowVersions.nextUpdatedAt(account.getUpdatedAt(), clock));
         userAccountRepository.save(account);
         accountSessions.endAllSessions(account.getId());
-        recordAudit(AuditAction.MERCHANT_USER_PASSWORD_CHANGE_REQUIRED, link, actor, null,
-                Map.of(AuditFields.USER_ACCOUNT_ID, account.getId()));
+        recordAudit(AuditAction.MERCHANT_USER_PASSWORD_CHANGE_REQUIRED, link, actor, null, Map.of(AuditFields.USER_ACCOUNT_ID, account.getId()));
         return toResponse(merchantId, link);
     }
 
@@ -231,13 +227,11 @@ public class MerchantUserService {
      * @param mayChangeSharedAccount as for {@link #requirePasswordChange}
      */
     @Transactional
-    public MerchantUserResponse unlock(long merchantId, long linkId, AccessSession actor,
-            boolean mayChangeSharedAccount) {
+    public MerchantUserResponse unlock(long merchantId, long linkId, AccessSession actor, boolean mayChangeSharedAccount) {
         OrganisationUser link = requireLink(merchantId, linkId);
         UserAccount account = requireAccountChangeableHere(link, mayChangeSharedAccount);
         accountSessions.clearSignInLockout(account.getId());
-        recordAudit(AuditAction.MERCHANT_USER_UNLOCKED, link, actor, null,
-                Map.of(AuditFields.USER_ACCOUNT_ID, account.getId()));
+        recordAudit(AuditAction.MERCHANT_USER_UNLOCKED, link, actor, null, Map.of(AuditFields.USER_ACCOUNT_ID, account.getId()));
         return toResponse(merchantId, link);
     }
 
@@ -247,8 +241,7 @@ public class MerchantUserService {
      * @param mayChangeSharedAccount as for {@link #requirePasswordChange}
      */
     @Transactional
-    public MerchantUserResponse resendCredentials(long merchantId, long linkId, AccessSession actor,
-            boolean mayChangeSharedAccount) {
+    public MerchantUserResponse resendCredentials(long merchantId, long linkId, AccessSession actor, boolean mayChangeSharedAccount) {
         OrganisationUser link = requireLink(merchantId, linkId);
         if (!StatusCodes.ACTIVE.equals(link.getStatus())) {
             throw ValidationException.field("status", "Reactivate the merchant user before resending credentials.");
@@ -263,8 +256,7 @@ public class MerchantUserService {
         userAccountRepository.save(account);
         accountSessions.endAllSessions(account.getId());
         credentialsNotifier.sendCredentials(account.getId(), account.getUsername(), password, person.getEmail(), person.getPhoneNumber());
-        recordAudit(AuditAction.MERCHANT_USER_CREDENTIALS_RESENT, link, actor, null,
-                Map.of(AuditFields.USER_ACCOUNT_ID, account.getId()));
+        recordAudit(AuditAction.MERCHANT_USER_CREDENTIALS_RESENT, link, actor, null, Map.of(AuditFields.USER_ACCOUNT_ID, account.getId()));
         return toResponse(merchantId, link);
     }
 
@@ -303,15 +295,13 @@ public class MerchantUserService {
     private UserAccount createAccount(Person person) {
         String email = person.getEmail();
         String password = RandomTokens.password(INITIAL_PASSWORD_LENGTH);
-        UserAccount saved = userAccountRepository.saveAndFlush(
-                merchantUserMapper.toNewUserAccount(person.getId(), email, passwordEncoder.encode(password), DbTime.now(clock)));
+        UserAccount saved = userAccountRepository.saveAndFlush(merchantUserMapper.toNewUserAccount(person.getId(), email, passwordEncoder.encode(password), DbTime.now(clock)));
         credentialsNotifier.sendCredentials(saved.getId(), email, password, email, person.getPhoneNumber());
         return saved;
     }
 
     private OrganisationUser createLink(long merchantId, UserAccount account, String jobTitle) {
-        return organisationUserRepository.saveAndFlush(
-                merchantUserMapper.toNewOrganisationUser(merchantId, account.getId(), jobTitle, DbTime.now(clock)));
+        return organisationUserRepository.saveAndFlush(merchantUserMapper.toNewOrganisationUser(merchantId, account.getId(), jobTitle, DbTime.now(clock)));
     }
 
     /** The requested roles: distinct, each a merchant user role, each provisioned in {@code role}. */
@@ -389,8 +379,7 @@ public class MerchantUserService {
                     .permissionCodes(permissionCodes(assignments))
                     .locked(signInLockout.isLocked(account.getId()))
                     .build();
-            return merchantUserMapper.toUserResponse(new MerchantUserRecord(link, account, person), access,
-                    ownerPersonIds.contains(person.getId()), creators.get(link.getId()));
+            return merchantUserMapper.toUserResponse(new MerchantUserRecord(link, account, person), access, ownerPersonIds.contains(person.getId()), creators.get(link.getId()));
         }).toList();
     }
 
@@ -406,8 +395,7 @@ public class MerchantUserService {
 
     /** Organisation user link id -> who created it, in three queries for the whole page. */
     private Map<Long, MerchantUserResponse.CreatedBy> creators(List<Long> linkIds) {
-        Map<Long, AuditLog> created = auditCreations.firstByEntity(AuditEntityType.ORGANISATION_USER, linkIds,
-                AuditAction.MERCHANT_USER_CREATED);
+        Map<Long, AuditLog> created = auditCreations.firstByEntity(AuditEntityType.ORGANISATION_USER, linkIds, AuditAction.MERCHANT_USER_CREATED);
         Map<Long, String> names = accountDirectory.fullNames(created.values().stream().map(AuditLog::getUserAccountId).toList());
         Map<Long, MerchantUserResponse.CreatedBy> creators = new HashMap<>();
         created.forEach((linkId, row) -> {
@@ -441,8 +429,7 @@ public class MerchantUserService {
         organisationUserRepository.save(link);
     }
 
-    private void recordAudit(AuditAction action, OrganisationUser link, AccessSession actor,
-            Map<String, Object> oldValues, Map<String, Object> newValues) {
+    private void recordAudit(AuditAction action, OrganisationUser link, AccessSession actor, Map<String, Object> oldValues, Map<String, Object> newValues) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(action)
                 .entityType(AuditEntityType.ORGANISATION_USER)

@@ -68,14 +68,11 @@ public class MerchantListService {
     public PagedResponse<MerchantRowResponse> list(MerchantListFilter filter) {
         Specification<Organisation> filters = merchantsMatching(filter);
         filter.validate();
-        Specification<Organisation> filtersAndStage = filter.getStage() == null
-                ? filters
-                : filters.and(merchantsInStage(Stage.fromQueryValue(filter.getStage())));
+        Specification<Organisation> filtersAndStage = filter.getStage() == null ? filters : filters.and(merchantsInStage(Stage.fromQueryValue(filter.getStage())));
 
         Pageable pageable = filter.pageable(Sort.by("createdAt").descending());
         Page<Organisation> page = organisationRepository.findAll(filtersAndStage, pageable);
-        return PagedResponse.of(toRows(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(),
-                totalsByStage(filters));
+        return PagedResponse.of(toRows(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(), totalsByStage(filters));
     }
 
     /** One column per stage, each with its total and its newest {@link #BOARD_COLUMN_SIZE} merchants. */
@@ -155,13 +152,11 @@ public class MerchantListService {
         return creators;
     }
 
-    private MerchantRowResponse toRow(Organisation organisation, List<OrganisationProduct> products,
-            MerchantRowCounts counts, MerchantProfileResponse.Actor createdBy) {
+    private MerchantRowResponse toRow(Organisation organisation, List<OrganisationProduct> products, MerchantRowCounts counts, MerchantProfileResponse.Actor createdBy) {
         return merchantMapper.toMerchantRowResponse(organisation, progress(organisation, products, counts), counts, createdBy);
     }
 
-    private MerchantProgress progress(Organisation organisation, List<OrganisationProduct> products,
-            MerchantRowCounts counts) {
+    private MerchantProgress progress(Organisation organisation, List<OrganisationProduct> products, MerchantRowCounts counts) {
         OrganisationProduct kyb = MerchantProducts.findKyb(products).orElse(null);
         String kybStatus = kyb == null ? StatusCodes.PENDING : kyb.getStatus();
         long documentCount = counts.getDocuments();
@@ -172,8 +167,7 @@ public class MerchantListService {
                 .toList();
 
         Stage stage = MerchantStatusCalculator.stage(kybStatus, (int) documentCount, featureStates);
-        EffectiveStatus effectiveStatus = MerchantStatusCalculator.effectiveStatus(organisation.isDeleted(), organisation.getStatus(),
-                kybStatus, featureStates);
+        EffectiveStatus effectiveStatus = MerchantStatusCalculator.effectiveStatus(organisation.isDeleted(), organisation.getStatus(), kybStatus, featureStates);
 
         return MerchantProgress.builder()
                 .kybStatus(kybStatus)

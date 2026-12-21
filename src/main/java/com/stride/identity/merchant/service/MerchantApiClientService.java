@@ -91,8 +91,7 @@ public class MerchantApiClientService {
     public ApiClientListResponse list(long merchantId, ApiClientListFilter filter) {
         merchantLookup.require(merchantId);
         filter.validate();
-        Page<ApiClient> page = apiClientRepository.findAll(ApiClientSpecifications.forMerchant(merchantId, filter),
-                filter.pageable(Sort.by("createdAt").descending()));
+        Page<ApiClient> page = apiClientRepository.findAll(ApiClientSpecifications.forMerchant(merchantId, filter), filter.pageable(Sort.by("createdAt").descending()));
         return ApiClientListResponse.builder()
                 .items(toResponses(merchantId, page.getContent()))
                 .page(filter.getPage())
@@ -114,18 +113,15 @@ public class MerchantApiClientService {
 
         String secret = RandomTokens.urlSafe(SECRET_BYTES);
         ApiClientSettings settings = new ApiClientSettings(validName(request.getName()), request.getEnvironment(), tokenTtl);
-        ApiClientCredentials credentials = new ApiClientCredentials(newClientKey(request.getEnvironment(), merchantId),
-                passwordEncoder.encode(secret));
-        ApiClient client = apiClientRepository.saveAndFlush(
-                apiClientMapper.toNewApiClient(merchantId, settings, credentials, DbTime.now(clock)));
+        ApiClientCredentials credentials = new ApiClientCredentials(newClientKey(request.getEnvironment(), merchantId), passwordEncoder.encode(secret));
+        ApiClient client = apiClientRepository.saveAndFlush(apiClientMapper.toNewApiClient(merchantId, settings, credentials, DbTime.now(clock)));
         replaceRoles(client, roles);
         recordAudit(AuditAction.API_CLIENT_CREATED, client, null, actor);
         return new ApiClientSecretResponse(toResponse(client), secret);
     }
 
     @Transactional
-    public ApiClientResponse update(long merchantId, long clientId, ApiClientUpdateRequest request,
-            AccessSession actor) {
+    public ApiClientResponse update(long merchantId, long clientId, ApiClientUpdateRequest request, AccessSession actor) {
         ApiClient client = requireEditableClient(merchantId, clientId);
         if (request.name() != null) {
             client.setName(validName(request.name()));
@@ -157,8 +153,7 @@ public class MerchantApiClientService {
     }
 
     @Transactional
-    public ApiClientResponse changeStatus(long merchantId, long clientId, ApiClientStatusRequest request,
-            AccessSession actor) {
+    public ApiClientResponse changeStatus(long merchantId, long clientId, ApiClientStatusRequest request, AccessSession actor) {
         ApiClient client = requireEditableClient(merchantId, clientId);
         StatusAction action = StatusAction.parse(request.action(), StatusAction.SUSPEND, StatusAction.REACTIVATE, StatusAction.REVOKE);
         String reason = action.needsReason() ? ReasonValidator.requireReason("reason", request.reason()) : null;
@@ -210,8 +205,7 @@ public class MerchantApiClientService {
     /** A live client is only useful once the merchant has at least one feature (Collection, Payout) active. */
     private void requireActiveFeature(long merchantId) {
         boolean hasActiveFeature = organisationProductRepository.findByOrganisationIdInAndDeletedFalse(List.of(merchantId)).stream()
-                .anyMatch(product -> MerchantFeature.fromProductCode(product.getProduct().getCode()).isPresent()
-                        && StatusCodes.ACTIVE.equals(product.getStatus()));
+                .anyMatch(product -> MerchantFeature.fromProductCode(product.getProduct().getCode()).isPresent() && StatusCodes.ACTIVE.equals(product.getStatus()));
         if (!hasActiveFeature) {
             throw new ValidationException(ErrorCode.LIVE_NOT_ALLOWED, "Enable a merchant feature before creating a live API client.", null);
         }
@@ -227,8 +221,7 @@ public class MerchantApiClientService {
 
     private static void validateTokenTtl(int seconds) {
         if (seconds < MIN_TOKEN_TTL_SECONDS || seconds > MAX_TOKEN_TTL_SECONDS) {
-            throw ValidationException.field("accessTokenTtlSeconds",
-                    "Use " + MIN_TOKEN_TTL_SECONDS + " to " + MAX_TOKEN_TTL_SECONDS + " seconds.");
+            throw ValidationException.field("accessTokenTtlSeconds", "Use " + MIN_TOKEN_TTL_SECONDS + " to " + MAX_TOKEN_TTL_SECONDS + " seconds.");
         }
     }
 
@@ -236,8 +229,7 @@ public class MerchantApiClientService {
     private List<Role> resolveRoles(List<String> codes) {
         boolean distinct = codes != null && new HashSet<>(codes).size() == codes.size();
         if (codes == null || codes.isEmpty() || !distinct || !MerchantAccessCodes.API_CLIENT_ROLES.containsAll(codes)) {
-            throw new ValidationException(ErrorCode.MERCHANT_ROLE_ONLY,
-                    "Choose " + MerchantAccessCodes.MERCHANT_VIEWER + " or " + MerchantAccessCodes.MERCHANT_MAKER + ".", null);
+            throw new ValidationException(ErrorCode.MERCHANT_ROLE_ONLY, "Choose " + MerchantAccessCodes.MERCHANT_VIEWER + " or " + MerchantAccessCodes.MERCHANT_MAKER + ".", null);
         }
         List<Role> roles = roleRepository.findByCodeInAndDeletedFalse(codes);
         if (roles.size() != codes.size()) {
@@ -275,11 +267,9 @@ public class MerchantApiClientService {
             return List.of();
         }
         Map<Long, List<String>> roleCodes = roleAssignmentRepository
-                .findActiveByApiClientIdInAndOrganisationId(
-                        clients.stream().map(ApiClient::getId).toList(), merchantId)
+                .findActiveByApiClientIdInAndOrganisationId(clients.stream().map(ApiClient::getId).toList(), merchantId)
                 .stream()
-                .collect(Collectors.groupingBy(RoleAssignment::getApiClientId,
-                        Collectors.mapping(assignment -> assignment.getRole().getCode(), Collectors.toList())));
+                .collect(Collectors.groupingBy(RoleAssignment::getApiClientId, Collectors.mapping(assignment -> assignment.getRole().getCode(), Collectors.toList())));
         return clients.stream()
                 .map(client -> apiClientMapper.toClientResponse(client, roleCodes.getOrDefault(client.getId(), List.of())))
                 .toList();

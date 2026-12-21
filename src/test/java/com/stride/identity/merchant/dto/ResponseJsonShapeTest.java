@@ -31,8 +31,7 @@ class ResponseJsonShapeTest {
         assertThat(fields(json(MerchantProfileResponse.Address.builder().addressType("REGISTERED").build())))
                 .containsExactlyInAnyOrder("addressType", "addressLine1", "addressLine2", "city", "region", "postalCode", "countryCode");
         assertThat(fields(json(MerchantProfileResponse.Check.builder().id(1L).subjectType(KybSubjectType.PERSON).build())))
-                .containsExactlyInAnyOrder("id", "subjectType", "subjectId", "subjectName", "provider", "result", "note",
-                        "checkedBy", "createdAt");
+                .containsExactlyInAnyOrder("id", "subjectType", "subjectId", "subjectName", "provider", "result", "note", "checkedBy", "createdAt");
     }
 
     @Test

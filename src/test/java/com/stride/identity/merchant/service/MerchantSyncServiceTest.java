@@ -69,9 +69,7 @@ class MerchantSyncServiceTest {
         assertThat(requests).isEmpty();
         sendAnnouncedRequest();
 
-        assertThat(requests).containsExactlyInAnyOrder(
-                "PUT /internal/identity/merchants/12 collection-test-token",
-                "PUT /internal/identity/merchants/12 finance-test-token");
+        assertThat(requests).containsExactlyInAnyOrder("PUT /internal/identity/merchants/12 collection-test-token", "PUT /internal/identity/merchants/12 finance-test-token");
         JsonNode body = bodies.get("collection-test-token");
         assertThat(body.get("organisationId").asLong()).isEqualTo(12);
         assertThat(body.get("tradingName").asText()).isEqualTo("Acme");

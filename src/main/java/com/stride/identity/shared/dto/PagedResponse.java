@@ -10,8 +10,7 @@ import java.util.Map;
  */
 public record PagedResponse<T>(List<T> items, int page, int pageSize, long totalItems, int totalPages, Map<String, Long> totals) {
 
-    public static <T> PagedResponse<T> of(List<T> items, int page, int pageSize, long totalItems,
-            Map<String, Long> totals) {
+    public static <T> PagedResponse<T> of(List<T> items, int page, int pageSize, long totalItems, Map<String, Long> totals) {
         int totalPages = pageSize <= 0 ? 0 : (int) Math.ceil((double) totalItems / pageSize);
         return new PagedResponse<>(items, page, pageSize, totalItems, totalPages, totals);
     }

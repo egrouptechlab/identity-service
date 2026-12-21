@@ -24,8 +24,7 @@ class CommunicationOutboxStateTest {
         event.setEventType("communication.requested");
         event.setAttemptCount(CommunicationOutboxState.MAX_ATTEMPTS - 1);
         when(repository.findById(7L)).thenReturn(Optional.of(event));
-        var state = new CommunicationOutboxState(repository,
-                Clock.fixed(Instant.parse("2026-12-10T08:00:00Z"), ZoneOffset.UTC));
+        var state = new CommunicationOutboxState(repository, Clock.fixed(Instant.parse("2026-12-10T08:00:00Z"), ZoneOffset.UTC));
 
         state.markFailed(7L, "broker unavailable");
 
@@ -40,8 +39,7 @@ class CommunicationOutboxStateTest {
         CommunicationOutboxEvent event = new CommunicationOutboxEvent();
         event.setId(8L);
         when(repository.findById(8L)).thenReturn(Optional.of(event));
-        var state = new CommunicationOutboxState(repository,
-                Clock.fixed(Instant.parse("2026-12-10T08:00:00Z"), ZoneOffset.UTC));
+        var state = new CommunicationOutboxState(repository, Clock.fixed(Instant.parse("2026-12-10T08:00:00Z"), ZoneOffset.UTC));
 
         state.markFailed(8L, "broker unavailable");
 

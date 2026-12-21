@@ -56,8 +56,7 @@ public class MerchantCheckService {
             case KybCheckCodes.RUN -> providerResult(request);
             default -> throw ValidationException.field("mode", "Use " + KybCheckCodes.MANUAL + " or " + KybCheckCodes.RUN + ".");
         };
-        KycCheck check = kycCheckRepository.saveAndFlush(checkMapper.toNewCheck(merchantId, request, result,
-                DbTime.now(clock)));
+        KycCheck check = kycCheckRepository.saveAndFlush(checkMapper.toNewCheck(merchantId, request, result, DbTime.now(clock)));
         recordAudit(merchantId, check, actor);
         return profileService.get(merchantId);
     }

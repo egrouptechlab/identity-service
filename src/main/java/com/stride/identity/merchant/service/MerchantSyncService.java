@@ -47,12 +47,10 @@ public class MerchantSyncService {
         results.put("payout", paymentServiceClient.put(paymentServices.getPayout(), path, request));
         results.put("finance", paymentServiceClient.put(paymentServices.getFinance(), path, request));
         if (results.values().stream().allMatch(PaymentServiceClient.DELIVERED::equals)) {
-            log.info("[MerchantSync][Send] merchant sent: organisationId={}, identityStatus={}",
-                    request.getOrganisationId(), request.getIdentityStatus());
+            log.info("[MerchantSync][Send] merchant sent: organisationId={}, identityStatus={}", request.getOrganisationId(), request.getIdentityStatus());
         } else {
             log.warn("[MerchantSync][Send] merchant not sent to every service; it is sent again on its next change: "
-                    + "organisationId={}, identityStatus={}, results={}",
-                    request.getOrganisationId(), request.getIdentityStatus(), results);
+                    + "organisationId={}, identityStatus={}, results={}", request.getOrganisationId(), request.getIdentityStatus(), results);
         }
     }
 }

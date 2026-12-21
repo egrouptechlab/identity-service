@@ -62,15 +62,12 @@ class CurrentUserServiceTest {
     @Test
     void mergesRolesAndPermissionsWithoutDuplicatesInOrder() {
         givenAccount();
-        when(assignments.forUser(7L)).thenReturn(List.of(
-                assignment(null, "STAFF_ADMIN", "psp.staff.manage", "psp.audit.view"),
-                assignment(null, "AUDITOR", "psp.audit.view")));
+        when(assignments.forUser(7L)).thenReturn(List.of(assignment(null, "STAFF_ADMIN", "psp.staff.manage", "psp.audit.view"), assignment(null, "AUDITOR", "psp.audit.view")));
 
         CurrentUserResponse response = service.getCurrentUser(SESSION);
 
         assertThat(response.getRoles()).containsExactly("AUDITOR", "STAFF_ADMIN");
-        assertThat(response.getGrants()).containsExactly(
-                new CurrentUserResponse.Grant("psp.audit.view"), new CurrentUserResponse.Grant("psp.staff.manage"));
+        assertThat(response.getGrants()).containsExactly(new CurrentUserResponse.Grant("psp.audit.view"), new CurrentUserResponse.Grant("psp.staff.manage"));
     }
 
     @Test

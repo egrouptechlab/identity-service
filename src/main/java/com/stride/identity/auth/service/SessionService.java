@@ -222,8 +222,7 @@ public class SessionService {
         String refreshToken = generateToken();
         String refreshHash = Sha256Hasher.hashSha256(refreshToken);
 
-        redis.set(RedisKeys.accessSession(Sha256Hasher.hashSha256(accessToken)),
-                toJson(new AccessSession(AccessSession.PrincipalType.USER, userAccountId, familyId)),
+        redis.set(RedisKeys.accessSession(Sha256Hasher.hashSha256(accessToken)), toJson(new AccessSession(AccessSession.PrincipalType.USER, userAccountId, familyId)),
                 Duration.between(now, accessExpireAt));
         redis.set(RedisKeys.refreshSession(refreshHash), toJson(new RefreshSession(userAccountId, familyId, refreshExpireAt)), refreshTtl);
         redis.set(RedisKeys.sessionFamily(familyId), refreshHash, refreshTtl);

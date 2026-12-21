@@ -54,11 +54,8 @@ public class UserResponseAssembler {
         Map<Long, Person> persons = personRepository.findAllById(page.stream().map(UserAccount::getPersonId).distinct().toList()).stream()
                 .filter(person -> !person.isDeleted())
                 .collect(Collectors.toMap(Person::getId, Function.identity()));
-        Map<Long, List<RoleAssignment>> rolesByAccount = groupByAccount(
-                roleAssignmentRepository.findActiveGlobalByUserAccountIdIn(ids),
-                RoleAssignment::getUserAccountId);
-        Map<Long, List<UserChannelAccess>> channelsByAccount = groupByAccount(userChannelAccessRepository.findByUserAccountIdIn(ids),
-                UserChannelAccess::getUserAccountId);
+        Map<Long, List<RoleAssignment>> rolesByAccount = groupByAccount(roleAssignmentRepository.findActiveGlobalByUserAccountIdIn(ids), RoleAssignment::getUserAccountId);
+        Map<Long, List<UserChannelAccess>> channelsByAccount = groupByAccount(userChannelAccessRepository.findByUserAccountIdIn(ids), UserChannelAccess::getUserAccountId);
         Map<Long, UserResponse.Actor> creatorsByAccount = creatorsByAccount(ids);
         return page.stream().map(account -> {
             Person person = persons.get(account.getPersonId());
@@ -70,8 +67,7 @@ public class UserResponseAssembler {
         }).toList();
     }
 
-    private UserResponse toResponse(UserAccount account, Person person, List<RoleAssignment> active,
-            List<UserChannelAccess> access, UserResponse.Actor createdBy) {
+    private UserResponse toResponse(UserAccount account, Person person, List<RoleAssignment> active, List<UserChannelAccess> access, UserResponse.Actor createdBy) {
         return UserResponse.builder()
                 .id(account.getId())
                 .username(account.getUsername())
@@ -108,9 +104,8 @@ public class UserResponseAssembler {
         Map<Long, AuditLog> created = auditCreations.firstByEntity(AuditEntityType.USER_ACCOUNT, accountIds, AuditAction.STAFF_CREATED);
         Map<Long, String> names = accountDirectory.fullNames(created.values().stream().map(AuditLog::getUserAccountId).toList());
         Map<Long, UserResponse.Actor> creators = new HashMap<>();
-        created.forEach((accountId, row) -> creators.put(accountId,
-                UserResponse.Actor.builder().id(row.getUserAccountId()).name(names.get(row.getUserAccountId()))
-                        .at(row.getCreatedAt()).build()));
+        created.forEach((accountId, row) -> creators.put(accountId, UserResponse.Actor.builder().id(row.getUserAccountId()).name(names.get(row.getUserAccountId()))
+                .at(row.getCreatedAt()).build()));
         return creators;
     }
 }

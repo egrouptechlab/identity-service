@@ -56,8 +56,7 @@ public class AuditLogService {
                     AuditAction.MERCHANT_USER_SUSPENDED, AuditAction.MERCHANT_USER_REACTIVATED, AuditAction.MERCHANT_USER_REMOVED),
             "apiClientEvents", names(AuditAction.API_CLIENT_CREATED, AuditAction.API_CLIENT_CHANGED, AuditAction.API_CLIENT_SECRET_ROTATED,
                     AuditAction.API_CLIENT_SUSPENDED, AuditAction.API_CLIENT_REACTIVATED, AuditAction.API_CLIENT_REVOKED),
-            "merchantChanges", names(AuditAction.MERCHANT_CREATED, AuditAction.MERCHANT_UPDATED, AuditAction.KYB_APPROVED,
-                    AuditAction.KYB_REJECTED));
+            "merchantChanges", names(AuditAction.MERCHANT_CREATED, AuditAction.MERCHANT_UPDATED, AuditAction.KYB_APPROVED, AuditAction.KYB_REJECTED));
 
     private final AuditLogRepository auditLogRepository;
     private final AccountDirectory accountDirectory;

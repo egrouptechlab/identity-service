@@ -57,8 +57,7 @@ public class CommunicationQueueSetup {
         Queue deadLetterQueue = new Queue(deadLetterQueueName(), true);
         rabbitAdmin.declareQueue(deadLetterQueue);
         rabbitAdmin.declareBinding(BindingBuilder.bind(deadLetterQueue).to(deadLetterExchange).with(deadLetterRoutingKey()));
-        log.info("[RabbitMQ][Setup] dead-letter queue created: queue={}, exchange={}",
-                deadLetterQueue.getName(), deadLetterExchange.getName());
+        log.info("[RabbitMQ][Setup] dead-letter queue created: queue={}, exchange={}", deadLetterQueue.getName(), deadLetterExchange.getName());
     }
 
     /** The queue Communication Service reads from, wired to the dead-letter queue created above. */

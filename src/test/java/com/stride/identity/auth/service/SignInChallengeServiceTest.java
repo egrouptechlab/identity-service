@@ -68,8 +68,7 @@ class SignInChallengeServiceTest {
         assertThat(result.getMaskedEmail()).isEqualTo("am*****@stride.example");
         String challengeId = result.getChallengeId();
         verify(redis).set(RedisKeys.challenge(challengeId), "7", properties.getChallengeTtl());
-        verify(redis).set(RedisKeys.challengeCode(challengeId), Sha256Hasher.hashSha256(challengeId + ":123456"),
-                properties.getChallengeTtl());
+        verify(redis).set(RedisKeys.challengeCode(challengeId), Sha256Hasher.hashSha256(challengeId + ":123456"), properties.getChallengeTtl());
     }
 
     @Test
@@ -146,8 +145,7 @@ class SignInChallengeServiceTest {
         when(redis.setIfAbsent(eq(RedisKeys.challengeResendCooldown(CHALLENGE)), anyString(), any())).thenReturn(false);
 
         assertThatThrownBy(() -> service.resend(CHALLENGE))
-                .isInstanceOfSatisfying(RateLimitedException.class,
-                        e -> assertThat(e.getRetryAfter()).contains(Duration.ofSeconds(30)));
+                .isInstanceOfSatisfying(RateLimitedException.class, e -> assertThat(e.getRetryAfter()).contains(Duration.ofSeconds(30)));
         verify(notifier, never()).sendCode(any(), any());
     }
 

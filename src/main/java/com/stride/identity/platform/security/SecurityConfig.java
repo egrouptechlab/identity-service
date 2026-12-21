@@ -48,16 +48,14 @@ public class SecurityConfig {
 
     /** Not a {@code @Component} itself — see its class javadoc for why this has to be a plain {@code @Bean}. */
     @Bean
-    public HeaderAuthFilter headerAuthFilter(RedisUtil redis, RequestAuthorityResolver authorityResolver,
-            ObjectMapper objectMapper) {
+    public HeaderAuthFilter headerAuthFilter(RedisUtil redis, RequestAuthorityResolver authorityResolver, ObjectMapper objectMapper) {
         return new HeaderAuthFilter(redis, authorityResolver, objectMapper);
     }
 
     /** {@code /merchants/**}: every route needs a signed-in session; permissions are per route. */
     @Bean
     @Order(1)
-    public SecurityFilterChain onboardingFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
-            ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain onboardingFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter, ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, ONBOARDING_ROUTES, PUBLIC_ONBOARDING_ROUTES, headerAuthFilter, objectMapper);
     }
 
@@ -67,31 +65,27 @@ public class SecurityConfig {
      */
     @Bean
     @Order(2)
-    public SecurityFilterChain identityAuthFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
-            ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain identityAuthFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter, ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, IDENTITY_ROUTES, PUBLIC_IDENTITY_ROUTES, headerAuthFilter, objectMapper);
     }
 
     /** {@code /users/**}: back-office user management; every route needs a session and {@code psp.staff.manage}. */
     @Bean
     @Order(3)
-    public SecurityFilterChain userFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
-            ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain userFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter, ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, USER_ROUTES, new String[0], headerAuthFilter, objectMapper);
     }
 
     @Bean
     @Order(4)
-    public SecurityFilterChain roleFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
-            ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain roleFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter, ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, ROLE_ROUTES, new String[0], headerAuthFilter, objectMapper);
     }
 
     /** {@code /audit-logs/**}: the read-only audit log; every route needs a session and {@code psp.audit.view}. */
     @Bean
     @Order(5)
-    public SecurityFilterChain auditFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
-            ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain auditFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter, ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, AUDIT_ROUTES, new String[0], headerAuthFilter, objectMapper);
     }
 
@@ -101,8 +95,7 @@ public class SecurityConfig {
      */
     @Bean
     @Order(6)
-    public SecurityFilterChain actuatorFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
-            ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain actuatorFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter, ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, ACTUATOR_ROUTES, PUBLIC_ACTUATOR_ROUTES, headerAuthFilter, objectMapper);
     }
 
@@ -124,8 +117,7 @@ public class SecurityConfig {
                 })
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(handling -> handling
-                        .accessDeniedHandler((request, response, e) -> ApiExceptionWriter.write(
-                                response, objectMapper, new ForbiddenException(UserMessages.NO_PERMISSION)))
+                        .accessDeniedHandler((request, response, e) -> ApiExceptionWriter.write(response, objectMapper, new ForbiddenException(UserMessages.NO_PERMISSION)))
                         .authenticationEntryPoint((request, response, e) -> ApiExceptionWriter.write(
                                 response, objectMapper, new UnauthorizedException(UserMessages.SESSION_ENDED))))
                 .addFilterBefore(headerAuthFilter, UsernamePasswordAuthenticationFilter.class)
