@@ -17,7 +17,7 @@ response by hand.
 | Status | `errorCode` | When |
 |---|---|---|
 | 200/201 | — | OK / created |
-| 401 | — | Missing/expired/revoked token |
+| 401 | — | Missing/expired/revoked token, or a failed sign-in (wrong password, client secret or code) |
 | 403 | `FORBIDDEN` | Missing permission |
 | 403 | `KYB_MAKER_CHECKER` | The approver captured this merchant |
 | 404 | — | Not found |

@@ -82,7 +82,7 @@ sequenceDiagram
     Client->>AuthSessionController: POST /identity/auth/login {username, password}
     AuthSessionController->>SignInService: login(username, password)
     SignInService->>UserAccountRepository: findByUsername(username)
-    SignInService->>SignInLockout: subjectFor(accountId?, username)
+    SignInService->>SignInLockout: subjectForAccount(accountId), or subjectForIdentifier(username) when unknown
     SignInService->>SignInLockout: requireNotLocked(subject)
     alt already locked
         SignInLockout-->>Client: 423 LockedException
@@ -93,7 +93,7 @@ sequenceDiagram
         alt threshold reached this attempt
             SignInLockout-->>Client: 423 LockedException (locked now)
         else below threshold
-            SignInLockout-->>Client: 403 ForbiddenException
+            SignInLockout-->>Client: 401 UnauthorizedException
         end
     else credentials correct
         SignInService->>SignInLockout: clearFailures(subject)
@@ -108,7 +108,7 @@ Two deliberate anti-enumeration details in `SignInService`: an **unknown usernam
 through `passwordEncoder.matches()` against a fixed dummy bcrypt hash (`DUMMY_PASSWORD_HASH`), so
 the response takes the same time whether or not the username exists; and an unknown username, a
 wrong password, and a real account that simply can't sign in *all* count against the same
-`SignInLockout` failure streak and return the same 403 — none of the three ever reveals which case
+`SignInLockout` failure streak and return the same 401 — none of the three ever reveals which case
 happened.
 
 ### 2.2 Sign-in lockout
@@ -119,7 +119,7 @@ Lockout state lives only in Redis and expires on its own — there is no lockout
 stateDiagram-v2
     [*] --> Clear
     Clear --> Clear: successful login\n(clearFailures)
-    Clear --> Counting: failed attempt #1..N-1\n(recordFailure, ForbiddenException)
+    Clear --> Counting: failed attempt #1..N-1\n(recordFailure, UnauthorizedException)
     Counting --> Counting: another failed attempt
     Counting --> Clear: successful login\n(clearFailures)
     Counting --> Locked: Nth failed attempt reaches\nAuthProperties.lockoutThreshold\n(LockedException)

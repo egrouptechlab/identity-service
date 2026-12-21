@@ -11,7 +11,6 @@ import com.stride.identity.platform.account.ApiClientRepository;
 import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.organisation.OrganisationProductRepository;
 import com.stride.identity.platform.organisation.OrganisationRepository;
-import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.UnauthorizedException;
 import java.time.Clock;
 import java.time.Duration;
@@ -94,10 +93,10 @@ class ClientCredentialServiceTest {
         client.setPreviousSecretExpiresAt(NOW.minusSeconds(1));
         when(clients.findByClientIdAndDeletedFalse(client.getClientId())).thenReturn(Optional.of(client));
         when(lockout.subjectForIdentifier("client:" + client.getClientId())).thenReturn("subject");
-        when(lockout.recordFailure("subject")).thenReturn(new ForbiddenException("Invalid credentials."));
+        when(lockout.recordFailure("subject")).thenReturn(UnauthorizedException.invalidCredentials());
 
         assertThatThrownBy(() -> service.exchange(ClientCredentialsRequest.builder().clientId(client.getClientId()).clientSecret("old").build()))
-                .isInstanceOf(ForbiddenException.class);
+                .isInstanceOf(UnauthorizedException.class);
         verifyNoInteractions(sessions);
     }
 

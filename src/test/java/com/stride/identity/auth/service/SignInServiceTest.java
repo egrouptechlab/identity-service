@@ -3,8 +3,8 @@ package com.stride.identity.auth.service;
 import com.stride.identity.auth.dto.TokenPairResponse;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
-import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.LockedException;
+import com.stride.identity.shared.exception.UnauthorizedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -61,11 +61,11 @@ class SignInServiceTest {
         when(userAccountRepository.findByUsername("ghost")).thenReturn(Optional.empty());
         when(passwordEncoder.matches(any(), any())).thenReturn(false);
         when(lockout.subjectForIdentifier("ghost")).thenReturn("ghost-subject");
-        when(lockout.recordFailure("ghost-subject")).thenReturn(new ForbiddenException("Incorrect username or password."));
+        when(lockout.recordFailure("ghost-subject")).thenReturn(UnauthorizedException.invalidCredentials());
 
         assertThatThrownBy(() -> signInService.login("ghost", "whatever"))
-            .isInstanceOf(ForbiddenException.class)
-            .hasMessageContaining("Incorrect username or password");
+            .isInstanceOf(UnauthorizedException.class)
+            .hasMessage("Invalid credentials.");
         verify(lockout).recordFailure("ghost-subject");
     }
 
@@ -74,9 +74,9 @@ class SignInServiceTest {
         var account = activeAccount("alice", "hashed");
         when(userAccountRepository.findByUsername("alice")).thenReturn(Optional.of(account));
         when(passwordEncoder.matches("wrong", "hashed")).thenReturn(false);
-        when(lockout.recordFailure(any())).thenReturn(new ForbiddenException("Incorrect username or password."));
+        when(lockout.recordFailure(any())).thenReturn(UnauthorizedException.invalidCredentials());
 
-        assertThatThrownBy(() -> signInService.login("alice", "wrong")).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> signInService.login("alice", "wrong")).isInstanceOf(UnauthorizedException.class);
     }
 
     @Test
@@ -108,9 +108,9 @@ class SignInServiceTest {
         var account = accountWithStatus("alice", "hashed", "SUSPENDED"); // canSignIn() == false
         when(userAccountRepository.findByUsername("alice")).thenReturn(Optional.of(account));
         when(passwordEncoder.matches("right", "hashed")).thenReturn(true);
-        when(lockout.recordFailure(any())).thenReturn(new ForbiddenException("Incorrect username or password."));
+        when(lockout.recordFailure(any())).thenReturn(UnauthorizedException.invalidCredentials());
 
-        assertThatThrownBy(() -> signInService.login("alice", "right")).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> signInService.login("alice", "right")).isInstanceOf(UnauthorizedException.class);
     }
 
     /** {@code id} is always 7 here, matching the stubs above that key off that account id. */

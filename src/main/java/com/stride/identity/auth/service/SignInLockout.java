@@ -2,8 +2,8 @@ package com.stride.identity.auth.service;
 
 import com.stride.identity.auth.config.AuthProperties;
 import com.stride.identity.platform.account.AccountLockoutReader;
-import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.LockedException;
+import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.redis.RedisKeys;
 import com.stride.identity.shared.redis.RedisUtil;
 import com.stride.identity.shared.util.Hashing;
@@ -55,7 +55,7 @@ public class SignInLockout implements AccountLockoutReader {
 
     /**
      * Records one failed password for {@code subject}. Once the count reaches the threshold the lock
-     * is set and a {@link LockedException} is returned; before that a {@link ForbiddenException} is
+     * is set and a {@link LockedException} is returned; before that an {@link UnauthorizedException} is
      * returned. The caller throws the result.
      */
     public RuntimeException recordFailure(final String subject) {
@@ -65,7 +65,7 @@ public class SignInLockout implements AccountLockoutReader {
             redisUtil.set(RedisKeys.signInLock(subject), RedisUtil.MARKER, properties.getLockoutDuration());
             return new LockedException("Too many failed sign-in attempts. Sign-in is locked for a while.");
         }
-        return new ForbiddenException("Invalid credentials.");
+        return UnauthorizedException.invalidCredentials();
     }
 
     /** Clears the failure counter after a successful sign-in. */

@@ -6,9 +6,9 @@ import com.stride.identity.auth.dto.TokenPairResponse;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.person.Person;
-import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.GoneException;
 import com.stride.identity.shared.exception.RateLimitedException;
+import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.redis.RedisKeys;
 import com.stride.identity.shared.redis.RedisUtil;
 import com.stride.identity.shared.util.Hashing;
@@ -69,8 +69,8 @@ public class SignInChallengeService {
     /**
      * Redeems the code: the right one ends the challenge and opens a session.
      *
-     * @throws ForbiddenException 403 for a wrong code before the limit
-     * @throws GoneException      410 when the challenge expired, was used, or got too many wrong codes
+     * @throws UnauthorizedException 401 for a wrong code before the limit
+     * @throws GoneException         410 when the challenge expired, was used, or got too many wrong codes
      */
     public TokenPairResponse verify(final String challengeId, final String code) {
         long userId = userIdFor(challengeId);
@@ -85,7 +85,7 @@ public class SignInChallengeService {
                 log.warn("[AUTH][Verify] too many wrong codes, challenge closed: userId={}", userId);
                 throw new GoneException(CHALLENGE_GONE);
             }
-            throw new ForbiddenException(attemptsLeft(properties.getMaxWrongCodes() - wrong));
+            throw new UnauthorizedException(attemptsLeft(properties.getMaxWrongCodes() - wrong));
         }
         // Single use: of two requests with the right code, only one consumes the challenge.
         if (redis.getAndDelete(RedisKeys.challenge(challengeId)) == null) {

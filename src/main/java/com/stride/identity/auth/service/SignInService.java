@@ -3,7 +3,7 @@ package com.stride.identity.auth.service;
 import com.stride.identity.auth.dto.LoginOutcome;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
-import com.stride.identity.shared.exception.ForbiddenException;
+import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.exception.LockedException;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -32,11 +32,11 @@ public class SignInService {
     /**
      * Checks the username and password and, on success, opens a session directly, or a code challenge for a back-office account.
      *
-     * @throws LockedException    423 while sign-in is already locked for this identifier, or when
-     *                            an unknown username, a wrong password, or an account that can't
-     *                            sign in is the failure that crosses the lockout threshold
-     * @throws ForbiddenException 403 for an unknown username, a wrong password, or an account that
-     *                            can't sign in, below the lockout threshold
+     * @throws LockedException       423 while sign-in is already locked for this identifier, or when
+     *                               an unknown username, a wrong password, or an account that can't
+     *                               sign in is the failure that crosses the lockout threshold
+     * @throws UnauthorizedException 401 for an unknown username, a wrong password, or an account
+     *                               that can't sign in, below the lockout threshold
      */
     public LoginOutcome login(final String username, final String password) {
         Optional<UserAccount> account = userAccountRepository.findByUsername(username);

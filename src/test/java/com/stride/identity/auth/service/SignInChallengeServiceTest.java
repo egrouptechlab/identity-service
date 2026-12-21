@@ -15,9 +15,9 @@ import com.stride.identity.auth.dto.TokenPairResponse;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.person.Person;
-import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.GoneException;
 import com.stride.identity.shared.exception.RateLimitedException;
+import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.redis.RedisKeys;
 import com.stride.identity.shared.redis.RedisUtil;
 import com.stride.identity.shared.util.Hashing;
@@ -96,7 +96,7 @@ class SignInChallengeServiceTest {
         when(redis.increment(eq(RedisKeys.challengeWrongCount(CHALLENGE)), any())).thenReturn(1L, 5L);
 
         assertThatThrownBy(() -> service.verify(CHALLENGE, "000000"))
-                .isInstanceOf(ForbiddenException.class).hasMessage("Incorrect code. 4 attempts left.");
+                .isInstanceOf(UnauthorizedException.class).hasMessage("Incorrect code. 4 attempts left.");
         assertThatThrownBy(() -> service.verify(CHALLENGE, "000000")).isInstanceOf(GoneException.class);
         verify(redis).delete(RedisKeys.allChallengeKeys(CHALLENGE));
     }
@@ -119,7 +119,7 @@ class SignInChallengeServiceTest {
         openChallenge(Hashing.hashSha256("other-challenge:123456"));
         when(redis.increment(eq(RedisKeys.challengeWrongCount(CHALLENGE)), any())).thenReturn(1L);
 
-        assertThatThrownBy(() -> service.verify(CHALLENGE, "123456")).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.verify(CHALLENGE, "123456")).isInstanceOf(UnauthorizedException.class);
     }
 
     @Test

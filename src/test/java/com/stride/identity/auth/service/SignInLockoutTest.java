@@ -1,8 +1,8 @@
 package com.stride.identity.auth.service;
 
 import com.stride.identity.auth.config.AuthProperties;
-import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.LockedException;
+import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.redis.RedisKeys;
 import com.stride.identity.shared.redis.RedisUtil;
 import com.stride.identity.shared.util.Hashing;
@@ -44,7 +44,7 @@ class SignInLockoutTest {
     void doesNothingBeforeTheThreshold() {
         when(redis.increment(any(), any())).thenReturn(1L);
         RuntimeException thrown = lockout.recordFailure("subject");
-        assertThat(thrown).isInstanceOf(ForbiddenException.class);
+        assertThat(thrown).isInstanceOf(UnauthorizedException.class);
         verify(redis, never()).set(eq(RedisKeys.signInLock("subject")), any(), any());
     }
 
