@@ -36,7 +36,8 @@ com.stride.identity
 ├── audit/       the audit log's read routes (flat)
 ├── reference/   delivery of countries and currencies to Collection, Payout and Finance (flat)
 ├── platform/    business capabilities several modules use — small, flat packages:
-│   ├── person/         Person, PersonRepository, PersonService (find-or-create), NewPerson, PersonMapper
+│   ├── person/         Person, PersonRepository, PersonService (find-or-create), NewPerson, PersonMapper,
+│   │                   Gender, PersonIdTypes
 │   ├── organisation/   Organisation and its address, person, user and product rows, their repositories
 │   ├── account/        UserAccount, ApiClient, their repositories, session control
 │   ├── accesscontrol/  Role, Permission, RoleAssignment, ActiveRoleAssignments, the authority resolver, Permissions

@@ -377,6 +377,10 @@ BEGIN TRY
     UPDATE dbo.organisation SET phone_number = N'254' + SUBSTRING(phone_number, 2, 9)
     WHERE LEN(phone_number) = 10 AND phone_number LIKE N'0[17]%' AND phone_number NOT LIKE N'%[^0-9]%';
 
+    -- Customer registration stores the person's gender. The baseline schema should already have the column.
+    IF COL_LENGTH(N'dbo.person', N'gender') IS NULL
+        ALTER TABLE dbo.person ADD gender nvarchar(20) NULL;
+
     COMMIT TRANSACTION;
 END TRY
 BEGIN CATCH

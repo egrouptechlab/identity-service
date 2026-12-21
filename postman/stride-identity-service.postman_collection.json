@@ -465,7 +465,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"firstName\": \"Ann\",\n  \"lastName\": \"Lee\",\n  \"email\": \"{{customer_email}}\",\n  \"password\": \"{{new_password}}\"\n}",
+              "raw": "{\n  \"firstName\": \"Ann\",\n  \"lastName\": \"Lee\",\n  \"email\": \"{{customer_email}}\",\n  \"phoneNumber\": \"254712345678\",\n  \"gender\": \"FEMALE\",\n  \"countryCode\": \"KE\",\n  \"idType\": \"NATIONAL_ID\",\n  \"idNumber\": \"30000001\",\n  \"password\": \"{{new_password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

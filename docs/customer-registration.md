@@ -6,10 +6,23 @@ product permissions.
 
 ## API
 
-`POST /api/v1/identity/customers/register` accepts `first_name`, `last_name`, `email`, and `password`
-(12–128 characters). A successful response is `201` with `accountId` and `status: PENDING` in the
-standard API envelope. An email already held by a person or account is rejected on this public
-route; registration never attaches an unverified caller to an existing person.
+`POST /api/v1/identity/customers/register` accepts:
+
+| Field | Required | Value |
+| --- | --- | --- |
+| `firstName`, `lastName` | yes | up to 100 characters |
+| `email` | yes | also the sign-in username |
+| `phoneNumber` | yes | digits with the country code, e.g. `254712345678` |
+| `gender` | yes | `MALE`, `FEMALE` or `OTHER` |
+| `countryCode` | yes | the country that issued the ID: two letters, from the supported countries |
+| `idType` | yes | `NATIONAL_ID`, `PASSPORT` or `ALIEN_ID` |
+| `idNumber` | yes | up to 30 characters; stored without spaces, in upper case |
+| `password` | yes | 12–128 characters |
+
+A successful response is `201` with `accountId` and `status: PENDING` in the standard API envelope.
+An email, phone number or ID document already held by a person is rejected with 422 on this public
+route; registration never attaches an unverified caller to an existing person. The ID details are
+stored as given and are not checked with the issuer.
 
 An existing merchant or ops user signs in first, then calls
 `POST /api/v1/identity/customers/enroll` with their access token. This attaches the shared customer

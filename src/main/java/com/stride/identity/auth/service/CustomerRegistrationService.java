@@ -9,8 +9,11 @@ import com.stride.identity.auth.repository.CustomerProfileRepository;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.notification.CommunicationOutboxWriter;
+import com.stride.identity.platform.person.NewPerson;
 import com.stride.identity.platform.person.Person;
-import com.stride.identity.platform.person.PersonRepository;
+import com.stride.identity.platform.person.PersonIdTypes;
+import com.stride.identity.platform.person.PersonService;
+import com.stride.identity.platform.reference.CountryRepository;
 import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.exception.ForbiddenException;
@@ -47,7 +50,8 @@ public class CustomerRegistrationService {
     private static final int VERIFICATION_LIFETIME_HOURS = 24;
     private static final String VERIFICATION_MESSAGE = "Your Stride verification code is: %s. It expires in %d hours.";
 
-    private final PersonRepository personRepository;
+    private final PersonService personService;
+    private final CountryRepository countryRepository;
     private final UserAccountRepository userAccountRepository;
     private final CustomerEmailVerificationRepository customerEmailVerificationRepository;
     private final CustomerProfileRepository customerProfileRepository;
@@ -59,15 +63,11 @@ public class CustomerRegistrationService {
     @Transactional
     public CustomerRegistrationResponse register(CustomerRegistrationRequest request) {
         String email = TextNormaliser.lowerCaseOrNull(request.getEmail());
-        // An unverified caller must never claim a merchant or operator's existing person record.
-        if (userAccountRepository.findByUsername(email).isPresent() || personRepository.findFirstByEmailAndDeletedFalse(email).isPresent()) {
+        if (userAccountRepository.findByUsername(email).isPresent()) {
             throw ValidationException.duplicate("email", "Email is already registered.");
         }
-        Person person = new Person();
-        person.setFirstName(request.getFirstName().trim());
-        person.setLastName(request.getLastName().trim());
-        person.setEmail(email);
-        person = personRepository.saveAndFlush(person);
+        requireSupportedIdDocument(request);
+        Person person = personService.createSelfRegistered(toNewPerson(request), request.getCountryCode());
 
         UserAccount account = new UserAccount();
         account.setUserType(CUSTOMER);
@@ -140,6 +140,27 @@ public class CustomerRegistrationService {
         account.setUpdatedAt(RowVersions.nextUpdatedAt(account.getUpdatedAt(), clock));
         verification.setConsumedAt(now());
         verification.setUpdatedAt(DbTime.now(clock));
+    }
+
+    private void requireSupportedIdDocument(CustomerRegistrationRequest request) {
+        if (countryRepository.findByCountryCodeAndDeletedFalse(request.getCountryCode()).isEmpty()) {
+            throw ValidationException.field("countryCode", "Choose a supported country.");
+        }
+        if (!PersonIdTypes.ALL.contains(request.getIdType())) {
+            throw ValidationException.field("idType", "Choose a supported ID type.");
+        }
+    }
+
+    private static NewPerson toNewPerson(CustomerRegistrationRequest request) {
+        return NewPerson.builder()
+                .firstName(request.getFirstName())
+                .lastName(request.getLastName())
+                .gender(request.getGender())
+                .idType(request.getIdType())
+                .idNumber(request.getIdNumber())
+                .phoneNumber(request.getPhoneNumber())
+                .email(request.getEmail())
+                .build();
     }
 
     private boolean mayReissue(CustomerEmailVerification verification) {

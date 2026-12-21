@@ -2,6 +2,7 @@ package com.stride.identity.merchant.service;
 
 import com.stride.identity.merchant.dto.MerchantCaptureRequest;
 import com.stride.identity.merchant.model.MerchantReferenceCodes;
+import com.stride.identity.platform.person.PersonIdTypes;
 import com.stride.identity.shared.exception.ValidationException;
 import java.util.HashSet;
 import java.util.List;
@@ -42,7 +43,7 @@ class MerchantInputValidator {
         if (!MerchantReferenceCodes.RELATIONSHIPS.contains(person.getRelationship())) {
             throw ValidationException.field(fieldPrefix + "relationship", "Choose a supported relationship.");
         }
-        if (person.getIdType() != null && !MerchantReferenceCodes.ID_TYPES.contains(person.getIdType())) {
+        if (person.getIdType() != null && !PersonIdTypes.ALL.contains(person.getIdType())) {
             throw ValidationException.field(fieldPrefix + "idType", "Choose a supported ID type.");
         }
     }

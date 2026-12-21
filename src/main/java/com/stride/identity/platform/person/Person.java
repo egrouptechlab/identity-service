@@ -21,6 +21,9 @@ public class Person extends BaseEntity {
     private String middleName;
     @Column(name = "last_name", nullable = false)
     private String lastName;
+    /** A {@link Gender} name, kept as text so an older value never stops the person loading. */
+    @Column(name = "gender")
+    private String gender;
     @Column(name = "id_type")
     private String idType;
     @Column(name = "id_number")

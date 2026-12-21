@@ -100,8 +100,22 @@ class RequestBindingTest {
     @DisplayName("a customer registration never prints its password")
     void registrationHidesPassword() {
         CustomerRegistrationRequest request = CustomerRegistrationRequest.builder()
-                .firstName("Ann").lastName("Customer").email("ann@example.com").password("correct-horse-battery").build();
+                .firstName("Ann").lastName("Customer").email("ann@example.com").idNumber("30000001").password("correct-horse-battery").build();
 
-        assertThat(request.toString()).doesNotContain("correct-horse-battery");
+        assertThat(request.toString()).doesNotContain("correct-horse-battery", "30000001");
+    }
+
+    @Test
+    @DisplayName("a customer registration needs a phone number, gender, country and ID")
+    void registrationRequiresContactAndIdDetails() throws Exception {
+        String complete = """
+                {"firstName":"Ann","lastName":"Lee","email":"ann@example.com","phoneNumber":"254712345678","gender":"FEMALE",
+                 "countryCode":"KE","idType":"NATIONAL_ID","idNumber":"30000001","password":"correct-horse-battery"}""";
+        assertThat(validator.validate(mapper.readValue(complete, CustomerRegistrationRequest.class))).isEmpty();
+
+        CustomerRegistrationRequest nameOnly = CustomerRegistrationRequest.builder().firstName("Ann").lastName("Lee")
+                .email("ann@example.com").password("correct-horse-battery").build();
+        assertThat(validator.validate(nameOnly)).extracting(violation -> violation.getPropertyPath().toString())
+                .containsExactlyInAnyOrder("phoneNumber", "gender", "countryCode", "idType", "idNumber");
     }
 }

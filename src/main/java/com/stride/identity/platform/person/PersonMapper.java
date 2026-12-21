@@ -19,6 +19,7 @@ public class PersonMapper {
         person.setFirstName(details.getFirstName().trim());
         person.setMiddleName(TextNormaliser.trimOrNull(details.getMiddleName()));
         person.setLastName(details.getLastName().trim());
+        person.setGender(details.getGender() == null ? null : details.getGender().name());
         person.setIdType(details.getIdType());
         person.setIdNumber(idNumber);
         person.setIdCountryCode(idNumber == null ? null : countryCode);

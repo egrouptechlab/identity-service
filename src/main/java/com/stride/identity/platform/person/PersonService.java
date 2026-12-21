@@ -51,6 +51,29 @@ public class PersonService {
     }
 
     /**
+     * A person registering themselves: always a new row. Someone whose email, phone number or ID
+     * document is already on file is refused, so an unverified caller can never claim that person.
+     *
+     * @param countryCode the country the ID document was issued in
+     * @throws ValidationException 422 on the field that is already registered
+     */
+    public Person createSelfRegistered(NewPerson input, String countryCode) {
+        String email = TextNormaliser.lowerCaseOrNull(input.getEmail());
+        String phone = TextNormaliser.trimOrNull(input.getPhoneNumber());
+        String idNumber = TextNormaliser.normaliseIdNumber(input.getIdNumber());
+        if (findByEmail(email).isPresent()) {
+            throw ValidationException.duplicate("email", "Email is already registered.");
+        }
+        if (findByPhone(phone).isPresent()) {
+            throw ValidationException.duplicate("phoneNumber", "Phone number is already registered.");
+        }
+        if (findByIdDocument(input.getIdType(), idNumber, countryCode).isPresent()) {
+            throw ValidationException.duplicate("idNumber", "ID number is already registered.");
+        }
+        return personRepository.saveAndFlush(personMapper.toNewPerson(input, idNumber, phone, email, countryCode));
+    }
+
+    /**
      * Changes a person's email and/or phone ({@code null} leaves a value unchanged), refusing a
      * value that already belongs to another person.
      */

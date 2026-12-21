@@ -13,6 +13,7 @@ public class NewPerson {
     String firstName;
     String middleName;
     String lastName;
+    Gender gender;
     String idType;
     String idNumber;
     String phoneNumber;

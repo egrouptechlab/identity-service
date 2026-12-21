@@ -5,6 +5,7 @@ import com.stride.identity.merchant.model.DocumentOwnerType;
 import com.stride.identity.merchant.dto.MerchantOptionsResponse;
 import com.stride.identity.merchant.dto.MerchantOptionsResponse.Option;
 import com.stride.identity.merchant.model.MerchantReferenceCodes;
+import com.stride.identity.platform.person.PersonIdTypes;
 import com.stride.identity.platform.reference.CountryRepository;
 import java.util.List;
 import java.util.Locale;
@@ -45,9 +46,9 @@ public class MerchantOptionsService {
             new Option(MerchantReferenceCodes.CONTACT, "Contact person"));
 
     private static final List<Option> ID_TYPES = List.of(
-            new Option(MerchantReferenceCodes.NATIONAL_ID, "National ID"),
-            new Option(MerchantReferenceCodes.PASSPORT, "Passport"),
-            new Option(MerchantReferenceCodes.ALIEN_ID, "Alien ID"));
+            new Option(PersonIdTypes.NATIONAL_ID, "National ID"),
+            new Option(PersonIdTypes.PASSPORT, "Passport"),
+            new Option(PersonIdTypes.ALIEN_ID, "Alien ID"));
 
     private static final List<Option> ORGANISATION_DOCUMENT_TYPES = List.of(
             new Option(MerchantReferenceCodes.CERTIFICATE_OF_INCORPORATION, "Certificate of incorporation"),
@@ -58,8 +59,8 @@ public class MerchantOptionsService {
             new Option(MerchantReferenceCodes.MEMORANDUM_AND_ARTICLES, "Memorandum and articles"));
 
     private static final List<Option> PERSON_DOCUMENT_TYPES = List.of(
-            new Option(MerchantReferenceCodes.NATIONAL_ID, "National ID"),
-            new Option(MerchantReferenceCodes.PASSPORT, "Passport"),
+            new Option(PersonIdTypes.NATIONAL_ID, "National ID"),
+            new Option(PersonIdTypes.PASSPORT, "Passport"),
             new Option(MerchantReferenceCodes.KRA_PIN_CERTIFICATE, "KRA PIN certificate"));
 
     private static final Map<String, List<Option>> DOCUMENT_TYPES = Map.of(

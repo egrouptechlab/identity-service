@@ -8,8 +8,13 @@ import com.stride.identity.auth.repository.CustomerProfileRepository;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.notification.CommunicationOutboxWriter;
+import com.stride.identity.platform.person.Gender;
 import com.stride.identity.platform.person.Person;
+import com.stride.identity.platform.person.PersonMapper;
 import com.stride.identity.platform.person.PersonRepository;
+import com.stride.identity.platform.person.PersonService;
+import com.stride.identity.platform.reference.Country;
+import com.stride.identity.platform.reference.CountryRepository;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.shared.util.Sha256Hasher;
@@ -37,6 +42,8 @@ class CustomerRegistrationServiceTest {
     @Mock
     PersonRepository people;
     @Mock
+    CountryRepository countries;
+    @Mock
     UserAccountRepository accounts;
     @Mock
     CustomerEmailVerificationRepository verifications;
@@ -50,12 +57,13 @@ class CustomerRegistrationServiceTest {
 
     @BeforeEach
     void setup() {
-        service = new CustomerRegistrationService(people, accounts, verifications, profiles, communication, passwords,
+        service = new CustomerRegistrationService(new PersonService(people, new PersonMapper()), countries, accounts, verifications, profiles, communication, passwords,
                 Clock.fixed(Instant.parse("2026-12-10T08:00:00Z"), ZoneOffset.UTC));
     }
 
     @Test
     void createsPendingCustomerAndQueuesVerification() {
+        kenyaIsSupported();
         when(people.saveAndFlush(any())).thenAnswer(call -> {
             Person person = call.getArgument(0);
             person.setId(11L);
@@ -67,10 +75,18 @@ class CustomerRegistrationServiceTest {
             account.setId(42L);
             return account;
         });
-        var result = service.register(CustomerRegistrationRequest.builder().firstName("Ann").lastName("Lee").email(" Ann@Example.com ").password("safe-password-123").build());
+        var result = service.register(registration().email(" Ann@Example.com ").idNumber(" 3000 0001 ").build());
 
         assertThat(result.getAccountId()).isEqualTo(42L);
         assertThat(result.getStatus()).isEqualTo("PENDING");
+        ArgumentCaptor<Person> saved = ArgumentCaptor.forClass(Person.class);
+        verify(people).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getEmail()).isEqualTo("ann@example.com");
+        assertThat(saved.getValue().getPhoneNumber()).isEqualTo("254712345678");
+        assertThat(saved.getValue().getGender()).isEqualTo("FEMALE");
+        assertThat(saved.getValue().getIdCountryCode()).isEqualTo("KE");
+        assertThat(saved.getValue().getIdType()).isEqualTo("NATIONAL_ID");
+        assertThat(saved.getValue().getIdNumber()).isEqualTo("30000001");
         verify(profiles).save(any(CustomerProfile.class));
         ArgumentCaptor<CustomerEmailVerification> code = ArgumentCaptor.forClass(CustomerEmailVerification.class);
         verify(verifications).save(code.capture());
@@ -80,12 +96,44 @@ class CustomerRegistrationServiceTest {
     }
 
     @Test
-    void refusesToClaimAnExistingPersonsIdentity() {
-        when(people.findFirstByEmailAndDeletedFalse("ann@example.com")).thenReturn(Optional.of(new Person()));
-        assertThatThrownBy(
-                () -> service.register(CustomerRegistrationRequest.builder().firstName("Ann").lastName("Lee").email("ann@example.com").password("safe-password-123").build()))
-                .isInstanceOf(ValidationException.class);
+    void refusesToClaimAnExistingPersonsEmailPhoneOrIdDocument() {
+        kenyaIsSupported();
+        Optional<Person> existing = Optional.of(new Person());
+
+        when(people.findFirstByIdCountryCodeAndIdTypeAndIdNumberAndDeletedFalse("KE", "NATIONAL_ID", "30000001")).thenReturn(existing);
+        assertRefusedWith("ID number is already registered");
+        when(people.findFirstByPhoneNumberAndDeletedFalse("254712345678")).thenReturn(existing);
+        assertRefusedWith("Phone number is already registered");
+        when(people.findFirstByEmailAndDeletedFalse("ann@example.com")).thenReturn(existing);
+        assertRefusedWith("Email is already registered");
+
+        verify(people, never()).saveAndFlush(any());
         verifyNoInteractions(communication);
+    }
+
+    @Test
+    void refusesAnUnsupportedCountryOrIdType() {
+        assertThatThrownBy(() -> service.register(registration().countryCode("ZZ").build()))
+                .isInstanceOf(ValidationException.class).hasMessageContaining("Choose a supported country");
+        kenyaIsSupported();
+        assertThatThrownBy(() -> service.register(registration().idType("LIBRARY_CARD").build()))
+                .isInstanceOf(ValidationException.class).hasMessageContaining("Choose a supported ID type");
+        verifyNoInteractions(people, communication);
+    }
+
+    private void assertRefusedWith(String message) {
+        assertThatThrownBy(() -> service.register(registration().build()))
+                .isInstanceOf(ValidationException.class).hasMessageContaining(message);
+    }
+
+    private void kenyaIsSupported() {
+        when(countries.findByCountryCodeAndDeletedFalse("KE")).thenReturn(Optional.of(mock(Country.class)));
+    }
+
+    private static CustomerRegistrationRequest.CustomerRegistrationRequestBuilder registration() {
+        return CustomerRegistrationRequest.builder().firstName("Ann").lastName("Lee").email("ann@example.com")
+                .phoneNumber("254712345678").gender(Gender.FEMALE).countryCode("KE").idType("NATIONAL_ID").idNumber("30000001")
+                .password("safe-password-123");
     }
 
     @Test

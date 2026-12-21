@@ -28,12 +28,6 @@ public class MerchantReferenceCodes {
     public static final String CONTACT = "CONTACT";
     public static final Set<String> RELATIONSHIPS = Set.of(DIRECTOR, BENEFICIAL_OWNER, SIGNATORY, CONTACT);
 
-    // Identity document types
-    public static final String NATIONAL_ID = "NATIONAL_ID";
-    public static final String PASSPORT = "PASSPORT";
-    public static final String ALIEN_ID = "ALIEN_ID";
-    public static final Set<String> ID_TYPES = Set.of(NATIONAL_ID, PASSPORT, ALIEN_ID);
-
     // KYB document types
     public static final String CERTIFICATE_OF_INCORPORATION = "CERTIFICATE_OF_INCORPORATION";
     public static final String CR12 = "CR12";
