@@ -26,6 +26,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,13 +34,18 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Creates a shared customer account and verifies its email address. Product enrollment and KYC
  * are separate workflows. Each write and its communication request share one transaction.
+ *
+ * <p>Registration always creates a new {@code CUSTOMER} account. Staff and merchant users enroll
+ * instead, which adds a customer profile to the account they already have.</p>
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class CustomerRegistrationService {
     private static final String CUSTOMER = "CUSTOMER";
     private static final int RESEND_COOLDOWN_MINUTES = 5;
     private static final int VERIFICATION_LIFETIME_HOURS = 24;
+    private static final String VERIFICATION_MESSAGE = "Your Stride verification code is: %s. It expires in %d hours.";
 
     private final PersonRepository personRepository;
     private final UserAccountRepository userAccountRepository;
@@ -65,8 +71,6 @@ public class CustomerRegistrationService {
 
         UserAccount account = new UserAccount();
         account.setUserType(CUSTOMER);
-        //TODO: doesnt this tie the recode to type customer only? what if the user is also a staff and later a merchant?
-        // or will this allow more than one row with same person id and username but different usertype?
         account.setPersonId(person.getId());
         account.setUsername(email);
         account.setPasswordHash(passwords.encode(request.getPassword()));
@@ -80,7 +84,7 @@ public class CustomerRegistrationService {
         profile.setRegisteredAt(now());
         customerProfileRepository.save(profile);
 
-        CustomerEmailVerification verification = new CustomerEmailVerification();// TODO: what is this class about?
+        CustomerEmailVerification verification = new CustomerEmailVerification();
         verification.setUserAccountId(account.getId());
         issueVerificationCode(verification, email);
         customerEmailVerificationRepository.save(verification);
@@ -112,17 +116,11 @@ public class CustomerRegistrationService {
     @Transactional
     public void resendVerification(String requestedEmail) {
         String email = TextNormaliser.lowerCaseOrNull(requestedEmail);
-        //TODO: this should return optional and not null, returning null is against clean code principles
-        UserAccount account = userAccountRepository.findByUsername(email).orElse(null);
-        if (account == null || !isPendingCustomer(account)) {
-            return;
-        }
-        //TODO: this should return optional and not null, returning null is against clean code principles
-        CustomerEmailVerification verification = customerEmailVerificationRepository.findByUserAccountId(account.getId()).orElse(null);
-        if (verification == null || verification.getConsumedAt() != null || !mayReissue(verification)) {
-            return;
-        }
-        issueVerificationCode(verification, email);
+        userAccountRepository.findByUsername(email)
+                .filter(CustomerRegistrationService::isPendingCustomer)
+                .flatMap(account -> customerEmailVerificationRepository.findByUserAccountId(account.getId()))
+                .filter(verification -> verification.getConsumedAt() == null && mayReissue(verification))
+                .ifPresent(verification -> issueVerificationCode(verification, email));
     }
 
     /** Redeems a one-time code and activates its pending customer account. */
@@ -134,7 +132,7 @@ public class CustomerRegistrationService {
             throw invalidVerificationCode();
         }
         UserAccount account = userAccountRepository.findById(verification.getUserAccountId())
-                .orElseThrow(CustomerRegistrationService::invalidVerificationCode);//TODO: this should be a different exception since the user is missing
+                .orElseThrow(() -> accountMissing(verification));
         if (!isPendingCustomer(account)) {
             throw invalidVerificationCode();
         }
@@ -160,13 +158,19 @@ public class CustomerRegistrationService {
         verification.setLastIssuedAt(issuedAt);
         verification.setUpdatedAt(DbTime.now(clock));
         verification.setExpiresAt(issuedAt.plusHours(VERIFICATION_LIFETIME_HOURS));
-        //TODO: Such message should be a final field or probably be put in a constants class.
         communication.requestEmail("customer-registration:" + verification.getUserAccountId() + ":" + UUID.randomUUID(), email,
-                "Your Stride verification code is: " + token + ". It expires in 24 hours.");
+                VERIFICATION_MESSAGE.formatted(token, VERIFICATION_LIFETIME_HOURS));
     }
 
     private LocalDateTime now() {
         return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+    }
+
+    /** The caller can't fix a missing account, so they get the usual refusal and the log says what is wrong. */
+    private static ValidationException accountMissing(CustomerEmailVerification verification) {
+        log.warn("[Customers][Verify] verification refers to a missing account: verificationId={}, accountId={}",
+                verification.getId(), verification.getUserAccountId());
+        return invalidVerificationCode();
     }
 
     private static ValidationException invalidVerificationCode() {

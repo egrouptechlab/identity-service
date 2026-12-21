@@ -105,6 +105,37 @@ class CustomerRegistrationServiceTest {
     }
 
     @Test
+    void aCodeWhoseAccountIsMissingIsRefusedLikeAnInvalidCode() {
+        CustomerEmailVerification code = new CustomerEmailVerification();
+        code.setUserAccountId(42L);
+        code.setExpiresAt(LocalDateTime.parse("2026-12-11T08:00:00"));
+        when(verifications.findByTokenHash(Sha256Hasher.hashSha256("code"))).thenReturn(Optional.of(code));
+        when(accounts.findById(42L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.verifyEmail("code")).isInstanceOf(ValidationException.class)
+                .hasMessageContaining("invalid or expired");
+        assertThat(code.getConsumedAt()).isNull();
+    }
+
+    @Test
+    void resendDoesNothingForAnUnknownEmailOrDuringTheCooldown() {
+        UserAccount account = new UserAccount();
+        account.setId(42L);
+        account.setUserType("CUSTOMER");
+        account.setStatus("PENDING");
+        CustomerEmailVerification code = new CustomerEmailVerification();
+        code.setLastIssuedAt(LocalDateTime.parse("2026-12-10T07:58:00"));
+        when(accounts.findByUsername("nobody@example.com")).thenReturn(Optional.empty());
+        when(accounts.findByUsername("ann@example.com")).thenReturn(Optional.of(account));
+        when(verifications.findByUserAccountId(42L)).thenReturn(Optional.of(code));
+
+        service.resendVerification("nobody@example.com");
+        service.resendVerification("ann@example.com");
+
+        verifyNoInteractions(communication);
+    }
+
+    @Test
     void existingMerchantUserEnrollsWithoutAnotherLoginOrPerson() {
         UserAccount account = new UserAccount();
         account.setId(42L);
