@@ -6,7 +6,7 @@ import lombok.Value;
 /**
  * The shape serialised into the {@code X-User-Grants} header: every role the session's principal
  * holds. {@code organisationId} is set only when the active merchant grants have one
- * unambiguous organisation; users with several merchants need a scoped introspection contract.
+ * unambiguous organisation; users with several merchants need a scoped validation contract.
  */
 @Value
 public class UserGrants {

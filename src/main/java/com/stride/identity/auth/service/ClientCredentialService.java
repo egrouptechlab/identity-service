@@ -3,7 +3,7 @@ package com.stride.identity.auth.service;
 import com.stride.identity.auth.config.AuthProperties;
 import com.stride.identity.auth.dto.ClientAccessTokenResponse;
 import com.stride.identity.auth.dto.ClientCredentialsRequest;
-import com.stride.identity.auth.model.IntrospectionSnapshot;
+import com.stride.identity.auth.model.SessionGrants;
 import com.stride.identity.auth.model.RoleGrant;
 import com.stride.identity.auth.model.UserGrants;
 import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
@@ -85,7 +85,7 @@ public class ClientCredentialService {
     }
 
     @Transactional(readOnly = true)
-    public IntrospectionSnapshot resolveGrants(long clientId) {
+    public SessionGrants resolveGrants(long clientId) {
         ApiClient client = apiClientRepository.findById(clientId)
                 .filter(this::isActive)
                 .orElseThrow(() -> new UnauthorizedException(UserMessages.SESSION_ENDED));
@@ -95,7 +95,7 @@ public class ClientCredentialService {
         if (grants.isEmpty()) {
             throw new UnauthorizedException(UserMessages.SESSION_ENDED);
         }
-        return new IntrospectionSnapshot(grants.stream()
+        return new SessionGrants(grants.stream()
                 .map(RoleGrant::getRole)
                 .collect(Collectors.toUnmodifiableSet()),
                 new UserGrants(client.getOrganisationId(), grants));

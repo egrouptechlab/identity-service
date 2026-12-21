@@ -195,7 +195,7 @@ Two different resolvers read the same underlying data (`ActiveRoleAssignments` �
 | Resolver | Used for | Reports |
 |---|---|---|
 | `RoleAssignmentAuthorityResolver` | `@PreAuthorize` on every `/merchants/**` and `/identity/**` route | permission **codes** (`psp.merchant.edit`, …) as Spring Security authorities |
-| `IntrospectionService` | `/identity/auth/validate` | role **codes** and role **grants** (`{role, organisation_id}`), for the caller to introspect itself |
+| `SessionGrantsResolver` | `/identity/auth/validate` | role **codes** and role **grants** (`{role, organisation_id}`), for the calling service to read from the headers |
 
 ```mermaid
 flowchart LR
@@ -204,9 +204,9 @@ flowchart LR
     RP --> P[permission]
     RA -. read by .-> ARA[ActiveRoleAssignments]
     ARA --> RAR[RoleAssignmentAuthorityResolver]
-    ARA --> IS[IntrospectionService]
+    ARA --> SGR[SessionGrantsResolver]
     RAR -->|permission codes| PA["@PreAuthorize check"]
-    IS -->|role codes + grants| VA["/identity/auth/validate response headers"]
+    SGR -->|role codes + grants| VA["/identity/auth/validate response headers"]
 ```
 
 The scoping rule is the same in both resolvers: a **global** role assignment
@@ -218,7 +218,7 @@ assignment scoped to merchant 12 never authorizes anything on merchant 99's rout
 the permission code is.
 
 API clients hold **no permissions** on these routes at all — `resolveAuthorityCodesForRequest`
-returns an empty set immediately when `session.isUser()` is false, and `IntrospectionService`
+returns an empty set immediately when `session.isUser()` is false, and `SessionGrantsResolver`
 returns the fixed `NOTHING_GRANTED` snapshot the same way. (API clients get their own roles for a
 different purpose — see [§7](#7-api-clients-onb-10).)
 
@@ -234,13 +234,13 @@ request to those services, and forwards the result as headers.
 sequenceDiagram
     participant Gateway as Reverse proxy / gateway
     participant TokenValidationController
-    participant IntrospectionService
+    participant SessionGrantsResolver
     participant SignedGrantsSigner
     participant Peer as Collection or Payout service
 
     Gateway->>TokenValidationController: POST /identity/auth/validate?audience=psp.collection<br/>(Bearer: caller's own session token)
-    TokenValidationController->>IntrospectionService: resolveGrants(session)
-    IntrospectionService-->>TokenValidationController: roles + role grants
+    TokenValidationController->>SessionGrantsResolver: resolveGrants(session)
+    SessionGrantsResolver-->>TokenValidationController: roles + role grants
     TokenValidationController->>SignedGrantsSigner: sign(session, "psp.collection", snapshot)
     alt audience not psp.collection or psp.payout
         SignedGrantsSigner-->>Gateway: 422 ValidationException

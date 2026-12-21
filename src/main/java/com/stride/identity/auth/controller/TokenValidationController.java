@@ -2,8 +2,8 @@ package com.stride.identity.auth.controller;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.stride.identity.auth.model.IntrospectionSnapshot;
-import com.stride.identity.auth.service.IntrospectionService;
+import com.stride.identity.auth.model.SessionGrants;
+import com.stride.identity.auth.service.SessionGrantsResolver;
 import com.stride.identity.auth.service.SignedGrantsSigner;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.util.IdentityHeaders;
@@ -26,7 +26,7 @@ public class TokenValidationController {
 
     private static final String ROLE_SEPARATOR = ",";
 
-    private final IntrospectionService introspectionService;
+    private final SessionGrantsResolver sessionGrantsResolver;
     private final ObjectMapper objectMapper;
     private final SignedGrantsSigner signedGrantsSigner;
 
@@ -37,12 +37,12 @@ public class TokenValidationController {
      */
     @PostMapping("/validate")
     public ResponseEntity<Void> validate(@AuthenticationPrincipal AccessSession session, @RequestParam String audience) throws JsonProcessingException {
-        IntrospectionSnapshot snapshot = introspectionService.resolveGrants(session);
-        String signedGrants = signedGrantsSigner.sign(session, audience, snapshot);
+        SessionGrants sessionGrants = sessionGrantsResolver.resolveGrants(session);
+        String signedGrants = signedGrantsSigner.sign(session, audience, sessionGrants);
         return ResponseEntity.ok()
                 .header(IdentityHeaders.USER_ID, String.valueOf(session.getPrincipalId()))
-                .header(IdentityHeaders.USER_ROLES, String.join(ROLE_SEPARATOR, snapshot.getRoles()))
-                .header(IdentityHeaders.USER_GRANTS, objectMapper.writeValueAsString(snapshot.getGrants()))
+                .header(IdentityHeaders.USER_ROLES, String.join(ROLE_SEPARATOR, sessionGrants.getRoles()))
+                .header(IdentityHeaders.USER_GRANTS, objectMapper.writeValueAsString(sessionGrants.getGrants()))
                 .header(IdentityHeaders.USER_GRANTS_SIGNED, signedGrants)
                 .build();
     }

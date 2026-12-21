@@ -26,7 +26,7 @@ reference notes below retain some historical design context.
 
 ```
 com.stride.identity
-├── auth/        authentication only: sign-in, sessions, lockout, password change, introspection,
+├── auth/        authentication only: sign-in, sessions, lockout, password change, token validation,
 │                signed grants (layered: config, controller, dto, model,
 │                repository, service)
 ├── merchant/    the onboarding features: capture, profile, list/board, KYB documents, checks and

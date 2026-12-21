@@ -59,7 +59,7 @@ the KYB maker/checker decision, audit logging, and more, each with a diagram —
 Everything is under `com.stride.identity`:
 
 ```text
-auth        Authentication only: sign-in, sessions, lockout, password change, introspection,
+auth        Authentication only: sign-in, sessions, lockout, password change, token validation,
             signed grants
 merchant    The onboarding features: capture, profile, list/board, KYB documents, checks and
             decision, merchant users, API clients

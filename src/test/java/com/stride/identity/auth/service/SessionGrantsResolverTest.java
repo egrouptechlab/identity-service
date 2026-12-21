@@ -9,7 +9,7 @@ import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.organisation.OrganisationUserRepository;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.organisation.OrganisationUser;
-import com.stride.identity.auth.model.IntrospectionSnapshot;
+import com.stride.identity.auth.model.SessionGrants;
 import com.stride.identity.auth.model.UserGrants;
 import com.stride.identity.platform.security.AccessSession;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,8 +26,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("IntrospectionService: role codes and grants for X-User-Roles / X-User-Grants")
-class IntrospectionServiceTest {
+@DisplayName("SessionGrantsResolver: role codes and grants for X-User-Roles / X-User-Grants")
+class SessionGrantsResolverTest {
 
     @Mock
     private RoleAssignmentRepository roleAssignmentRepository;
@@ -38,11 +38,11 @@ class IntrospectionServiceTest {
     @Mock
     private ClientCredentialService clientCredentials;
 
-    private IntrospectionService introspectionService;
+    private SessionGrantsResolver sessionGrantsResolver;
 
     @BeforeEach
     void setUp() {
-        introspectionService = new IntrospectionService(
+        sessionGrantsResolver = new SessionGrantsResolver(
                 new ActiveRoleAssignments(roleAssignmentRepository, userAccountRepository, organisationUserRepository,
                         org.mockito.Mockito.mock(com.stride.identity.platform.account.UserChannelAccessRepository.class)),
                 clientCredentials);
@@ -81,7 +81,7 @@ class IntrospectionServiceTest {
         when(roleAssignmentRepository.findActiveByUserAccountId(7L))
                 .thenReturn(List.of(assignmentFor(roleWith("ROLE_MERCHANT")), assignmentFor(roleWith("ROLE_ADMIN"))));
 
-        assertThat(introspectionService.resolveGrants(session).getRoles()).containsExactlyInAnyOrder("ROLE_MERCHANT", "ROLE_ADMIN");
+        assertThat(sessionGrantsResolver.resolveGrants(session).getRoles()).containsExactlyInAnyOrder("ROLE_MERCHANT", "ROLE_ADMIN");
     }
 
     @Test
@@ -97,19 +97,19 @@ class IntrospectionServiceTest {
         when(organisationUserRepository.findByOrganisationIdAndUserAccountIdAndDeletedFalse(81L, 7L))
                 .thenReturn(java.util.Optional.of(membership));
 
-        var snapshot = introspectionService.resolveGrants(userSession(7L));
+        var sessionGrants = sessionGrantsResolver.resolveGrants(userSession(7L));
 
-        assertThat(snapshot.getRoles()).containsExactly("FINANCE_TEAM");
-        assertThat(snapshot.getGrants().getRoleGrants()).containsExactly(
+        assertThat(sessionGrants.getRoles()).containsExactly("FINANCE_TEAM");
+        assertThat(sessionGrants.getGrants().getRoleGrants()).containsExactly(
                 new com.stride.identity.auth.model.RoleGrant("FINANCE_TEAM", null),
                 new com.stride.identity.auth.model.RoleGrant("FINANCE_TEAM", 81L));
     }
 
     @Test
     void rolesForAnApiClientComeFromCurrentClientAssignments() {
-        var snapshot = new IntrospectionSnapshot(java.util.Set.of("MERCHANT_MAKER"), new UserGrants(12L, List.of()));
-        when(clientCredentials.resolveGrants(1L)).thenReturn(snapshot);
-        assertThat(introspectionService.resolveGrants(apiClientSession(1L))).isEqualTo(snapshot);
+        var sessionGrants = new SessionGrants(java.util.Set.of("MERCHANT_MAKER"), new UserGrants(12L, List.of()));
+        when(clientCredentials.resolveGrants(1L)).thenReturn(sessionGrants);
+        assertThat(sessionGrantsResolver.resolveGrants(apiClientSession(1L))).isEqualTo(sessionGrants);
     }
 
     @Test
@@ -117,7 +117,7 @@ class IntrospectionServiceTest {
         var session = userSession(7L);
         when(roleAssignmentRepository.findActiveByUserAccountId(7L)).thenReturn(List.of());
 
-        var grants = introspectionService.resolveGrants(session).getGrants();
+        var grants = sessionGrantsResolver.resolveGrants(session).getGrants();
 
         assertThat(grants.getOrganisationId()).isNull();
         assertThat(grants.getRoleGrants()).isEmpty();
@@ -130,9 +130,9 @@ class IntrospectionServiceTest {
         account.setPasswordChangeRequired(true);
         when(userAccountRepository.findById(7L)).thenReturn(java.util.Optional.of(account));
 
-        var snapshot = introspectionService.resolveGrants(userSession(7L));
-        assertThat(snapshot.getRoles()).isEmpty();
-        assertThat(snapshot.getGrants().getRoleGrants()).isEmpty();
+        var sessionGrants = sessionGrantsResolver.resolveGrants(userSession(7L));
+        assertThat(sessionGrants.getRoles()).isEmpty();
+        assertThat(sessionGrants.getGrants().getRoleGrants()).isEmpty();
         org.mockito.Mockito.verifyNoInteractions(roleAssignmentRepository);
     }
 }

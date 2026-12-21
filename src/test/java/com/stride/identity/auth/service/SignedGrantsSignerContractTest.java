@@ -1,7 +1,7 @@
 package com.stride.identity.auth.service;
 
 import com.stride.identity.auth.config.SignedGrantsConfig;
-import com.stride.identity.auth.model.IntrospectionSnapshot;
+import com.stride.identity.auth.model.SessionGrants;
 import com.stride.identity.auth.model.RoleGrant;
 import com.stride.identity.auth.model.UserGrants;
 import com.stride.identity.platform.security.AccessSession;
@@ -31,10 +31,10 @@ class SignedGrantsSignerContractTest {
                 + "\n-----END PRIVATE KEY-----");
         var signer = new SignedGrantsSigner(config, Clock.systemUTC());
         var session = new AccessSession(AccessSession.PrincipalType.API_CLIENT, 9L, "family");
-        var snapshot = new IntrospectionSnapshot(Set.of("MERCHANT_MAKER"),
+        var sessionGrants = new SessionGrants(Set.of("MERCHANT_MAKER"),
                 new UserGrants(12L, List.of(new RoleGrant("MERCHANT_MAKER", 12L))));
 
-        String signed = signer.sign(session, "psp.collection", snapshot);
+        String signed = signer.sign(session, "psp.collection", sessionGrants);
         var decoded = NimbusJwtDecoder.withPublicKey((RSAPublicKey) keys.getPublic()).build().decode(signed);
 
         assertThat(decoded.getSubject()).isEqualTo("API_CLIENT:9");
@@ -44,7 +44,7 @@ class SignedGrantsSignerContractTest {
         assertThat(decoded.<Number>getClaim("grantSchemaVersion").intValue()).isEqualTo(2);
         assertThat(decoded.<List<Map<String, Object>>>getClaim("roleGrants"))
                 .containsExactly(Map.of("role", "MERCHANT_MAKER", "scope", "MERCHANT", "organisationId", 12L));
-        assertThatThrownBy(() -> signer.sign(session, "psp.payout.sandbox", snapshot))
+        assertThatThrownBy(() -> signer.sign(session, "psp.payout.sandbox", sessionGrants))
                 .isInstanceOf(ValidationException.class);
     }
 
@@ -59,12 +59,12 @@ class SignedGrantsSignerContractTest {
                 + "\n-----END PRIVATE KEY-----");
         var signer = new SignedGrantsSigner(config, Clock.systemUTC());
         var session = new AccessSession(AccessSession.PrincipalType.USER, 42L, "family");
-        var snapshot = new IntrospectionSnapshot(Set.of("FINANCE_TEAM"),
+        var sessionGrants = new SessionGrants(Set.of("FINANCE_TEAM"),
                 new UserGrants(null, List.of(new RoleGrant("FINANCE_TEAM", null),
                         new RoleGrant("FINANCE_TEAM", 81L),
                         new RoleGrant("FINANCE_TEAM", 82L))));
 
-        String signed = signer.sign(session, SignedGrantsSigner.AUDIENCE_FINANCE, snapshot);
+        String signed = signer.sign(session, SignedGrantsSigner.AUDIENCE_FINANCE, sessionGrants);
         var decoded = NimbusJwtDecoder.withPublicKey((RSAPublicKey) keys.getPublic()).build().decode(signed);
 
         assertThat(decoded.getSubject()).isEqualTo("USER:42");

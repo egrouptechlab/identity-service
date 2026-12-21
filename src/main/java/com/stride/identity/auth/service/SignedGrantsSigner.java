@@ -8,7 +8,7 @@ import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.stride.identity.auth.config.SignedGrantsConfig;
-import com.stride.identity.auth.model.IntrospectionSnapshot;
+import com.stride.identity.auth.model.SessionGrants;
 import com.stride.identity.auth.model.RoleGrant;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.exception.ServiceUnavailableException;
@@ -70,17 +70,17 @@ public class SignedGrantsSigner {
 
     /**
      * @param audience the peer that will receive the token: Collection, Payout or Finance
-     * @param snapshot the roles and grants already resolved for {@code session}
+     * @param sessionGrants the roles and grants already resolved for {@code session}
      * @return the signed JWT, ready for the {@code X-User-Grants-Signed} header
      * @throws ValidationException         422 for any other audience
      * @throws ServiceUnavailableException 503 when no signing key is configured
      */
-    public String sign(AccessSession session, String audience, IntrospectionSnapshot snapshot) {
+    public String sign(AccessSession session, String audience, SessionGrants sessionGrants) {
         requireAllowedAudience(audience);
         if (rsaSigner == null) {
             throw new ServiceUnavailableException("Signed grants private key is not configured.", null);
         }
-        SignedJWT jwt = new SignedJWT(HEADER, buildClaims(session, audience, snapshot));
+        SignedJWT jwt = new SignedJWT(HEADER, buildClaims(session, audience, sessionGrants));
         try {
             jwt.sign(rsaSigner);
         } catch (JOSEException e) {
@@ -96,7 +96,7 @@ public class SignedGrantsSigner {
         }
     }
 
-    private JWTClaimsSet buildClaims(AccessSession session, String audience, IntrospectionSnapshot snapshot) {
+    private JWTClaimsSet buildClaims(AccessSession session, String audience, SessionGrants sessionGrants) {
         Instant issuedAt = clock.instant();
         return new JWTClaimsSet.Builder()
                 .issuer(ISSUER)
@@ -106,10 +106,10 @@ public class SignedGrantsSigner {
                 .notBeforeTime(Date.from(issuedAt))
                 .expirationTime(Date.from(issuedAt.plus(TOKEN_LIFETIME)))
                 .jwtID(UUID.randomUUID().toString())
-                .claim(SignedGrantsClaims.ROLES, snapshot.getRoles().stream().sorted().toList())
+                .claim(SignedGrantsClaims.ROLES, sessionGrants.getRoles().stream().sorted().toList())
                 .claim(SignedGrantsClaims.GRANT_SCHEMA_VERSION, 2)
-                .claim(SignedGrantsClaims.ROLE_GRANTS, snapshot.getGrants().getRoleGrants().stream().map(SignedGrantsSigner::toPeerGrant).toList())
-                .claim(SignedGrantsClaims.ORGANISATION_ID, snapshot.getGrants().getOrganisationId())
+                .claim(SignedGrantsClaims.ROLE_GRANTS, sessionGrants.getGrants().getRoleGrants().stream().map(SignedGrantsSigner::toPeerGrant).toList())
+                .claim(SignedGrantsClaims.ORGANISATION_ID, sessionGrants.getGrants().getOrganisationId())
                 .build();
     }
 

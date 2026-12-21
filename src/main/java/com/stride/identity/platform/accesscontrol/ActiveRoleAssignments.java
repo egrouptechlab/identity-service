@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The role-assignment rules shared by request authorization ({@link RoleAssignmentAuthorityResolver})
- * and header introspection (the auth module's {@code IntrospectionService}), kept in one place so they can't drift:
+ * and the token validation headers (the auth module's {@code SessionGrantsResolver}), kept in one place so they can't drift:
  *
  * <ol>
  *     <li>a user whose account can't sign in, or who must change their password first, holds no roles;</li>

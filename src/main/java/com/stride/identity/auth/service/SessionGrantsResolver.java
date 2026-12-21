@@ -1,6 +1,6 @@
 package com.stride.identity.auth.service;
 
-import com.stride.identity.auth.model.IntrospectionSnapshot;
+import com.stride.identity.auth.model.SessionGrants;
 import com.stride.identity.auth.model.RoleGrant;
 import com.stride.identity.auth.model.UserGrants;
 import com.stride.identity.platform.accesscontrol.ActiveRoleAssignments;
@@ -25,7 +25,7 @@ import static java.util.stream.Collectors.toUnmodifiableSet;
  */
 @Service
 @RequiredArgsConstructor
-public class IntrospectionService {
+public class SessionGrantsResolver {
 
     private final ActiveRoleAssignments activeRoleAssignments;
     private final ClientCredentialService clientCredentials;
@@ -42,7 +42,7 @@ public class IntrospectionService {
     /**
      * Roles and grants from current assignments, scoped to the principal's merchant.
      */
-    public IntrospectionSnapshot resolveGrants(AccessSession session) {
+    public SessionGrants resolveGrants(AccessSession session) {
         if (!session.isUser()) {
             return clientCredentials.resolveGrants(session.getPrincipalId());
         }
@@ -51,7 +51,7 @@ public class IntrospectionService {
                 .map(assignment -> new RoleGrant(assignment.getRole().getCode(), assignment.getOrganisationId()))
                 .toList();
         Set<String> roleCodes = roleGrants.stream().map(RoleGrant::getRole).collect(toUnmodifiableSet());
-        return new IntrospectionSnapshot(roleCodes, new UserGrants(singleMerchantIdOrNull(roleGrants), roleGrants));
+        return new SessionGrants(roleCodes, new UserGrants(singleMerchantIdOrNull(roleGrants), roleGrants));
     }
 
     private List<RoleAssignment> liveAssignments(long userAccountId) {
