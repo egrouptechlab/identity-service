@@ -2,7 +2,6 @@ package com.stride.identity.shared.redis;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -20,14 +19,6 @@ public class RedisUtil {
     /** The value of a key whose presence is all that matters: a lock, a cooldown. */
     public static final String MARKER = "1";
 
-    private static final RedisScript<Long> INCREMENT_WITH_TTL = RedisScript.of(
-            "local count = redis.call('INCR', KEYS[1]) if count == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end return count",
-            Long.class);
-
-    private static final RedisScript<Long> DELETE_IF_EQUALS = RedisScript.of(
-            "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0",
-            Long.class);
-
     private final StringRedisTemplate redisTemplate;
 
     /** Returns the value at {@code key}, or {@code null} when the key is missing or expired. */
@@ -41,15 +32,23 @@ public class RedisUtil {
     }
 
     /**
-     * Atomically increments the counter at {@code key} and returns the new value. The time to live
-     * is applied only when this increment creates the key, so a fixed window is not pushed back by
-     * later increments.
+     * Increments the counter at {@code key} and returns the new value. The time to live is applied
+     * only when this increment creates the counter, so a fixed window is not pushed back by later
+     * increments.
      */
     public long increment(String key, Duration ttl) {
-        // One script, so a counter can never be left without a TTL (INCR then a failed EXPIRE
-        // would lock an account forever).
-        Long value = redisTemplate.execute(INCREMENT_WITH_TTL, List.of(key), String.valueOf(ttl.toMillis()));
-        return value == null ? 0L : value;
+        // Create the counter with its TTL first: INCR keeps it, so a failure in between cannot leave
+        // a counter that never expires (which would lock an account forever).
+        redisTemplate.opsForValue().setIfAbsent(key, "0", ttl);
+        Long value = redisTemplate.opsForValue().increment(key);
+        if (value == null) {
+            return 0L;
+        }
+        if (value == 1L) {
+            // The old counter may have expired between the two calls, and INCR then made one without a TTL.
+            redisTemplate.expire(key, ttl);
+        }
+        return value;
     }
 
     /** Deletes the given keys; missing keys are ignored. */
@@ -79,11 +78,14 @@ public class RedisUtil {
     }
 
     /**
-     * Deletes {@code key} only while it still holds {@code expectedValue}, in one atomic step: a
-     * get-then-delete could remove a lock another request took after this one's expired.
+     * Deletes {@code key} only while it still holds {@code expectedValue}, so a request whose lock
+     * expired does not release the one another request took after it. Not atomic: use it only where
+     * the lock is not the sole protection.
      */
     public void deleteIfEquals(String key, String expectedValue) {
-        redisTemplate.execute(DELETE_IF_EQUALS, List.of(key), expectedValue);
+        if (expectedValue.equals(get(key))) {
+            redisTemplate.delete(key);
+        }
     }
 
     /** Adds {@code member} to the set at {@code key} and sets the set's time to live to {@code ttl}. */
