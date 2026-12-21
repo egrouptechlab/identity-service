@@ -1,6 +1,6 @@
 package com.stride.identity.platform.person;
 
-import com.stride.identity.shared.util.TextValues;
+import com.stride.identity.shared.util.TextNormaliser;
 import org.springframework.stereotype.Component;
 
 /** Converts {@link NewPerson} details into a new {@code person} row. */
@@ -17,7 +17,7 @@ public class PersonMapper {
             String countryCode) {
         Person person = new Person();
         person.setFirstName(details.getFirstName().trim());
-        person.setMiddleName(TextValues.trimOrNull(details.getMiddleName()));
+        person.setMiddleName(TextNormaliser.trimOrNull(details.getMiddleName()));
         person.setLastName(details.getLastName().trim());
         person.setIdType(details.getIdType());
         person.setIdNumber(idNumber);

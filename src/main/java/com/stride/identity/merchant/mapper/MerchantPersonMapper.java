@@ -5,7 +5,7 @@ import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.platform.organisation.OrganisationPerson;
 import com.stride.identity.platform.person.NewPerson;
 import com.stride.identity.platform.person.Person;
-import com.stride.identity.shared.util.TextValues;
+import com.stride.identity.shared.util.TextNormaliser;
 import org.springframework.stereotype.Component;
 
 /**
@@ -34,7 +34,7 @@ public class MerchantPersonMapper {
         link.setOrganisationId(merchantId);
         link.setPerson(person);
         link.setRelationship(input.getRelationship());
-        link.setPositionTitle(TextValues.trimOrNull(input.getPositionTitle()));
+        link.setPositionTitle(TextNormaliser.trimOrNull(input.getPositionTitle()));
         return link;
     }
 

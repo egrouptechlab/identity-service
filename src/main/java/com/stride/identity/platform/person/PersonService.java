@@ -1,7 +1,7 @@
 package com.stride.identity.platform.person;
 
 import com.stride.identity.shared.exception.ValidationException;
-import com.stride.identity.shared.util.TextValues;
+import com.stride.identity.shared.util.TextNormaliser;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -26,9 +26,9 @@ public class PersonService {
      * @param countryCode the country the ID document was issued in
      */
     public Person findOrCreate(NewPerson input, String countryCode) {
-        String idNumber = TextValues.normaliseIdNumber(input.getIdNumber());
-        String phone = TextValues.trimOrNull(input.getPhoneNumber());
-        String email = TextValues.lowerCaseOrNull(input.getEmail());
+        String idNumber = TextNormaliser.normaliseIdNumber(input.getIdNumber());
+        String phone = TextNormaliser.trimOrNull(input.getPhoneNumber());
+        String email = TextNormaliser.lowerCaseOrNull(input.getEmail());
         return findByIdDocument(input.getIdType(), idNumber, countryCode)
                 .or(() -> findByPhone(phone))
                 .or(() -> findByEmail(email))
@@ -43,8 +43,8 @@ public class PersonService {
      * @throws ValidationException 422 on {@code phoneNumber} when the phone belongs to someone else
      */
     public Person findOrCreateAccountHolder(NewPerson input) {
-        String email = TextValues.lowerCaseOrNull(input.getEmail());
-        String phone = TextValues.trimOrNull(input.getPhoneNumber());
+        String email = TextNormaliser.lowerCaseOrNull(input.getEmail());
+        String phone = TextNormaliser.trimOrNull(input.getPhoneNumber());
         Optional<Person> byEmail = findByEmail(email);
         requirePhoneFree(phone, byEmail.map(Person::getId).orElse(null));
         return byEmail.orElseGet(() -> personRepository.saveAndFlush(personMapper.toNewPerson(input, null, phone, email, null)));
@@ -55,8 +55,8 @@ public class PersonService {
      * value that already belongs to another person.
      */
     public void changeContact(Person person, String newEmail, String newPhone) {
-        String email = TextValues.lowerCaseOrNull(newEmail);
-        String phone = TextValues.trimOrNull(newPhone);
+        String email = TextNormaliser.lowerCaseOrNull(newEmail);
+        String phone = TextNormaliser.trimOrNull(newPhone);
         if (email != null) {
             findByEmail(email).filter(owner -> !owner.getId().equals(person.getId())).ifPresent(owner -> {
                 throw ValidationException.duplicate("email", "Email belongs to another person.");

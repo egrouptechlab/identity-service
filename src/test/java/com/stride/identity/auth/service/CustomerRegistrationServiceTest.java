@@ -12,7 +12,7 @@ import com.stride.identity.platform.person.Person;
 import com.stride.identity.platform.person.PersonRepository;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.exception.ValidationException;
-import com.stride.identity.shared.util.Hashing;
+import com.stride.identity.shared.util.Sha256Hasher;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -96,7 +96,7 @@ class CustomerRegistrationServiceTest {
         UserAccount account = new UserAccount();
         account.setUserType("CUSTOMER");
         account.setStatus("PENDING");
-        when(verifications.findByTokenHash(Hashing.hashSha256("code"))).thenReturn(Optional.of(code));
+        when(verifications.findByTokenHash(Sha256Hasher.hashSha256("code"))).thenReturn(Optional.of(code));
         when(accounts.findById(42L)).thenReturn(Optional.of(account));
         service.verifyEmail("code");
         assertThat(account.getStatus()).isEqualTo("ACTIVE");

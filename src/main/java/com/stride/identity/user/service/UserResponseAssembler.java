@@ -15,7 +15,7 @@ import com.stride.identity.platform.audit.AuditLog;
 import com.stride.identity.platform.person.Person;
 import com.stride.identity.platform.person.PersonRepository;
 import com.stride.identity.shared.exception.NotFoundException;
-import com.stride.identity.shared.util.TextValues;
+import com.stride.identity.shared.util.ContactMasker;
 import com.stride.identity.user.dto.UserResponse;
 import java.util.Collection;
 import java.util.HashMap;
@@ -79,7 +79,7 @@ public class UserResponseAssembler {
                 .middleName(person.getMiddleName())
                 .lastName(person.getLastName())
                 .email(person.getEmail())
-                .phoneNumberMasked(TextValues.maskPhone(person.getPhoneNumber()))
+                .phoneNumberMasked(ContactMasker.maskPhone(person.getPhoneNumber()))
                 .status(account.getStatus())
                 .statusDescription(account.getStatusDescription())
                 .locked(accountLockoutReader.isLocked(account.getId()))

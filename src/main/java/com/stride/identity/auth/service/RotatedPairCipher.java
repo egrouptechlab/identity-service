@@ -1,6 +1,6 @@
 package com.stride.identity.auth.service;
 
-import com.stride.identity.shared.util.Hashing;
+import com.stride.identity.shared.util.Sha256Hasher;
 
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -54,7 +54,7 @@ class RotatedPairCipher {
     }
 
     private static SecretKeySpec key(String oldRefreshToken) {
-        byte[] key = HexFormat.of().parseHex(Hashing.hashSha256("rotated-pair:" + oldRefreshToken));
+        byte[] key = HexFormat.of().parseHex(Sha256Hasher.hashSha256("rotated-pair:" + oldRefreshToken));
         return new SecretKeySpec(key, "AES");
     }
 }

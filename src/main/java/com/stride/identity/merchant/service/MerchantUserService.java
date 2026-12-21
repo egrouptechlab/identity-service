@@ -46,7 +46,7 @@ import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.shared.util.DbTime;
 import com.stride.identity.shared.util.RandomTokens;
 import com.stride.identity.shared.util.RowVersions;
-import com.stride.identity.shared.util.TextValues;
+import com.stride.identity.shared.util.TextNormaliser;
 import com.stride.identity.shared.validation.ReasonValidator;
 import java.time.Clock;
 import java.util.Comparator;
@@ -159,7 +159,7 @@ public class MerchantUserService {
         }
         if (request.jobTitle() != null) {
             before.put(AuditFields.JOB_TITLE, link.getJobTitle());
-            link.setJobTitle(TextValues.trimOrNull(request.jobTitle()));
+            link.setJobTitle(TextNormaliser.trimOrNull(request.jobTitle()));
             after.put(AuditFields.JOB_TITLE, link.getJobTitle());
         }
         markUpdatedAndSave(link);

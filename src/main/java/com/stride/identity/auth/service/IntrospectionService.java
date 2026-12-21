@@ -1,18 +1,18 @@
 package com.stride.identity.auth.service;
 
-import com.stride.identity.platform.accesscontrol.ActiveRoleAssignments;
-import com.stride.identity.platform.accesscontrol.RoleAssignmentAuthorityResolver;
-
 import com.stride.identity.auth.model.IntrospectionSnapshot;
 import com.stride.identity.auth.model.RoleGrant;
 import com.stride.identity.auth.model.UserGrants;
+import com.stride.identity.platform.accesscontrol.ActiveRoleAssignments;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
+import com.stride.identity.platform.accesscontrol.RoleAssignmentAuthorityResolver;
 import com.stride.identity.platform.security.AccessSession;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
@@ -30,7 +30,18 @@ public class IntrospectionService {
     private final ActiveRoleAssignments activeRoleAssignments;
     private final ClientCredentialService clientCredentials;
 
-    /** Roles and grants from current assignments, scoped to the principal's merchant. */
+    /**
+     *
+     * The merchant id when every merchant grant is for the same merchant; {@code null} otherwise.
+     */
+    private static Long singleMerchantIdOrNull(List<RoleGrant> roleGrants) {
+        List<Long> merchantIds = roleGrants.stream().map(RoleGrant::getOrganisationId).filter(Objects::nonNull).distinct().toList();
+        return merchantIds.size() == 1 ? merchantIds.getFirst() : null;
+    }
+
+    /**
+     * Roles and grants from current assignments, scoped to the principal's merchant.
+     */
     public IntrospectionSnapshot resolveGrants(AccessSession session) {
         if (!session.isUser()) {
             return clientCredentials.resolveGrants(session.getPrincipalId());
@@ -48,11 +59,5 @@ public class IntrospectionService {
                 .filter(assignment -> assignment.isGlobal()
                         || activeRoleAssignments.isActiveMemberOf(assignment.getOrganisationId(), userAccountId))
                 .toList();
-    }
-
-    /** The merchant id when every merchant grant is for the same merchant; {@code null} otherwise. */
-    private static Long singleMerchantIdOrNull(List<RoleGrant> roleGrants) {
-        List<Long> merchantIds = roleGrants.stream().map(RoleGrant::getOrganisationId).filter(Objects::nonNull).distinct().toList();
-        return merchantIds.size() == 1 ? merchantIds.getFirst() : null;
     }
 }

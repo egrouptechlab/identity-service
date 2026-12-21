@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stride.identity.shared.exception.ServiceUnavailableException;
 import com.stride.identity.shared.redis.RedisKeys;
 import com.stride.identity.shared.redis.RedisUtil;
-import com.stride.identity.shared.util.Hashing;
+import com.stride.identity.shared.util.Sha256Hasher;
 import com.stride.identity.shared.util.UserMessages;
 import com.stride.identity.shared.web.ApiExceptionWriter;
 import jakarta.servlet.FilterChain;
@@ -86,7 +86,7 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
      * family has been revoked.
      */
     private Optional<AccessSession> lookUp(String token) {
-        String sessionJson = redis.get(RedisKeys.accessSession(Hashing.hashSha256(token)));
+        String sessionJson = redis.get(RedisKeys.accessSession(Sha256Hasher.hashSha256(token)));
         if (sessionJson == null || sessionJson.isEmpty()) {
             log.info("[AUTH][HeaderAuthFilter] access token rejected: not found or expired");
             return Optional.empty();

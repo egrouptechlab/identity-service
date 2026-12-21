@@ -12,7 +12,7 @@ import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.redis.RedisKeys;
 import com.stride.identity.shared.redis.RedisUtil;
 import com.stride.identity.platform.security.AccessSession;
-import com.stride.identity.shared.util.Hashing;
+import com.stride.identity.shared.util.Sha256Hasher;
 import com.stride.identity.shared.util.RandomTokens;
 import com.stride.identity.shared.util.UserMessages;
 import lombok.RequiredArgsConstructor;
@@ -75,7 +75,7 @@ public class SessionService {
         String familyId = UUID.randomUUID().toString();
         String accessToken = generateToken();
         redis.set(RedisKeys.sessionFamily(familyId), RedisUtil.MARKER, lifetime);
-        redis.set(RedisKeys.accessSession(Hashing.hashSha256(accessToken)),
+        redis.set(RedisKeys.accessSession(Sha256Hasher.hashSha256(accessToken)),
                 toJson(new AccessSession(AccessSession.PrincipalType.API_CLIENT, apiClientId, familyId)), lifetime);
         redis.addToSet(RedisKeys.clientFamilies(apiClientId), familyId, CLIENT_FAMILY_INDEX_TTL);
         return new ClientAccessTokenResponse(accessToken, expiresAt, "Bearer");
@@ -95,7 +95,7 @@ public class SessionService {
      *                               revoked or reused; Redis failures surface as 5xx
      */
     public TokenPairResponse refreshSession(String refreshToken) {
-        String refreshHash = Hashing.hashSha256(refreshToken);
+        String refreshHash = Sha256Hasher.hashSha256(refreshToken);
         // This request's own lock value, so it releases only its own lock.
         String lockOwner = UUID.randomUUID().toString();
 
@@ -120,7 +120,7 @@ public class SessionService {
      * longer is.
      */
     private TokenPairResponse requireLiveSuccessor(TokenPairResponse pair) {
-        if (redis.get(RedisKeys.refreshSession(Hashing.hashSha256(pair.getRefreshToken()))) == null) {
+        if (redis.get(RedisKeys.refreshSession(Sha256Hasher.hashSha256(pair.getRefreshToken()))) == null) {
             throw new UnauthorizedException(UserMessages.SESSION_ENDED);
         }
         return pair;
@@ -179,7 +179,7 @@ public class SessionService {
         }
         revokeFamily(current.getFamilyId());
 
-        String sessionJson = redis.get(RedisKeys.refreshSession(Hashing.hashSha256(refreshToken)));
+        String sessionJson = redis.get(RedisKeys.refreshSession(Sha256Hasher.hashSha256(refreshToken)));
         fromJson(sessionJson, RefreshSession.class)
                 .filter(session -> session.getUserAccountId() == current.getPrincipalId())
                 .ifPresent(session -> revokeFamily(session.getFamilyId()));
@@ -220,9 +220,9 @@ public class SessionService {
 
         String accessToken = generateToken();
         String refreshToken = generateToken();
-        String refreshHash = Hashing.hashSha256(refreshToken);
+        String refreshHash = Sha256Hasher.hashSha256(refreshToken);
 
-        redis.set(RedisKeys.accessSession(Hashing.hashSha256(accessToken)),
+        redis.set(RedisKeys.accessSession(Sha256Hasher.hashSha256(accessToken)),
                 toJson(new AccessSession(AccessSession.PrincipalType.USER, userAccountId, familyId)),
                 Duration.between(now, accessExpireAt));
         redis.set(RedisKeys.refreshSession(refreshHash), toJson(new RefreshSession(userAccountId, familyId, refreshExpireAt)), refreshTtl);

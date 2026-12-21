@@ -29,7 +29,7 @@ import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.shared.util.RandomTokens;
 import com.stride.identity.shared.util.DbTime;
 import com.stride.identity.shared.util.RowVersions;
-import com.stride.identity.shared.util.TextValues;
+import com.stride.identity.shared.util.TextNormaliser;
 import com.stride.identity.shared.validation.ReasonValidator;
 import com.stride.identity.user.dto.RoleCatalogueResponse;
 import com.stride.identity.user.dto.UserChannelAccessRequest;
@@ -239,7 +239,7 @@ public class UserService {
     }
 
     private String requireFreeUsername(String requested) {
-        String username = TextValues.lowerCaseOrNull(requested);
+        String username = TextNormaliser.lowerCaseOrNull(requested);
         if (userAccountRepository.findByUsername(username).isPresent()) {
             throw ValidationException.duplicate("username", "Username is already used.");
         }
@@ -291,7 +291,7 @@ public class UserService {
             changedFields.add("firstName");
         }
         if (request.getMiddleName() != null) {
-            person.setMiddleName(TextValues.trimOrNull(request.getMiddleName()));
+            person.setMiddleName(TextNormaliser.trimOrNull(request.getMiddleName()));
             changedFields.add("middleName");
         }
         if (request.getLastName() != null) {

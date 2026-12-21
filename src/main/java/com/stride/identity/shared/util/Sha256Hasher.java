@@ -6,10 +6,9 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import lombok.experimental.UtilityClass;
 
-//TODO: class name should be a descriptive noun
 /** Repeatable SHA-256 hashes for Redis lookup keys, so no caller-supplied value is stored as-is. */
 @UtilityClass
-public class Hashing {
+public class Sha256Hasher {
 
     /** Lower-case hex SHA-256 of the UTF-8 bytes of {@code value}. */
     public static String hashSha256(String value) {

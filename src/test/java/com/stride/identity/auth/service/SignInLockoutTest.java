@@ -5,7 +5,7 @@ import com.stride.identity.shared.exception.LockedException;
 import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.redis.RedisKeys;
 import com.stride.identity.shared.redis.RedisUtil;
-import com.stride.identity.shared.util.Hashing;
+import com.stride.identity.shared.util.Sha256Hasher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -73,7 +73,7 @@ class SignInLockoutTest {
 
     @Test
     void subjectForAKnownAccountKeysOnTheAccountIdNeverOnAUsername() {
-        assertThat(lockout.subjectForAccount(42L)).isEqualTo(Hashing.hashSha256("user:42"));
+        assertThat(lockout.subjectForAccount(42L)).isEqualTo(Sha256Hasher.hashSha256("user:42"));
         assertThat(lockout.subjectForAccount(42L)).isNotEqualTo(lockout.subjectForIdentifier("42"));
     }
 }

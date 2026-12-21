@@ -6,7 +6,7 @@ import com.stride.identity.shared.exception.LockedException;
 import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.redis.RedisKeys;
 import com.stride.identity.shared.redis.RedisUtil;
-import com.stride.identity.shared.util.Hashing;
+import com.stride.identity.shared.util.Sha256Hasher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -32,12 +32,12 @@ public class SignInLockout implements AccountLockoutReader {
      * {@code aDmIn} share one counter instead of each getting their own threshold.
      */
     public String subjectForAccount(long accountId) {
-        return Hashing.hashSha256("user:" + accountId);
+        return Sha256Hasher.hashSha256("user:" + accountId);
     }
 
     /** The lock/failure subject of an identifier with no known account, ignoring letter case. */
     public String subjectForIdentifier(String identifier) {
-        return Hashing.hashSha256("name:" + identifier.trim().toLowerCase(Locale.ROOT));
+        return Sha256Hasher.hashSha256("name:" + identifier.trim().toLowerCase(Locale.ROOT));
     }
 
     /** Throws {@link LockedException} while the subject's lock key exists. */

@@ -13,7 +13,7 @@ import com.stride.identity.merchant.model.MerchantUserRecord;
 import com.stride.identity.platform.person.NewPerson;
 import com.stride.identity.platform.person.Person;
 import com.stride.identity.platform.reference.StatusCodes;
-import com.stride.identity.shared.util.TextValues;
+import com.stride.identity.shared.util.TextNormaliser;
 import java.time.Instant;
 import org.springframework.stereotype.Component;
 
@@ -57,7 +57,7 @@ public class MerchantUserMapper {
         OrganisationUser link = new OrganisationUser();
         link.setOrganisationId(merchantId);
         link.setUserAccountId(userAccountId);
-        link.setJobTitle(TextValues.trimOrNull(jobTitle));
+        link.setJobTitle(TextNormaliser.trimOrNull(jobTitle));
         link.setStatus(StatusCodes.ACTIVE);
         link.setCreatedAt(now);
         link.setUpdatedAt(now);

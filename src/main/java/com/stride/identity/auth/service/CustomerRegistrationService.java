@@ -17,10 +17,10 @@ import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.shared.util.DbTime;
-import com.stride.identity.shared.util.Hashing;
+import com.stride.identity.shared.util.Sha256Hasher;
 import com.stride.identity.shared.util.RandomTokens;
 import com.stride.identity.shared.util.RowVersions;
-import com.stride.identity.shared.util.TextValues;
+import com.stride.identity.shared.util.TextNormaliser;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -52,7 +52,7 @@ public class CustomerRegistrationService {
     /** Registers a new person and pending account, then queues one verification email. */
     @Transactional
     public CustomerRegistrationResponse register(CustomerRegistrationRequest request) {
-        String email = TextValues.lowerCaseOrNull(request.getEmail());
+        String email = TextNormaliser.lowerCaseOrNull(request.getEmail());
         // An unverified caller must never claim a merchant or operator's existing person record.
         if (userAccountRepository.findByUsername(email).isPresent() || personRepository.findFirstByEmailAndDeletedFalse(email).isPresent()) {
             throw ValidationException.duplicate("email", "Email is already registered.");
@@ -111,7 +111,7 @@ public class CustomerRegistrationService {
      */
     @Transactional
     public void resendVerification(String requestedEmail) {
-        String email = TextValues.lowerCaseOrNull(requestedEmail);
+        String email = TextNormaliser.lowerCaseOrNull(requestedEmail);
         //TODO: this should return optional and not null, returning null is against clean code principles
         UserAccount account = userAccountRepository.findByUsername(email).orElse(null);
         if (account == null || !isPendingCustomer(account)) {
@@ -128,7 +128,7 @@ public class CustomerRegistrationService {
     /** Redeems a one-time code and activates its pending customer account. */
     @Transactional
     public void verifyEmail(String token) {
-        CustomerEmailVerification verification = customerEmailVerificationRepository.findByTokenHash(Hashing.hashSha256(token))
+        CustomerEmailVerification verification = customerEmailVerificationRepository.findByTokenHash(Sha256Hasher.hashSha256(token))
                 .orElseThrow(CustomerRegistrationService::invalidVerificationCode);
         if (verification.getConsumedAt() != null || !verification.getExpiresAt().isAfter(now())) {
             throw invalidVerificationCode();
@@ -156,7 +156,7 @@ public class CustomerRegistrationService {
     private void issueVerificationCode(CustomerEmailVerification verification, String email) {
         LocalDateTime issuedAt = now();
         String token = RandomTokens.urlSafe(32);
-        verification.setTokenHash(Hashing.hashSha256(token));
+        verification.setTokenHash(Sha256Hasher.hashSha256(token));
         verification.setLastIssuedAt(issuedAt);
         verification.setUpdatedAt(DbTime.now(clock));
         verification.setExpiresAt(issuedAt.plusHours(VERIFICATION_LIFETIME_HOURS));

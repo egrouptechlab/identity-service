@@ -17,7 +17,7 @@ import com.stride.identity.shared.exception.ErrorCode;
 import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.platform.reference.Country;
 import com.stride.identity.shared.util.DbTime;
-import com.stride.identity.shared.util.TextValues;
+import com.stride.identity.shared.util.TextNormaliser;
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -153,7 +153,7 @@ public class MerchantUpdateService {
         if (email != null && !EMAIL_PATTERN.matcher(email).matches()) {
             throw ValidationException.field(EMAIL, "Enter a valid email.");
         }
-        merchant.setEmail(TextValues.lowerCaseOrNull(email));
+        merchant.setEmail(TextNormaliser.lowerCaseOrNull(email));
     }
 
     private void setPhoneNumber(Organisation merchant, String value) {

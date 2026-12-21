@@ -12,7 +12,7 @@ import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.redis.RedisKeys;
 import com.stride.identity.shared.redis.RedisUtil;
 import com.stride.identity.platform.security.AccessSession;
-import com.stride.identity.shared.util.Hashing;
+import com.stride.identity.shared.util.Sha256Hasher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -87,7 +87,7 @@ class SessionServiceTest {
     void clientSessionHasNoRefreshTokenAndCanBeRevokedByClientId() {
         var token = sessionService.openClientSession(9L, Duration.ofMinutes(5));
         assertThat(token.getTokenType()).isEqualTo("Bearer");
-        verify(redis).set(eq(RedisKeys.accessSession(Hashing.hashSha256(token.getAccessToken()))), any(), eq(Duration.ofMinutes(5)));
+        verify(redis).set(eq(RedisKeys.accessSession(Sha256Hasher.hashSha256(token.getAccessToken()))), any(), eq(Duration.ofMinutes(5)));
         verify(redis).addToSet(eq(RedisKeys.clientFamilies(9L)), any(), eq(Duration.ofDays(1)));
         verify(redis, never()).set(startsWith("central-auth:refresh:"), any(), any());
 
@@ -201,21 +201,21 @@ class SessionServiceTest {
 
     /** Makes {@code redis.getAndDelete} on the refresh token's hash return a live, unexpired session. */
     private void stubRefreshSessionLookup(String refreshToken, long userAccountId, String familyId) {
-        String hash = Hashing.hashSha256(refreshToken);
+        String hash = Sha256Hasher.hashSha256(refreshToken);
         RefreshSession session = new RefreshSession(userAccountId, familyId, NOW.plus(Duration.ofDays(6)));
         when(redis.getAndDelete(RedisKeys.refreshSession(hash))).thenReturn(toJson(session));
     }
 
     /** Makes the old token's rotated-pair lookup return the already-issued successor, still live. */
     private void stubRotatedPairLookup(String oldRefreshToken, TokenPairResponse rotatedPair) {
-        String oldHash = Hashing.hashSha256(oldRefreshToken);
+        String oldHash = Sha256Hasher.hashSha256(oldRefreshToken);
         when(redis.get(RedisKeys.rotatedRefresh(oldHash))).thenReturn(RotatedPairCipher.seal(oldRefreshToken, toJson(rotatedPair)));
-        when(redis.get(RedisKeys.refreshSession(Hashing.hashSha256(rotatedPair.getRefreshToken())))).thenReturn("{}");
+        when(redis.get(RedisKeys.refreshSession(Sha256Hasher.hashSha256(rotatedPair.getRefreshToken())))).thenReturn("{}");
     }
 
     /** Makes the refresh token look already spent (its successor no longer live), owned by {@code userAccountId}. */
     private void stubSpentRefreshToken(String refreshToken, long userAccountId) {
-        String hash = Hashing.hashSha256(refreshToken);
+        String hash = Sha256Hasher.hashSha256(refreshToken);
         // lenient: the code under test also calls redis.get for the (unrelated, unstubbed)
         // rotated-pair key first, which strict stubbing would otherwise flag as a mismatch.
         lenient().when(redis.get(RedisKeys.spentRefresh(hash))).thenReturn(String.valueOf(userAccountId));

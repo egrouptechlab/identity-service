@@ -11,8 +11,8 @@ import com.stride.identity.shared.exception.RateLimitedException;
 import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.redis.RedisKeys;
 import com.stride.identity.shared.redis.RedisUtil;
-import com.stride.identity.shared.util.Hashing;
-import com.stride.identity.shared.util.TextValues;
+import com.stride.identity.shared.util.Sha256Hasher;
+import com.stride.identity.shared.util.ContactMasker;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.UUID;
@@ -61,8 +61,8 @@ public class SignInChallengeService {
         log.info("[AUTH][Login] challenge opened: userId={}", account.getId());
         return LoginChallengeResponse.builder()
                 .challengeId(challengeId)
-                .maskedPhone(TextValues.maskPhone(person.getPhoneNumber()))
-                .maskedEmail(TextValues.maskEmail(person.getEmail()))
+                .maskedPhone(ContactMasker.maskPhone(person.getPhoneNumber()))
+                .maskedEmail(ContactMasker.maskEmail(person.getEmail()))
                 .build();
     }
 
@@ -136,7 +136,7 @@ public class SignInChallengeService {
     }
 
     private static String codeHash(String challengeId, String code) {
-        return Hashing.hashSha256(challengeId + SEPARATOR + code);
+        return Sha256Hasher.hashSha256(challengeId + SEPARATOR + code);
     }
 
     private static boolean hashesMatch(String first, String second) {

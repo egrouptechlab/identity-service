@@ -20,7 +20,7 @@ import com.stride.identity.shared.exception.RateLimitedException;
 import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.redis.RedisKeys;
 import com.stride.identity.shared.redis.RedisUtil;
-import com.stride.identity.shared.util.Hashing;
+import com.stride.identity.shared.util.Sha256Hasher;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -38,7 +38,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 class SignInChallengeServiceTest {
 
     private static final String CHALLENGE = "11111111-1111-1111-1111-111111111111";
-    private static final String CODE_HASH = Hashing.hashSha256(CHALLENGE + ":123456");
+    private static final String CODE_HASH = Sha256Hasher.hashSha256(CHALLENGE + ":123456");
 
     @Mock
     private UserAccountRepository users;
@@ -68,7 +68,7 @@ class SignInChallengeServiceTest {
         assertThat(result.getMaskedEmail()).isEqualTo("am*****@stride.example");
         String challengeId = result.getChallengeId();
         verify(redis).set(RedisKeys.challenge(challengeId), "7", properties.getChallengeTtl());
-        verify(redis).set(RedisKeys.challengeCode(challengeId), Hashing.hashSha256(challengeId + ":123456"),
+        verify(redis).set(RedisKeys.challengeCode(challengeId), Sha256Hasher.hashSha256(challengeId + ":123456"),
                 properties.getChallengeTtl());
     }
 
@@ -120,7 +120,7 @@ class SignInChallengeServiceTest {
 
     @Test
     void aCodeIssuedForAnotherChallengeDoesNotWork() {
-        openChallenge(Hashing.hashSha256("other-challenge:123456"));
+        openChallenge(Sha256Hasher.hashSha256("other-challenge:123456"));
         when(redis.increment(eq(RedisKeys.challengeWrongCount(CHALLENGE)), any())).thenReturn(1L);
 
         assertThatThrownBy(() -> service.verify(CHALLENGE, "123456")).isInstanceOf(UnauthorizedException.class);

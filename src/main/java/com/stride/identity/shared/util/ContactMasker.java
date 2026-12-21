@@ -1,27 +1,10 @@
 package com.stride.identity.shared.util;
 
-import java.util.Locale;
 import lombok.experimental.UtilityClass;
 
-//TODO: this class need a better descriptive noun name that is understandable
-/** Null-safe helpers for cleaning text that arrives in a request. */
+/** Hides most of a phone number or email, for responses and messages that must not show it in full. */
 @UtilityClass
-public class TextValues {
-
-    /** {@code value} without surrounding spaces, or {@code null} when it is {@code null}. */
-    public static String trimOrNull(String value) {
-        return value == null ? null : value.trim();
-    }
-
-    /** {@code value} trimmed and in lower case, or {@code null}. Used for emails. */
-    public static String lowerCaseOrNull(String value) {
-        return value == null ? null : value.trim().toLowerCase(Locale.ROOT);
-    }
-
-    /** An ID number with every space removed and in upper case, or {@code null}. */
-    public static String normaliseIdNumber(String value) {
-        return value == null ? null : value.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
-    }
+public class ContactMasker {
 
     /** A phone number with all but its last four digits starred, or {@code null}. */
     public static String maskPhone(String phone) {

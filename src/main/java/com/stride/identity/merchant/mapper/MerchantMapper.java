@@ -15,7 +15,7 @@ import com.stride.identity.platform.organisation.OrganisationProduct;
 import com.stride.identity.platform.reference.Country;
 import com.stride.identity.platform.reference.Product;
 import com.stride.identity.platform.reference.StatusCodes;
-import com.stride.identity.shared.util.TextValues;
+import com.stride.identity.shared.util.TextNormaliser;
 import java.time.Instant;
 import org.springframework.stereotype.Component;
 
@@ -34,10 +34,10 @@ public class MerchantMapper {
         merchant.setTradingName(request.getTradingName().trim());
         merchant.setOrganisationType(request.getOrganisationType());
         merchant.setRegistrationNumber(request.getRegistrationNumber().trim());
-        merchant.setTaxNumber(TextValues.trimOrNull(request.getTaxNumber()));
-        merchant.setEmail(TextValues.lowerCaseOrNull(request.getEmail()));
-        merchant.setPhoneNumber(TextValues.trimOrNull(request.getPhoneNumber()));
-        merchant.setWebsite(TextValues.trimOrNull(request.getWebsite()));
+        merchant.setTaxNumber(TextNormaliser.trimOrNull(request.getTaxNumber()));
+        merchant.setEmail(TextNormaliser.lowerCaseOrNull(request.getEmail()));
+        merchant.setPhoneNumber(TextNormaliser.trimOrNull(request.getPhoneNumber()));
+        merchant.setWebsite(TextNormaliser.trimOrNull(request.getWebsite()));
         merchant.setCountry(country);
         merchant.setStatus(StatusCodes.PENDING);
         merchant.setCreatedAt(now);
