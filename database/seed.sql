@@ -385,6 +385,18 @@ BEGIN TRY
     WHERE NOT EXISTS (SELECT 1 FROM dbo.organisation_product op
                       WHERE op.organisation_id = o.id AND op.product_id = p.id);
 
+    -- Who captured each merchant. A KYB decision needs this row for its maker-checker rule; onboarding can't
+    -- approve KYB, so any approver may decide a seeded merchant.
+    INSERT INTO dbo.audit_log (user_account_id, organisation_id, action, entity_type, entity_id, new_values, created_at)
+    SELECT a.id, o.id, N'MERCHANT_CREATED', N'organisation', o.id,
+           CONCAT(N'{"id":', o.id, N',"status":"PENDING"}'), o.created_at
+    FROM @merchant m
+    JOIN dbo.country c ON c.country_code = m.country_code
+    JOIN dbo.organisation o ON o.country_id = c.id AND o.registration_number = m.registration_number
+    JOIN dbo.user_account a ON a.username = N'onboarding'
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.audit_log l
+                      WHERE l.entity_type = N'organisation' AND l.entity_id = o.id AND l.action = N'MERCHANT_CREATED');
+
     DECLARE @director TABLE (registration_number nvarchar(40) PRIMARY KEY, country_code nchar(2),
                              first_name nvarchar(80), last_name nvarchar(80), email nvarchar(254),
                              phone_number nvarchar(15), id_type nvarchar(30), id_number nvarchar(30));
