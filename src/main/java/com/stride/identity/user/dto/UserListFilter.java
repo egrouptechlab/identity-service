@@ -1,4 +1,4 @@
-package com.stride.identity.user;
+package com.stride.identity.user.dto;
 
 import com.stride.identity.shared.dto.ListFilter;
 import lombok.Getter;

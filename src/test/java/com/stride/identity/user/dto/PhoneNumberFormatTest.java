@@ -1,4 +1,4 @@
-package com.stride.identity.user;
+package com.stride.identity.user.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

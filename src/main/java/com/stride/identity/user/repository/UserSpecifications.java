@@ -1,8 +1,9 @@
-package com.stride.identity.user;
+package com.stride.identity.user.repository;
 
 import com.stride.identity.platform.account.AccountCodes;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.shared.dto.ListFilter;
+import com.stride.identity.user.dto.UserListFilter;
 import jakarta.persistence.criteria.Predicate;
 import lombok.experimental.UtilityClass;
 import org.springframework.data.jpa.domain.Specification;

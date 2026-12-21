@@ -1,10 +1,19 @@
-package com.stride.identity.user;
+package com.stride.identity.user.controller;
 
 import com.stride.identity.platform.accesscontrol.Permissions;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.dto.ApiResponse;
 import com.stride.identity.shared.dto.PagedResponse;
 import com.stride.identity.shared.web.ApiResponses;
+import com.stride.identity.user.dto.UserChannelAccessRequest;
+import com.stride.identity.user.dto.UserCreateRequest;
+import com.stride.identity.user.dto.UserCredentialsResetRequest;
+import com.stride.identity.user.dto.UserListFilter;
+import com.stride.identity.user.dto.UserResponse;
+import com.stride.identity.user.dto.UserRoleRequest;
+import com.stride.identity.user.dto.UserStatusRequest;
+import com.stride.identity.user.dto.UserUpdateRequest;
+import com.stride.identity.user.service.UserService;
 import jakarta.validation.Valid;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;

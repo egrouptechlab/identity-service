@@ -1,4 +1,4 @@
-package com.stride.identity.user;
+package com.stride.identity.user.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -39,6 +39,13 @@ import com.stride.identity.shared.dto.StatusCount;
 import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.exception.ValidationException;
+import com.stride.identity.user.dto.UserChannelAccessRequest;
+import com.stride.identity.user.dto.UserCreateRequest;
+import com.stride.identity.user.dto.UserCredentialsResetRequest;
+import com.stride.identity.user.dto.UserListFilter;
+import com.stride.identity.user.dto.UserResponse;
+import com.stride.identity.user.dto.UserStatusRequest;
+import com.stride.identity.user.dto.UserUpdateRequest;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;

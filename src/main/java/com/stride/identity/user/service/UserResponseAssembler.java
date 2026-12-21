@@ -1,4 +1,4 @@
-package com.stride.identity.user;
+package com.stride.identity.user.service;
 
 import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
@@ -16,6 +16,7 @@ import com.stride.identity.platform.person.Person;
 import com.stride.identity.platform.person.PersonRepository;
 import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.util.TextValues;
+import com.stride.identity.user.dto.UserResponse;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;

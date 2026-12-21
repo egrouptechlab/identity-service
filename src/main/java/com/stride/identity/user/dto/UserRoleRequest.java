@@ -1,4 +1,4 @@
-package com.stride.identity.user;
+package com.stride.identity.user.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.Builder;

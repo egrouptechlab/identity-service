@@ -1,4 +1,4 @@
-package com.stride.identity.user;
+package com.stride.identity.user.service;
 
 import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
@@ -31,6 +31,15 @@ import com.stride.identity.shared.util.DbTime;
 import com.stride.identity.shared.util.RowVersions;
 import com.stride.identity.shared.util.TextValues;
 import com.stride.identity.shared.validation.ReasonValidator;
+import com.stride.identity.user.dto.RoleCatalogueResponse;
+import com.stride.identity.user.dto.UserChannelAccessRequest;
+import com.stride.identity.user.dto.UserCreateRequest;
+import com.stride.identity.user.dto.UserCredentialsResetRequest;
+import com.stride.identity.user.dto.UserListFilter;
+import com.stride.identity.user.dto.UserResponse;
+import com.stride.identity.user.dto.UserStatusRequest;
+import com.stride.identity.user.dto.UserUpdateRequest;
+import com.stride.identity.user.repository.UserSpecifications;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
