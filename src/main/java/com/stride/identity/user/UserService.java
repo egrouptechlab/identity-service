@@ -80,8 +80,10 @@ public class UserService {
     @Transactional(readOnly = true)
     public PagedResponse<UserResponse> list(UserListFilter filter) {
         filter.validate();
-        Page<UserAccount> page = userAccountRepository.findAll(UserSpecifications.backOfficeUsersMatching(filter), filter.pageable(Sort.by("updatedAt").descending()));
-        return PagedResponse.of(userResponseAssembler.toResponses(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(),
+        Page<UserAccount> page = userAccountRepository.findAll(UserSpecifications.backOfficeUsersMatching(filter),
+                filter.pageable(Sort.by("updatedAt").descending()));
+        return PagedResponse.of(userResponseAssembler.toResponses(page.getContent()), filter.getPage(),
+                filter.getPageSize(), page.getTotalElements(),
                 StatusCount.toTotals(userAccountRepository.countByStatus(AccountCodes.BACK_OFFICE_USER_TYPE)));
     }
 
@@ -120,11 +122,12 @@ public class UserService {
             throw ValidationException.duplicate("email", "This person already has a back-office account.");
         }
         String password = RandomTokens.password(TEMPORARY_PASSWORD_LENGTH);
-        UserAccount account = userAccountRepository.saveAndFlush(newAccount(person.getId(), username, passwords.encode(password)));
+        UserAccount account = userAccountRepository.saveAndFlush(
+                newAccount(person.getId(), username, passwords.encode(password)));
         communication.requestEmail("staff-credentials:" + account.getId(), person.getEmail(),
                 "Your Stride username is " + username + " and your initial password is " + password
                         + ". Change it when you first sign in.");
-        record(AuditAction.STAFF_CREATED, account.getId(), actor,
+        recordAudit(AuditAction.STAFF_CREATED, account.getId(), actor,
                 Map.of("username", username, "status", account.getStatus()));
         log.info("[Users][Create] account created: accountId={}, actorId={}", account.getId(), actor.getPrincipalId());
         return userResponseAssembler.toResponse(account);
@@ -158,9 +161,10 @@ public class UserService {
         if (request.getPhoneNumber() != null) changed.add("phoneNumber");
         person.setUpdatedAt(DbTime.now(clock));
         personRepository.save(person);
-        touch(account);
-        record(AuditAction.STAFF_UPDATED, id, actor, Map.of("changedFields", changed));
-        log.info("[Users][Update] profile updated: accountId={}, fields={}, actorId={}", id, changed, actor.getPrincipalId());
+        saveWithNewUpdatedAt(account);
+        recordAudit(AuditAction.STAFF_UPDATED, id, actor, Map.of("changedFields", changed));
+        log.info("[Users][Update] profile updated: accountId={}, fields={}, actorId={}",
+                id, changed, actor.getPrincipalId());
         return userResponseAssembler.toResponse(account);
     }
 
@@ -176,10 +180,12 @@ public class UserService {
         String previous = account.getStatus();
         account.setStatus(request.getStatus());
         account.setStatusDescription(reason);
-        touch(account);
+        saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
-        record(AuditAction.STAFF_STATUS_CHANGED, id, actor, Map.of("status", previous), Map.of("status", account.getStatus(), "reason", reason));
-        log.info("[Users][Status] status changed: accountId={}, status={}, actorId={}", id, account.getStatus(), actor.getPrincipalId());
+        recordAudit(AuditAction.STAFF_STATUS_CHANGED, id, actor, Map.of("status", previous),
+                Map.of("status", account.getStatus(), "reason", reason));
+        log.info("[Users][Status] status changed: accountId={}, status={}, actorId={}",
+                id, account.getStatus(), actor.getPrincipalId());
         return userResponseAssembler.toResponse(account);
     }
 
@@ -195,9 +201,9 @@ public class UserService {
         assignment.setUserAccountId(id);
         assignment.setRole(role);
         roleAssignmentRepository.save(assignment);
-        touch(account);
+        saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
-        record(AuditAction.STAFF_ROLE_ASSIGNED, id, actor, Map.of("roleCode", code));
+        recordAudit(AuditAction.STAFF_ROLE_ASSIGNED, id, actor, Map.of("roleCode", code));
         log.info("[Users][Roles] role assigned: accountId={}, role={}, actorId={}", id, code, actor.getPrincipalId());
         return userResponseAssembler.toResponse(account);
     }
@@ -210,14 +216,17 @@ public class UserService {
                 .findFirst().orElseThrow(() -> new NotFoundException("Role assignment not found."));
         assignment.setDeleted(true);
         assignment.setUpdatedAt(DbTime.now(clock));
-        touch(account);
+        saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
-        record(AuditAction.STAFF_ROLE_REMOVED, id, actor, Map.of("roleCode", code));
+        recordAudit(AuditAction.STAFF_ROLE_REMOVED, id, actor, Map.of("roleCode", code));
         log.info("[Users][Roles] role removed: accountId={}, role={}, actorId={}", id, code, actor.getPrincipalId());
         return userResponseAssembler.toResponse(account);
     }
 
-    /** Sets the user's back-office channel to {@code ACTIVE} or {@code BLOCKED}; a blocked user's roles grant nothing. */
+    /**
+     * Sets the user's back-office channel to {@code ACTIVE} or {@code BLOCKED}.
+     * A blocked user's roles grant nothing.
+     */
     @Transactional
     public UserResponse setChannelAccess(long id, UserChannelAccessRequest request, AccessSession actor) {
         UserAccount account = requireUser(id);
@@ -229,7 +238,8 @@ public class UserService {
             throw ValidationException.field("status", "Use ACTIVE or BLOCKED.");
         }
         String reason = ReasonValidator.requireReason("reason", request.getReason());
-        UserChannelAccess access = userChannelAccessRepository.findByUserAccountIdAndChannel(id, AccountCodes.BACK_OFFICE_CHANNEL)
+        UserChannelAccess access = userChannelAccessRepository
+                .findByUserAccountIdAndChannel(id, AccountCodes.BACK_OFFICE_CHANNEL)
                 .orElseGet(UserChannelAccess::new);
         access.setUserAccountId(id);
         access.setChannel(AccountCodes.BACK_OFFICE_CHANNEL);
@@ -237,9 +247,9 @@ public class UserService {
         access.setStatusDescription(reason);
         access.setUpdatedAt(DbTime.now(clock));
         userChannelAccessRepository.save(access);
-        touch(account);
+        saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
-        record(AuditAction.STAFF_CHANNEL_CHANGED, id, actor,
+        recordAudit(AuditAction.STAFF_CHANNEL_CHANGED, id, actor,
                 Map.of("channel", AccountCodes.BACK_OFFICE_CHANNEL, "status", request.getStatus(), "reason", reason));
         log.info("[Users][Channel] channel access changed: accountId={}, channel={}, status={}, actorId={}",
                 id, AccountCodes.BACK_OFFICE_CHANNEL, request.getStatus(), actor.getPrincipalId());
@@ -260,12 +270,13 @@ public class UserService {
         String password = RandomTokens.password(TEMPORARY_PASSWORD_LENGTH);
         account.setPasswordHash(passwords.encode(password));
         account.setPasswordChangeRequired(true);
-        touch(account);
+        saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
         communication.requestEmail("staff-credentials-reset:" + id + ":" + account.getVersionNumber(),
                 person.getEmail(), "Your Stride username is " + account.getUsername()
                         + " and your new temporary password is " + password + ". Change it when you sign in.");
-        record(AuditAction.STAFF_CREDENTIALS_RESET, id, actor, Map.of("reason", reason, "passwordChangeRequired", true));
+        recordAudit(AuditAction.STAFF_CREDENTIALS_RESET, id, actor,
+                Map.of("reason", reason, "passwordChangeRequired", true));
         log.info("[Users][Credentials] credentials reset: accountId={}, actorId={}", id, actor.getPrincipalId());
         return userResponseAssembler.toResponse(account);
     }
@@ -290,7 +301,8 @@ public class UserService {
 
     private Role requireBackOfficeRole(String code) {
         if (isMerchantRole(code)) throw ValidationException.field("roleCode", "Choose a back-office role.");
-        return roleRepository.findByCodeAndDeletedFalse(code).orElseThrow(() -> ValidationException.field("roleCode", "Role not found."));
+        return roleRepository.findByCodeAndDeletedFalse(code)
+                .orElseThrow(() -> ValidationException.field("roleCode", "Role not found."));
     }
 
     private static boolean isMerchantRole(String code) {
@@ -314,16 +326,17 @@ public class UserService {
         }
     }
 
-    private void touch(UserAccount account) {
+    private void saveWithNewUpdatedAt(UserAccount account) {
         account.setUpdatedAt(RowVersions.nextUpdatedAt(account.getUpdatedAt(), clock));
         userAccountRepository.save(account);
     }
 
-    private void record(AuditAction action, long accountId, AccessSession actor, Map<String, ?> newValues) {
-        record(action, accountId, actor, null, newValues);
+    private void recordAudit(AuditAction action, long accountId, AccessSession actor, Map<String, ?> newValues) {
+        recordAudit(action, accountId, actor, null, newValues);
     }
 
-    private void record(AuditAction action, long accountId, AccessSession actor, Map<String, ?> oldValues, Map<String, ?> newValues) {
+    private void recordAudit(AuditAction action, long accountId, AccessSession actor,
+            Map<String, ?> oldValues, Map<String, ?> newValues) {
         audit.record(AuditEntry.performedBy(actor).action(action).entityType(AuditEntityType.USER_ACCOUNT)
                 .entityId(accountId).oldValues(oldValues).newValues(newValues).build());
     }
