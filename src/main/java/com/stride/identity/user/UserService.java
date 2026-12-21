@@ -111,8 +111,7 @@ public class UserService {
         Person person = personService.findOrCreateAccountHolder(toNewPerson(request));
         requireNoBackOfficeAccount(person);
         String password = RandomTokens.password(TEMPORARY_PASSWORD_LENGTH);
-        UserAccount account = userAccountRepository.saveAndFlush(
-                newAccount(person.getId(), username, passwords.encode(password)));
+        UserAccount account = userAccountRepository.saveAndFlush(newAccount(person.getId(), username, passwords.encode(password)));
         emailInitialPassword(account, person, password);
         recordAudit(AuditAction.STAFF_CREATED, account.getId(), actor,
                 Map.of("username", username, "status", account.getStatus()));
@@ -135,8 +134,7 @@ public class UserService {
         personRepository.save(person);
         saveWithNewUpdatedAt(account);
         recordAudit(AuditAction.STAFF_UPDATED, id, actor, Map.of("changedFields", changedFields));
-        log.info("[Users][Update] profile updated: accountId={}, fields={}, actorId={}",
-                id, changedFields, actor.getPrincipalId());
+        log.info("[Users][Update] profile updated: accountId={}, fields={}, actorId={}", id, changedFields, actor.getPrincipalId());
         return userResponseAssembler.toResponse(account);
     }
 
