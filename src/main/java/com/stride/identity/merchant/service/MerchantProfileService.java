@@ -71,7 +71,7 @@ public class MerchantProfileService {
                 .build();
     }
 
-    /** The list row, with each feature's status description added. */
+    /** The list row, with whether each feature is synced added. */
     private MerchantRowResponse summary(Organisation merchant, List<OrganisationProduct> products, MerchantProfileResponse.Actor createdBy) {
         List<MerchantFeatureResponse> features = products.stream()
                 .filter(MerchantProducts::isFeature)

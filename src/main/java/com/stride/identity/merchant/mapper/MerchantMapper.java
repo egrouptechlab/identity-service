@@ -91,12 +91,13 @@ public class MerchantMapper {
                 .build();
     }
 
-    /** A feature as the list shows it: code and status only. */
+    /** A feature as the list shows it, without whether it is synced. */
     public MerchantFeatureResponse toFeatureSummaryResponse(OrganisationProduct feature) {
-        return MerchantFeatureResponse.builder().feature(featureOf(feature)).status(feature.getStatus()).build();
+        return MerchantFeatureResponse.builder().feature(featureOf(feature)).status(feature.getStatus())
+                .statusDescription(feature.getStatusDescription()).build();
     }
 
-    /** A feature as the profile shows it, with its status description. */
+    /** A feature as the profile shows it, with whether it is synced. */
     public MerchantFeatureResponse toFeatureDetailResponse(OrganisationProduct feature) {
         return MerchantFeatureResponse.builder().feature(featureOf(feature)).status(feature.getStatus())
                 .statusDescription(feature.getStatusDescription()).synced(false).build();

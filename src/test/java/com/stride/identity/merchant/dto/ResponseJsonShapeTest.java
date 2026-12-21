@@ -35,10 +35,11 @@ class ResponseJsonShapeTest {
     }
 
     @Test
-    void featureSummaryOmitsUnsetFields() {
+    void featureAlwaysSendsStatusDescriptionAndOmitsUnsetSynced() {
         JsonNode summary = json(MerchantFeatureResponse.builder().feature(MerchantFeature.COLLECTION).status("ACTIVE").build());
 
-        assertThat(fields(summary)).containsExactlyInAnyOrder("feature", "status");
+        assertThat(fields(summary)).containsExactlyInAnyOrder("feature", "status", "statusDescription");
+        assertThat(summary.get("statusDescription").isNull()).isTrue();
         assertThat(summary.get("feature").asText()).isEqualTo("COLLECTION");
     }
 

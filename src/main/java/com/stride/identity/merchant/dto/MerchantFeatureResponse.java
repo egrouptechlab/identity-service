@@ -6,15 +6,15 @@ import lombok.Builder;
 import lombok.Value;
 
 /**
- * A merchant product feature and its state. The list shows only feature and status; the profile
- * adds the status description and whether the owning service has synced it.
+ * A merchant product feature and its state. {@code statusDescription} is always sent, null when there
+ * is none; only the profile adds {@code synced}, whether the owning service has synced it.
  */
 @Value
 @Builder
-@JsonInclude(JsonInclude.Include.NON_NULL)
 public class MerchantFeatureResponse {
     MerchantFeature feature;
     String status;
     String statusDescription;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     Boolean synced;
 }
