@@ -40,15 +40,15 @@ public class MerchantApiClientController {
     @GetMapping
     @PreAuthorize(Permissions.CAN_VIEW_MERCHANT)
     public ResponseEntity<ApiResponse<ApiClientListResponse>> list(
-            @PathVariable final long merchantId,
-            @RequestParam(defaultValue = "1") final int page,
-            @RequestParam(defaultValue = "25") final int pageSize,
-            @RequestParam(required = false) final String sort,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) final Instant from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) final Instant to,
-            @RequestParam(required = false) final String search,
-            @RequestParam(required = false) final String status,
-            @RequestParam(required = false) final String environment) {
+            @PathVariable long merchantId,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "25") int pageSize,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String environment) {
         return ApiResponses.ok(apiClientService.list(merchantId, ApiClientListFilter.builder()
                 .page(page).pageSize(pageSize).sort(sort).from(from).to(to).search(search)
                 .status(status).environment(environment).build()));
@@ -57,33 +57,33 @@ public class MerchantApiClientController {
     /** The client secret appears in this response only; it is never shown again. */
     @PostMapping
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<ApiResponse<ApiClientSecretResponse>> create(@PathVariable final long merchantId,
-                                    @AuthenticationPrincipal final AccessSession actor,
-                                    @Valid @RequestBody final ApiClientCreateRequest body) {
+    public ResponseEntity<ApiResponse<ApiClientSecretResponse>> create(@PathVariable long merchantId,
+                                    @AuthenticationPrincipal AccessSession actor,
+                                    @Valid @RequestBody ApiClientCreateRequest body) {
         return ApiResponses.created(apiClientService.create(merchantId, body, actor));
     }
 
     @PatchMapping("/{clientId}")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<ApiResponse<ApiClientResponse>> update(@PathVariable final long merchantId, @PathVariable final long clientId,
-                                    @AuthenticationPrincipal final AccessSession actor,
-                                    @Valid @RequestBody final ApiClientUpdateRequest body) {
+    public ResponseEntity<ApiResponse<ApiClientResponse>> update(@PathVariable long merchantId, @PathVariable long clientId,
+                                    @AuthenticationPrincipal AccessSession actor,
+                                    @Valid @RequestBody ApiClientUpdateRequest body) {
         return ApiResponses.ok(apiClientService.update(merchantId, clientId, body, actor));
     }
 
     /** The new secret appears in this response only; it is never shown again. */
     @PostMapping("/{clientId}/rotate")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<ApiResponse<ApiClientSecretResponse>> rotate(@PathVariable final long merchantId, @PathVariable final long clientId,
-                                    @AuthenticationPrincipal final AccessSession actor) {
+    public ResponseEntity<ApiResponse<ApiClientSecretResponse>> rotate(@PathVariable long merchantId, @PathVariable long clientId,
+                                    @AuthenticationPrincipal AccessSession actor) {
         return ApiResponses.ok(apiClientService.rotate(merchantId, clientId, actor));
     }
 
     @PostMapping("/{clientId}/status")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<ApiResponse<ApiClientResponse>> changeStatus(@PathVariable final long merchantId, @PathVariable final long clientId,
-                                          @AuthenticationPrincipal final AccessSession actor,
-                                          @Valid @RequestBody final ApiClientStatusRequest body) {
+    public ResponseEntity<ApiResponse<ApiClientResponse>> changeStatus(@PathVariable long merchantId, @PathVariable long clientId,
+                                          @AuthenticationPrincipal AccessSession actor,
+                                          @Valid @RequestBody ApiClientStatusRequest body) {
         return ApiResponses.ok(apiClientService.changeStatus(merchantId, clientId, body, actor));
     }
 }

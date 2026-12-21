@@ -11,7 +11,7 @@ public class AuthApiClientSessionControl implements ApiClientSessionControl {
     private final SessionService sessions;
 
     @Override
-    public void endAllSessions(final long apiClientId) {
+    public void endAllSessions(long apiClientId) {
         sessions.revokeAllClientSessions(apiClientId);
     }
 }

@@ -19,7 +19,7 @@ import lombok.experimental.UtilityClass;
 public class ApiExceptionWriter {
 
     /** Writes {@code exception}'s status and {@link ApiResponse} envelope directly to {@code response}. */
-    public static void write(final HttpServletResponse response, final ObjectMapper objectMapper, final ApiException exception) throws IOException {
+    public static void write(HttpServletResponse response, ObjectMapper objectMapper, ApiException exception) throws IOException {
         response.setStatus(exception.getStatus().value());
         response.setContentType("application/json;charset=UTF-8");
         response.getWriter().write(objectMapper.writeValueAsString(

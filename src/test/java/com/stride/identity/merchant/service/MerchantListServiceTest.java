@@ -106,12 +106,12 @@ class MerchantListServiceTest {
         lenient().when(organisationRepository.count(ArgumentMatchers.<Specification<Organisation>>any())).thenReturn(0L);
     }
 
-    private static MerchantListFilter filter(final String sortField, final boolean descending) {
+    private static MerchantListFilter filter(String sortField, boolean descending) {
         return MerchantListFilter.builder().page(1).pageSize(25)
                 .sort(sortField + (descending ? ":desc" : ":asc")).build();
     }
 
-    private static Organisation organisation(final long id) throws Exception {
+    private static Organisation organisation(long id) throws Exception {
         Organisation organisation = new Organisation();
         set(organisation, "id", id);
         organisation.setLegalName("Acme Traders Limited");
@@ -127,8 +127,8 @@ class MerchantListServiceTest {
         return organisation;
     }
 
-    private static OrganisationProduct organisationProduct(final long organisationId, final String productCode, final String productRole,
-                                                             final String status) throws Exception {
+    private static OrganisationProduct organisationProduct(long organisationId, String productCode, String productRole,
+                                                             String status) throws Exception {
         OrganisationProduct op = new OrganisationProduct();
         op.setOrganisationId(organisationId);
         op.setProductRole(productRole);
@@ -139,7 +139,7 @@ class MerchantListServiceTest {
         return op;
     }
 
-    private static void set(final Object target, final String field, final Object value) throws Exception {
+    private static void set(Object target, String field, Object value) throws Exception {
         ReflectionTestUtils.setField(target, field, value);
     }
 
@@ -269,7 +269,7 @@ class MerchantListServiceTest {
         });
     }
 
-    private static OrganisationDocumentCount documentCount(final long organisationId, final long count) {
+    private static OrganisationDocumentCount documentCount(long organisationId, long count) {
         return new OrganisationDocumentCount() {
             @Override
             public Long getOrganisationId() {
@@ -346,7 +346,7 @@ class MerchantListServiceTest {
         verify(organisationRepository, org.mockito.Mockito.never()).findAll(any(Specification.class), any(Pageable.class));
     }
 
-    private static OrganisationCount organisationCount(final long organisationId, final long total) {
+    private static OrganisationCount organisationCount(long organisationId, long total) {
         return new OrganisationCount() {
             public Long getOrganisationId() { return organisationId; }
             public long getTotal() { return total; }

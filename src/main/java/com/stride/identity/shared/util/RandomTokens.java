@@ -14,12 +14,12 @@ public class RandomTokens {
     private static final String PASSWORD_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#%";
 
     /** {@code byteCount} random bytes as URL-safe Base64 without padding. */
-    public static String urlSafe(final int byteCount) {
+    public static String urlSafe(int byteCount) {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes(byteCount));
     }
 
     /** A random initial password of {@code length} characters, readable off a screen or SMS. */
-    public static String password(final int length) {
+    public static String password(int length) {
         StringBuilder password = new StringBuilder(length);
         for (int i = 0; i < length; i++) {
             password.append(PASSWORD_CHARS.charAt(RANDOM.nextInt(PASSWORD_CHARS.length())));
@@ -28,7 +28,7 @@ public class RandomTokens {
     }
 
     /** {@code length} random digits, for a code read off an SMS or email. */
-    public static String digits(final int length) {
+    public static String digits(int length) {
         StringBuilder digits = new StringBuilder(length);
         for (int i = 0; i < length; i++) {
             digits.append(RANDOM.nextInt(10));
@@ -37,11 +37,11 @@ public class RandomTokens {
     }
 
     /** {@code byteCount} random bytes as lower-case hex. */
-    public static String hex(final int byteCount) {
+    public static String hex(int byteCount) {
         return HexFormat.of().formatHex(randomBytes(byteCount));
     }
 
-    private static byte[] randomBytes(final int byteCount) {
+    private static byte[] randomBytes(int byteCount) {
         byte[] bytes = new byte[byteCount];
         RANDOM.nextBytes(bytes);
         return bytes;

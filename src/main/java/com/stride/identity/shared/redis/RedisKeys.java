@@ -29,68 +29,68 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public class RedisKeys {
 
-    public static String accessSession(final String tokenHash) {
+    public static String accessSession(String tokenHash) {
         return "auth:access:" + tokenHash;
     }
 
-    public static String sessionFamily(final String familyId) {
+    public static String sessionFamily(String familyId) {
         return "auth:family:" + familyId;
     }
 
-    public static String refreshSession(final String refreshHash) {
+    public static String refreshSession(String refreshHash) {
         return "central-auth:refresh:" + refreshHash;
     }
 
-    public static String rotatedRefresh(final String refreshHash) {
+    public static String rotatedRefresh(String refreshHash) {
         return "central-auth:rotated:" + refreshHash;
     }
 
-    public static String refreshLock(final String refreshHash) {
+    public static String refreshLock(String refreshHash) {
         return "central-auth:refresh-lock:" + refreshHash;
     }
 
-    public static String spentRefresh(final String refreshHash) {
+    public static String spentRefresh(String refreshHash) {
         return "central-auth:spent:" + refreshHash;
     }
 
-    public static String userFamilies(final long userAccountId) {
+    public static String userFamilies(long userAccountId) {
         return "central-auth:user-families:" + userAccountId;
     }
 
-    public static String clientFamilies(final long apiClientId) {
+    public static String clientFamilies(long apiClientId) {
         return "central-auth:client-families:" + apiClientId;
     }
 
-    public static String signInFailures(final String subject) {
+    public static String signInFailures(String subject) {
         return "central-auth:signin-failures:" + subject;
     }
 
-    public static String signInLock(final String subject) {
+    public static String signInLock(String subject) {
         return "central-auth:signin-lock:" + subject;
     }
 
-    public static String challenge(final String challengeId) {
+    public static String challenge(String challengeId) {
         return "central-auth:challenge:" + challengeId;
     }
 
-    public static String challengeCode(final String challengeId) {
+    public static String challengeCode(String challengeId) {
         return challenge(challengeId) + ":code";
     }
 
-    public static String challengeWrongCount(final String challengeId) {
+    public static String challengeWrongCount(String challengeId) {
         return challenge(challengeId) + ":wrong";
     }
 
-    public static String challengeResends(final String challengeId) {
+    public static String challengeResends(String challengeId) {
         return challenge(challengeId) + ":resends";
     }
 
-    public static String challengeResendCooldown(final String challengeId) {
+    public static String challengeResendCooldown(String challengeId) {
         return challenge(challengeId) + ":cooldown";
     }
 
     /** Every key of one sign-in challenge, to close it in one delete. */
-    public static String[] allChallengeKeys(final String challengeId) {
+    public static String[] allChallengeKeys(String challengeId) {
         return new String[] {challenge(challengeId), challengeCode(challengeId), challengeWrongCount(challengeId),
                 challengeResends(challengeId), challengeResendCooldown(challengeId)};
     }

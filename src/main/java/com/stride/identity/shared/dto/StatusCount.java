@@ -12,7 +12,7 @@ public interface StatusCount {
     long getTotal();
 
     /** Status -> count, sorted by status; a row with no status is left out. */
-    static Map<String, Long> toTotals(final Collection<? extends StatusCount> counts) {
+    static Map<String, Long> toTotals(Collection<? extends StatusCount> counts) {
         Map<String, Long> totals = new TreeMap<>();
         counts.stream().filter(count -> count.getStatus() != null)
                 .forEach(count -> totals.merge(count.getStatus(), count.getTotal(), Long::sum));

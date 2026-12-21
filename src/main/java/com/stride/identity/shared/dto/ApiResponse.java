@@ -21,13 +21,13 @@ public record ApiResponse<T>(
         @JsonInclude(JsonInclude.Include.NON_NULL) ErrorCode errorCode,
         @JsonInclude(JsonInclude.Include.NON_NULL) List<FieldErrorDto> errors) {
 
-    public static <T> ApiResponse<T> success(final HttpStatus status, final T data) {
+    public static <T> ApiResponse<T> success(HttpStatus status, T data) {
         return new ApiResponse<>(status.value(), true, "OK", data, null, null);
     }
 
     /** A failure envelope; {@code errors} is set for a 422 field problem only. */
-    public static <T> ApiResponse<T> failure(final HttpStatus status, final ErrorCode errorCode, final String message,
-                                              final List<FieldErrorDto> errors) {
+    public static <T> ApiResponse<T> failure(HttpStatus status, ErrorCode errorCode, String message,
+                                              List<FieldErrorDto> errors) {
         return new ApiResponse<>(status.value(), false, message, null, errorCode, errors);
     }
 }

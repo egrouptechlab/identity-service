@@ -16,26 +16,26 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 class MerchantProducts {
 
-    static boolean isKyb(final OrganisationProduct product) {
+    static boolean isKyb(OrganisationProduct product) {
         return MerchantCodes.PSP_PRODUCT.equals(product.getProduct().getCode())
                 && MerchantCodes.MERCHANT_ROLE.equals(product.getProductRole());
     }
 
     /** A merchant feature row (Collection, Payout); KYB and every other product are not. */
-    static boolean isFeature(final OrganisationProduct product) {
+    static boolean isFeature(OrganisationProduct product) {
         return MerchantFeature.fromProductCode(product.getProduct().getCode()).isPresent();
     }
 
     /** The feature a feature row is for; call only for rows {@link #isFeature} accepts. */
-    static MerchantFeature featureOf(final OrganisationProduct product) {
+    static MerchantFeature featureOf(OrganisationProduct product) {
         return MerchantFeature.fromProductCode(product.getProduct().getCode()).orElseThrow();
     }
 
-    static Optional<OrganisationProduct> findKyb(final List<OrganisationProduct> products) {
+    static Optional<OrganisationProduct> findKyb(List<OrganisationProduct> products) {
         return products.stream().filter(MerchantProducts::isKyb).findFirst();
     }
 
-    static List<OrganisationProduct> features(final List<OrganisationProduct> products) {
+    static List<OrganisationProduct> features(List<OrganisationProduct> products) {
         return products.stream().filter(MerchantProducts::isFeature).toList();
     }
 }

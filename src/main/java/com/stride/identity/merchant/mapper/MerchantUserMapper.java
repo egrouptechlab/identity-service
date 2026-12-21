@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 public class MerchantUserMapper {
 
     /** The person details of a new merchant user, as entered; {@code PersonService} cleans them. */
-    public NewPerson toNewPersonDetails(final MerchantUserCreateRequest request) {
+    public NewPerson toNewPersonDetails(MerchantUserCreateRequest request) {
         return NewPerson.builder()
                 .firstName(request.getFirstName())
                 .middleName(request.getMiddleName())
@@ -37,8 +37,8 @@ public class MerchantUserMapper {
     }
 
     /** An active merchant account carrying its generated initial password; it must be changed at first sign-in. */
-    public UserAccount toNewUserAccount(final long personId, final String username, final String passwordHash,
-                                        final Instant createdAt) {
+    public UserAccount toNewUserAccount(long personId, String username, String passwordHash,
+                                        Instant createdAt) {
         UserAccount account = new UserAccount();
         account.setUserType(MerchantCodes.MERCHANT_ROLE);
         account.setPersonId(personId);
@@ -52,8 +52,8 @@ public class MerchantUserMapper {
     }
 
     /** The link that makes an account a user of one merchant. */
-    public OrganisationUser toNewOrganisationUser(final long merchantId, final long userAccountId, final String jobTitle,
-                                                  final Instant now) {
+    public OrganisationUser toNewOrganisationUser(long merchantId, long userAccountId, String jobTitle,
+                                                  Instant now) {
         OrganisationUser link = new OrganisationUser();
         link.setOrganisationId(merchantId);
         link.setUserAccountId(userAccountId);
@@ -65,7 +65,7 @@ public class MerchantUserMapper {
     }
 
     /** A role assignment giving the user one role at one merchant. */
-    public RoleAssignment toNewRoleAssignment(final long merchantId, final long userAccountId, final Role role) {
+    public RoleAssignment toNewRoleAssignment(long merchantId, long userAccountId, Role role) {
         RoleAssignment assignment = new RoleAssignment();
         assignment.setUserAccountId(userAccountId);
         assignment.setOrganisationId(merchantId);
@@ -74,8 +74,8 @@ public class MerchantUserMapper {
     }
 
     /** @param beneficialOwner whether the person is linked to the merchant as a beneficial owner */
-    public MerchantUserResponse toUserResponse(final MerchantUserRecord user, final MerchantUserAccess access,
-                                               final boolean beneficialOwner, final MerchantUserResponse.CreatedBy createdBy) {
+    public MerchantUserResponse toUserResponse(MerchantUserRecord user, MerchantUserAccess access,
+                                               boolean beneficialOwner, MerchantUserResponse.CreatedBy createdBy) {
         OrganisationUser link = user.getLink();
         UserAccount account = user.getAccount();
         Person person = user.getPerson();

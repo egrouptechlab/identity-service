@@ -87,13 +87,13 @@ public class MerchantApiClientService {
     private final ApiClientSessionControl clientSessions;
 
     @Transactional(readOnly = true)
-    public ApiClientListResponse list(final long merchantId) {
+    public ApiClientListResponse list(long merchantId) {
         return list(merchantId, ApiClientListFilter.builder().build());
     }
 
     /** One page of the merchant's clients, filtered and sorted in SQL, with totals by status over all of them. */
     @Transactional(readOnly = true)
-    public ApiClientListResponse list(final long merchantId, final ApiClientListFilter filter) {
+    public ApiClientListResponse list(long merchantId, ApiClientListFilter filter) {
         merchantLookup.require(merchantId);
         filter.validate();
         Page<ApiClient> page = apiClientRepository.findAll(ApiClientSpecifications.forMerchant(merchantId, filter),
@@ -110,7 +110,7 @@ public class MerchantApiClientService {
     }
 
     @Transactional
-    public ApiClientSecretResponse create(final long merchantId, final ApiClientCreateRequest request, final AccessSession actor) {
+    public ApiClientSecretResponse create(long merchantId, ApiClientCreateRequest request, AccessSession actor) {
         merchantLookup.require(merchantId);
         validateEnvironment(merchantId, request.getEnvironment());
         int tokenTtl = request.getAccessTokenTtlSeconds() == null ? DEFAULT_TOKEN_TTL_SECONDS : request.getAccessTokenTtlSeconds();
@@ -129,8 +129,8 @@ public class MerchantApiClientService {
     }
 
     @Transactional
-    public ApiClientResponse update(final long merchantId, final long clientId, final ApiClientUpdateRequest request,
-                                      final AccessSession actor) {
+    public ApiClientResponse update(long merchantId, long clientId, ApiClientUpdateRequest request,
+                                      AccessSession actor) {
         ApiClient client = requireEditableClient(merchantId, clientId);
         if (request.name() != null) {
             client.setName(validName(request.name()));
@@ -149,7 +149,7 @@ public class MerchantApiClientService {
 
     /** Issues a new secret. The old one keeps working for {@link #PREVIOUS_SECRET_GRACE}. */
     @Transactional
-    public ApiClientSecretResponse rotate(final long merchantId, final long clientId, final AccessSession actor) {
+    public ApiClientSecretResponse rotate(long merchantId, long clientId, AccessSession actor) {
         ApiClient client = requireEditableClient(merchantId, clientId);
         String secret = RandomTokens.urlSafe(SECRET_BYTES);
         client.setPreviousSecretHash(client.getClientSecretHash());
@@ -162,8 +162,8 @@ public class MerchantApiClientService {
     }
 
     @Transactional
-    public ApiClientResponse changeStatus(final long merchantId, final long clientId, final ApiClientStatusRequest request,
-                                            final AccessSession actor) {
+    public ApiClientResponse changeStatus(long merchantId, long clientId, ApiClientStatusRequest request,
+                                            AccessSession actor) {
         ApiClient client = requireEditableClient(merchantId, clientId);
         StatusAction action = StatusAction.parse(request.action(), StatusAction.SUSPEND, StatusAction.REACTIVATE, StatusAction.REVOKE);
         String reason = action.needsReason() ? ReasonValidator.requireReason("reason", request.reason()) : null;
@@ -183,12 +183,12 @@ public class MerchantApiClientService {
     }
 
     /** e.g. {@code live_m12_9f2c4a1b0d3e5f67}: environment, merchant id and a random suffix. */
-    private static String newClientId(final String environment, final long merchantId) {
+    private static String newClientId(String environment, long merchantId) {
         return environment.toLowerCase(Locale.ROOT) + "_m" + merchantId + "_" + RandomTokens.hex(CLIENT_ID_SUFFIX_BYTES);
     }
 
     /** Loads the client for a change: it must belong to the merchant and not be revoked. */
-    private ApiClient requireEditableClient(final long merchantId, final long clientId) {
+    private ApiClient requireEditableClient(long merchantId, long clientId) {
         merchantLookup.require(merchantId);
         ApiClient client = apiClientRepository.findByIdAndOrganisationIdAndDeletedFalse(clientId, merchantId)
                 .orElseThrow(() -> new NotFoundException(CLIENT_NOT_FOUND));
@@ -198,12 +198,12 @@ public class MerchantApiClientService {
         return client;
     }
 
-    private void markUpdatedAndSave(final ApiClient client) {
+    private void markUpdatedAndSave(ApiClient client) {
         client.setUpdatedAt(DbTime.now(clock));
         apiClientRepository.save(client);
     }
 
-    private void validateEnvironment(final long merchantId, final String environment) {
+    private void validateEnvironment(long merchantId, String environment) {
         if (!MerchantAccessCodes.ENVIRONMENTS.contains(environment)) {
             throw ValidationException.field("environment", "Use " + MerchantAccessCodes.SANDBOX + " or " + MerchantAccessCodes.LIVE + ".");
         }
@@ -213,7 +213,7 @@ public class MerchantApiClientService {
     }
 
     /** A live client is only useful once the merchant has at least one feature (Collection, Payout) active. */
-    private void requireActiveFeature(final long merchantId) {
+    private void requireActiveFeature(long merchantId) {
         boolean hasActiveFeature = organisationProductRepository.findByOrganisationIdInAndDeletedFalse(List.of(merchantId)).stream()
                 .anyMatch(product -> MerchantFeature.fromProductCode(product.getProduct().getCode()).isPresent()
                         && StatusCodes.ACTIVE.equals(product.getStatus()));
@@ -222,7 +222,7 @@ public class MerchantApiClientService {
         }
     }
 
-    private static String validName(final String name) {
+    private static String validName(String name) {
         String trimmed = name.trim();
         if (trimmed.isEmpty() || trimmed.length() > MAX_NAME_LENGTH) {
             throw ValidationException.field("name", "Enter a name up to " + MAX_NAME_LENGTH + " characters.");
@@ -230,7 +230,7 @@ public class MerchantApiClientService {
         return trimmed;
     }
 
-    private static void validateTokenTtl(final int seconds) {
+    private static void validateTokenTtl(int seconds) {
         if (seconds < MIN_TOKEN_TTL_SECONDS || seconds > MAX_TOKEN_TTL_SECONDS) {
             throw ValidationException.field("accessTokenTtlSeconds",
                     "Use " + MIN_TOKEN_TTL_SECONDS + " to " + MAX_TOKEN_TTL_SECONDS + " seconds.");
@@ -238,7 +238,7 @@ public class MerchantApiClientService {
     }
 
     /** The requested roles: distinct, each an API client role, each provisioned in {@code role}. */
-    private List<Role> resolveRoles(final List<String> codes) {
+    private List<Role> resolveRoles(List<String> codes) {
         boolean distinct = codes != null && new HashSet<>(codes).size() == codes.size();
         if (codes == null || codes.isEmpty() || !distinct || !MerchantAccessCodes.API_CLIENT_ROLES.containsAll(codes)) {
             throw new ValidationException(ErrorCode.MERCHANT_ROLE_ONLY,
@@ -252,7 +252,7 @@ public class MerchantApiClientService {
     }
 
     /** Soft-deletes the client's current role assignments and adds one per new role. */
-    private void replaceRoles(final ApiClient client, final List<Role> roles) {
+    private void replaceRoles(ApiClient client, List<Role> roles) {
         List<RoleAssignment> current = roleAssignmentRepository.findActiveByApiClientIdAndOrganisationId(client.getId(), client.getOrganisationId());
         current.forEach(assignment -> {
             assignment.setDeleted(true);
@@ -268,14 +268,14 @@ public class MerchantApiClientService {
                 .toList();
     }
 
-    private ApiClientResponse toResponse(final ApiClient client) {
+    private ApiClientResponse toResponse(ApiClient client) {
         List<String> roleCodes = roleAssignmentRepository.findActiveByApiClientIdAndOrganisationId(client.getId(), client.getOrganisationId())
                 .stream().map(assignment -> assignment.getRole().getCode()).toList();
         return apiClientMapper.toClientResponse(client, roleCodes);
     }
 
     /** Responses for a page of the merchant's clients, with every client's roles loaded in one query. */
-    private List<ApiClientResponse> toResponses(final long merchantId, final List<ApiClient> clients) {
+    private List<ApiClientResponse> toResponses(long merchantId, List<ApiClient> clients) {
         if (clients.isEmpty()) {
             return List.of();
         }
@@ -289,7 +289,7 @@ public class MerchantApiClientService {
                 .toList();
     }
 
-    private static AuditAction auditActionFor(final StatusAction action) {
+    private static AuditAction auditActionFor(StatusAction action) {
         return switch (action) {
             case SUSPEND -> AuditAction.API_CLIENT_SUSPENDED;
             case REACTIVATE -> AuditAction.API_CLIENT_REACTIVATED;
@@ -298,7 +298,7 @@ public class MerchantApiClientService {
     }
 
     /** @param oldStatus the status before a status change, otherwise {@code null}; the new status is the client's */
-    private void recordAudit(final AuditAction action, final ApiClient client, final String oldStatus, final AccessSession actor) {
+    private void recordAudit(AuditAction action, ApiClient client, String oldStatus, AccessSession actor) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(action)
                 .aboutMerchant(client.getOrganisationId())

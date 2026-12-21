@@ -22,7 +22,7 @@ public class KybRecordLoader {
     private final KycDocumentRepository kycDocumentRepository;
     private final KycCheckRepository kycCheckRepository;
 
-    public KybRecords load(final long merchantId) {
+    public KybRecords load(long merchantId) {
         List<OrganisationPerson> personLinks = organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(merchantId);
         List<Long> personIds = orNoMatch(personLinks.stream().map(link -> link.getPerson().getId()).toList());
         List<KycDocument> documents = kycDocumentRepository.findForMerchant(merchantId, personIds);
@@ -32,7 +32,7 @@ public class KybRecordLoader {
     }
 
     /** {@code ids} itself, or a list matching no row when it is empty: SQL Server rejects an empty {@code IN ()}. */
-    private static List<Long> orNoMatch(final List<Long> ids) {
+    private static List<Long> orNoMatch(List<Long> ids) {
         return ids.isEmpty() ? List.of(NO_SUCH_ID) : ids;
     }
 }

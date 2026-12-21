@@ -58,19 +58,19 @@ public class SessionService {
     private final UserAccountRepository userAccountRepository;
 
     /** Opens a new session family for a user who just passed the sign-in check. */
-    public TokenPairResponse openSession(final long userAccountId) {
+    public TokenPairResponse openSession(long userAccountId) {
         return issueTokens(userAccountId, UUID.randomUUID().toString(), clock.instant().plus(properties.getRefreshTokenTtl()));
     }
 
     /** Opens a session for an account that just signed in, flagged when it must still change its password. */
-    public TokenPairResponse openSession(final UserAccount account) {
+    public TokenPairResponse openSession(UserAccount account) {
         return openSession(account.getId()).toBuilder()
                 .passwordChangeRequired(account.isPasswordChangeRequired())
                 .build();
     }
 
     /** Issues a machine token without a refresh token. Its family allows immediate revocation. */
-    public ClientAccessTokenResponse openClientSession(final long apiClientId, final Duration lifetime) {
+    public ClientAccessTokenResponse openClientSession(long apiClientId, Duration lifetime) {
         Instant expiresAt = clock.instant().plus(lifetime);
         String familyId = UUID.randomUUID().toString();
         String accessToken = generateToken();
@@ -81,7 +81,7 @@ public class SessionService {
         return new ClientAccessTokenResponse(accessToken, expiresAt, "Bearer");
     }
 
-    public void revokeAllClientSessions(final long apiClientId) {
+    public void revokeAllClientSessions(long apiClientId) {
         String familiesKey = RedisKeys.clientFamilies(apiClientId);
         redis.members(familiesKey).forEach(this::revokeFamily);
         redis.delete(familiesKey);
@@ -94,7 +94,7 @@ public class SessionService {
      * @throws UnauthorizedException (401) only when the refresh token itself is invalid, expired,
      *                               revoked or reused; Redis failures surface as 5xx
      */
-    public TokenPairResponse refreshSession(final String refreshToken) {
+    public TokenPairResponse refreshSession(String refreshToken) {
         String refreshHash = Hashing.hashSha256(refreshToken);
         // This request's own lock value, so it releases only its own lock.
         String lockOwner = UUID.randomUUID().toString();
@@ -119,7 +119,7 @@ public class SessionService {
      * a logout, reset or revocation the old token must not hand back a pair that looks valid but no
      * longer is.
      */
-    private TokenPairResponse requireLiveSuccessor(final TokenPairResponse pair) {
+    private TokenPairResponse requireLiveSuccessor(TokenPairResponse pair) {
         if (redis.get(RedisKeys.refreshSession(Hashing.hashSha256(pair.getRefreshToken()))) == null) {
             throw new UnauthorizedException(UserMessages.SESSION_ENDED);
         }
@@ -127,7 +127,7 @@ public class SessionService {
     }
 
     /** Spends the refresh token and issues the next pair in its family. */
-    private TokenPairResponse rotate(final String refreshToken, final String refreshHash) {
+    private TokenPairResponse rotate(String refreshToken, String refreshHash) {
         RefreshSession session = spendRefreshToken(refreshHash);
 
         UserAccount account = userAccountRepository.findById(session.getUserAccountId())
@@ -148,7 +148,7 @@ public class SessionService {
      * Removes the refresh session in one step and returns it. A token already spent revokes all the
      * user's sessions (reuse means it may be stolen); a missing or expired one is a 401.
      */
-    private RefreshSession spendRefreshToken(final String refreshHash) {
+    private RefreshSession spendRefreshToken(String refreshHash) {
         String sessionJson = redis.getAndDelete(RedisKeys.refreshSession(refreshHash));
         RefreshSession session = fromJson(sessionJson, RefreshSession.class).orElse(null);
         if (session == null) {
@@ -168,7 +168,7 @@ public class SessionService {
      * belongs to the same user; or every session of the user when {@code allDevices}. Unknown,
      * expired and already-revoked tokens are fine: logout always succeeds.
      */
-    public void logout(final AccessSession current, final String refreshToken, final boolean allDevices) {
+    public void logout(AccessSession current, String refreshToken, boolean allDevices) {
         if (!current.isUser()) {
             throw new ForbiddenException("User sign-in required.");
         }
@@ -186,7 +186,7 @@ public class SessionService {
     }
 
     /** Ends one machine token, or all tokens belonging to the same API client. */
-    public void logoutClient(final AccessSession current, final boolean allDevices) {
+    public void logoutClient(AccessSession current, boolean allDevices) {
         if (current.isUser()) {
             throw new ForbiddenException("API client sign-in required.");
         }
@@ -198,14 +198,14 @@ public class SessionService {
     }
 
     /** Ends every session of a user: after a password reset, when a user is disabled, and when a refresh token is reused. */
-    public void revokeAllSessions(final long userAccountId) {
+    public void revokeAllSessions(long userAccountId) {
         String familiesKey = RedisKeys.userFamilies(userAccountId);
         redis.members(familiesKey).forEach(this::revokeFamily);
         redis.delete(familiesKey);
         log.info("[AUTH][Sessions] all sessions revoked: userAccountId={}", userAccountId);
     }
 
-    private void revokeFamily(final String familyId) {
+    private void revokeFamily(String familyId) {
         if (familyId == null) return;
         String currentRefreshHash = redis.getAndDelete(RedisKeys.sessionFamily(familyId));
         if (currentRefreshHash != null && !RedisUtil.MARKER.equals(currentRefreshHash)) {
@@ -213,7 +213,7 @@ public class SessionService {
         }
     }
 
-    private TokenPairResponse issueTokens(final long userAccountId, final String familyId, final Instant refreshExpireAt) {
+    private TokenPairResponse issueTokens(long userAccountId, String familyId, Instant refreshExpireAt) {
         Instant now = clock.instant();
         Instant accessExpireAt = earlierOf(now.plus(properties.getAccessTokenTtl()), refreshExpireAt);
         Duration refreshTtl = Duration.between(now, refreshExpireAt);
@@ -237,7 +237,7 @@ public class SessionService {
                 .build();
     }
 
-    private Optional<TokenPairResponse> findRotatedPair(final String refreshToken, final String refreshHash) {
+    private Optional<TokenPairResponse> findRotatedPair(String refreshToken, String refreshHash) {
         String sealed = redis.get(RedisKeys.rotatedRefresh(refreshHash));
         if (sealed == null) return Optional.empty();
         String json = RotatedPairCipher.open(refreshToken, sealed);
@@ -248,7 +248,7 @@ public class SessionService {
         return fromJson(json, TokenPairResponse.class);
     }
 
-    private Optional<TokenPairResponse> waitForRotatedPair(final String refreshToken, final String refreshHash) {
+    private Optional<TokenPairResponse> waitForRotatedPair(String refreshToken, String refreshHash) {
         long deadline = System.nanoTime() + WAIT_FOR_ROTATION.toNanos();
         while (System.nanoTime() < deadline) {
             Optional<TokenPairResponse> rotatedPair = findRotatedPair(refreshToken, refreshHash);
@@ -273,14 +273,14 @@ public class SessionService {
      * only way to tell them apart from here is that the legitimate holder would have the successor
      * pair, so this path revokes every session of the user outright.
      */
-    private void revokeIfReused(final String refreshHash) {
+    private void revokeIfReused(String refreshHash) {
         String userAccountId = redis.get(RedisKeys.spentRefresh(refreshHash));
         if (userAccountId == null) return;
         log.warn("[AUTH][Refresh] rotated refresh token reused after the grace period, revoking all sessions: userAccountId={}", userAccountId);
         revokeAllSessions(Long.parseLong(userAccountId));
     }
 
-    private static Instant earlierOf(final Instant first, final Instant second) {
+    private static Instant earlierOf(Instant first, Instant second) {
         return first.isBefore(second) ? first : second;
     }
 
@@ -288,7 +288,7 @@ public class SessionService {
         return RandomTokens.urlSafe(TOKEN_BYTES);
     }
 
-    private String toJson(final Object value) {
+    private String toJson(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
         } catch (JsonProcessingException e) {
@@ -296,7 +296,7 @@ public class SessionService {
         }
     }
 
-    private <T> Optional<T> fromJson(final String json, final Class<T> type) {
+    private <T> Optional<T> fromJson(String json, Class<T> type) {
         if (json == null || json.isBlank() || json.trim().equals("{}")) {
             return Optional.empty();
         }

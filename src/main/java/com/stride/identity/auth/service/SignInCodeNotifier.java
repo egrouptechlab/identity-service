@@ -26,7 +26,7 @@ public class SignInCodeNotifier {
      *
      * @return the person the code was sent to, so the caller can show where it went
      */
-    public Person sendCode(final UserAccount account, final String code) {
+    public Person sendCode(UserAccount account, String code) {
         Person person = personRepository.findByIdAndDeletedFalse(account.getPersonId())
                 .orElseThrow(() -> new IllegalStateException("Account " + account.getId() + " has no person record"));
         // While the code is static, an account with no phone or email on file just gets nothing sent.
@@ -38,7 +38,7 @@ public class SignInCodeNotifier {
         return person;
     }
 
-    private static boolean hasText(final String value) {
+    private static boolean hasText(String value) {
         return value != null && !value.isBlank();
     }
 }

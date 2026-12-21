@@ -36,7 +36,7 @@ public class TokenValidationController {
      * @param audience the peer service the signed grants are for, e.g. {@code psp.collection}
      */
     @PostMapping("/validate")
-    public ResponseEntity<Void> validate(@AuthenticationPrincipal final AccessSession session, @RequestParam final String audience) throws JsonProcessingException {
+    public ResponseEntity<Void> validate(@AuthenticationPrincipal AccessSession session, @RequestParam String audience) throws JsonProcessingException {
         IntrospectionSnapshot snapshot = introspectionService.snapshotFor(session);
         String signedGrants = signedGrantsSigner.sign(session, audience, snapshot);
         return ResponseEntity.ok()

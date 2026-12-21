@@ -22,7 +22,7 @@ public class MerchantListFilter extends ListFilter {
     private final MerchantFeature feature;
 
     /** The board filters by search text and country; paging is handled per column. */
-    public static MerchantListFilter forBoard(final String search, final String countryCode) {
+    public static MerchantListFilter forBoard(String search, String countryCode) {
         return builder().search(search).countryCode(countryCode).build();
     }
 }

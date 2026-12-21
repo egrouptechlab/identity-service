@@ -52,7 +52,7 @@ public class MerchantDocumentService {
     private final Clock clock;
 
     @Transactional
-    public MerchantProfileResponse upload(final long merchantId, final DocumentUploadRequest request, final AccessSession actor) {
+    public MerchantProfileResponse upload(long merchantId, DocumentUploadRequest request, AccessSession actor) {
         merchantLookup.require(merchantId);
         validateOwner(merchantId, request);
         validateDocumentType(request);
@@ -64,8 +64,8 @@ public class MerchantDocumentService {
     }
 
     @Transactional
-    public MerchantProfileResponse review(final long merchantId, final long documentId, final DocumentReviewRequest request,
-                                     final AccessSession actor) {
+    public MerchantProfileResponse review(long merchantId, long documentId, DocumentReviewRequest request,
+                                     AccessSession actor) {
         KycDocument document = requireMerchantDocument(merchantId, documentId);
         if (!StatusCodes.UPLOADED.equals(document.getStatus())) {
             throw ValidationException.field("decision", "This document has already been reviewed.");
@@ -86,12 +86,12 @@ public class MerchantDocumentService {
     }
 
     @Transactional(readOnly = true)
-    public DocumentFileLinkResponse fileLink(final long merchantId, final long documentId) {
+    public DocumentFileLinkResponse fileLink(long merchantId, long documentId) {
         return new DocumentFileLinkResponse(requireMerchantDocument(merchantId, documentId).getFileUrl());
     }
 
     /** {@code ORGANISATION} documents have no person; {@code PERSON} documents need a person linked to the merchant. */
-    private void validateOwner(final long merchantId, final DocumentUploadRequest request) {
+    private void validateOwner(long merchantId, DocumentUploadRequest request) {
         boolean isPersonDocument = request.getOwnerType() == DocumentOwnerType.PERSON;
         if (isPersonDocument && (request.getPersonId() == null || !ownership.isLinkedPerson(merchantId, request.getPersonId()))) {
             throw ValidationException.field("personId", "Choose a person linked to this merchant.");
@@ -101,13 +101,13 @@ public class MerchantDocumentService {
         }
     }
 
-    private void validateDocumentType(final DocumentUploadRequest request) {
+    private void validateDocumentType(DocumentUploadRequest request) {
         if (!optionsService.permitsDocumentType(request.getOwnerType(), request.getDocumentType())) {
             throw ValidationException.field("documentType", "Choose a supported document type.");
         }
     }
 
-    private static void validateFile(final DocumentUploadRequest.FileReference file) {
+    private static void validateFile(DocumentUploadRequest.FileReference file) {
         if (!ALLOWED_MIME_TYPES.contains(file.getMimeType())) {
             throw ValidationException.field("file.mimeType", "Use PDF, JPEG or PNG.");
         }
@@ -115,7 +115,7 @@ public class MerchantDocumentService {
 
 
     /** The document, if it belongs to this merchant or one of its linked people; 404 otherwise. */
-    private KycDocument requireMerchantDocument(final long merchantId, final long documentId) {
+    private KycDocument requireMerchantDocument(long merchantId, long documentId) {
         merchantLookup.require(merchantId);
         KycDocument document = kycDocumentRepository.findByIdAndDeletedFalse(documentId)
                 .orElseThrow(() -> new NotFoundException(DOCUMENT_NOT_FOUND));
@@ -125,8 +125,8 @@ public class MerchantDocumentService {
         return document;
     }
 
-    private void recordAudit(final AuditAction action, final long merchantId, final long documentId, final String status,
-                             final AccessSession actor) {
+    private void recordAudit(AuditAction action, long merchantId, long documentId, String status,
+                             AccessSession actor) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(action)
                 .aboutMerchant(merchantId)

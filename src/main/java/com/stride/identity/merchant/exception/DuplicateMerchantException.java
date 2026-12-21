@@ -12,7 +12,7 @@ public class DuplicateMerchantException extends ApiException {
 
     private final long existingId;
 
-    public DuplicateMerchantException(final long existingId) {
+    public DuplicateMerchantException(long existingId) {
         super(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCode.DUPLICATE, "A merchant with this registration number already exists.",
                 List.of(new FieldErrorDto("registrationNumber", FieldErrorDto.DUPLICATE, "Already registered in this country.")),
                 Map.of("id", existingId));

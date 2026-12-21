@@ -31,7 +31,7 @@ public class IntrospectionService {
     private final ClientCredentialService clientCredentials;
 
     /** Roles and grants from current assignments, scoped to the principal's merchant. */
-    public IntrospectionSnapshot snapshotFor(final AccessSession session) {
+    public IntrospectionSnapshot snapshotFor(AccessSession session) {
         if (!session.isUser()) {
             return clientCredentials.snapshotFor(session.getPrincipalId());
         }
@@ -43,7 +43,7 @@ public class IntrospectionService {
         return new IntrospectionSnapshot(roleCodes, new UserGrants(singleMerchantIdOrNull(roleGrants), roleGrants));
     }
 
-    private List<RoleAssignment> liveAssignments(final long userAccountId) {
+    private List<RoleAssignment> liveAssignments(long userAccountId) {
         return activeRoleAssignments.forUser(userAccountId).stream()
                 .filter(assignment -> ActiveRoleAssignments.isGlobal(assignment)
                         || activeRoleAssignments.isActiveMemberOf(assignment.getOrganisationId(), userAccountId))
@@ -51,7 +51,7 @@ public class IntrospectionService {
     }
 
     /** The merchant id when every merchant grant is for the same merchant; {@code null} otherwise. */
-    private static Long singleMerchantIdOrNull(final List<RoleGrant> roleGrants) {
+    private static Long singleMerchantIdOrNull(List<RoleGrant> roleGrants) {
         List<Long> merchantIds = roleGrants.stream().map(RoleGrant::getOrganisationId).filter(Objects::nonNull).distinct().toList();
         return merchantIds.size() == 1 ? merchantIds.getFirst() : null;
     }

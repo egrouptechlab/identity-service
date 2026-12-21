@@ -48,7 +48,7 @@ public class MerchantProfileService {
     private final KybCheckMapper checkMapper;
 
     @Transactional(readOnly = true)
-    public MerchantProfileResponse get(final long merchantId) {
+    public MerchantProfileResponse get(long merchantId) {
         Organisation merchant = merchantLookup.require(merchantId);
         List<OrganisationProduct> products = organisationProductRepository.findByOrganisationIdInAndDeletedFalse(List.of(merchantId));
         KybRecords records = kybRecordLoader.load(merchantId);
@@ -73,8 +73,8 @@ public class MerchantProfileService {
     }
 
     /** The list row, with each feature's status description added. */
-    private MerchantRowResponse summary(final Organisation merchant, final List<OrganisationProduct> products,
-                                        final MerchantProfileResponse.Actor createdBy) {
+    private MerchantRowResponse summary(Organisation merchant, List<OrganisationProduct> products,
+                                        MerchantProfileResponse.Actor createdBy) {
         List<MerchantFeatureResponse> features = products.stream()
                 .filter(MerchantProducts::isFeature)
                 .map(merchantMapper::toFeatureDetailResponse)
@@ -82,20 +82,20 @@ public class MerchantProfileService {
         return listService.rowFor(merchant).toBuilder().features(features).createdBy(createdBy).build();
     }
 
-    private Map<Long, String> personNames(final List<OrganisationPerson> personLinks) {
+    private Map<Long, String> personNames(List<OrganisationPerson> personLinks) {
         return personLinks.stream().collect(Collectors.toMap(link -> link.getPerson().getId(),
                 link -> link.getPerson().fullName(), (first, second) -> first));
     }
 
-    private MerchantProfileResponse.Document toDocument(final KycDocument document, final Organisation merchant,
-                                                   final Map<Long, String> personNames, final MerchantProfileActors actors) {
+    private MerchantProfileResponse.Document toDocument(KycDocument document, Organisation merchant,
+                                                   Map<Long, String> personNames, MerchantProfileActors actors) {
         String ownerName = document.getOrganisationId() == null ? personNames.get(document.getPersonId()) : merchant.getTradingName();
         return documentMapper.toDocumentResponse(document, ownerName,
                 actors.getUploadedBy().get(document.getId()), actors.getReviewedBy().get(document.getId()));
     }
 
-    private MerchantProfileResponse.Check toCheck(final KycCheck check, final Organisation merchant, final Map<Long, String> personNames,
-                                             final Map<Long, KycDocument> documentsById, final MerchantProfileActors actors) {
+    private MerchantProfileResponse.Check toCheck(KycCheck check, Organisation merchant, Map<Long, String> personNames,
+                                             Map<Long, KycDocument> documentsById, MerchantProfileActors actors) {
         String subjectName = switch (check.subjectType()) {
             case ORGANISATION -> merchant.getTradingName();
             case PERSON -> personNames.get(check.subjectId());

@@ -74,7 +74,7 @@ class SharedWebTest {
     @Autowired
     private MockMvc mvc;
 
-    private ResultActions postJson(final String path, final String body) throws Exception {
+    private ResultActions postJson(String path, String body) throws Exception {
         return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
@@ -167,7 +167,7 @@ class SharedWebTest {
 
         @Test
         @DisplayName("an unexpected exception is a generic 500 whose message never reaches the body or the logs")
-        void unexpected(final CapturedOutput output) throws Exception {
+        void unexpected(CapturedOutput output) throws Exception {
             expectError("unexpected", 500, null);
             assertThat(output.getAll()).doesNotContain(SECRET).contains("IllegalStateException");
         }
@@ -190,7 +190,7 @@ class SharedWebTest {
                     .andExpect(jsonPath("$.success").value(false));
         }
 
-        private ResultActions expectError(final String kind, final int status, final ErrorCode errorCode) throws Exception {
+        private ResultActions expectError(String kind, int status, ErrorCode errorCode) throws Exception {
             ResultActions result = mvc.perform(get("/probe/throw/" + kind))
                     .andExpect(status().is(status))
                     .andExpect(jsonPath("$.resultCode").value(status))
@@ -232,7 +232,7 @@ class SharedWebTest {
 
         @Test
         @DisplayName("malformed JSON → 422, and the body never reaches the logs")
-        void malformed(final CapturedOutput output) throws Exception {
+        void malformed(CapturedOutput output) throws Exception {
             postJson("/probe/echo", "{\"name\":\"" + SECRET + "\",")
                     .andExpect(status().isUnprocessableEntity())
                     .andExpect(jsonPath("$.errorCode").value("VALIDATION"));
@@ -282,12 +282,12 @@ class SharedWebTest {
         }
 
         @PostMapping("/probe/camel")
-        ResponseEntity<ApiResponse<CamelBody>> camel(@Valid @RequestBody final CamelBody body) {
+        ResponseEntity<ApiResponse<CamelBody>> camel(@Valid @RequestBody CamelBody body) {
             return ApiResponses.ok(body);
         }
 
         @PostMapping("/probe/echo")
-        ResponseEntity<ApiResponse<EchoBody>> echo(@Valid @RequestBody final EchoBody body) {
+        ResponseEntity<ApiResponse<EchoBody>> echo(@Valid @RequestBody EchoBody body) {
             return ApiResponses.ok(body);
         }
 
@@ -302,12 +302,12 @@ class SharedWebTest {
         }
 
         @GetMapping("/probe/search")
-        ResponseEntity<ApiResponse<Object>> search(@RequestParam final String term) {
+        ResponseEntity<ApiResponse<Object>> search(@RequestParam String term) {
             return ApiResponses.ok(Map.of("term", term));
         }
 
         @GetMapping("/probe/throw/{kind}")
-        ResponseEntity<ApiResponse<Object>> fail(@PathVariable final String kind) {
+        ResponseEntity<ApiResponse<Object>> fail(@PathVariable String kind) {
             throw switch (kind) {
                 case "forbidden" -> new ForbiddenException("You do not have permission to do this.");
                 case "maker-checker" -> ForbiddenException.makerChecker("You captured this merchant; another checker must approve it.");

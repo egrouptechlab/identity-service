@@ -60,7 +60,7 @@ public class KybDecisionService {
     private final Clock clock;
 
     @Transactional
-    public MerchantProfileResponse decide(final long merchantId, final KybDecisionRequest request, final AccessSession actor) {
+    public MerchantProfileResponse decide(long merchantId, KybDecisionRequest request, AccessSession actor) {
         requireCheckerIsNotMaker(merchantId, actor);
 
         Organisation merchant = organisationRepository.findByIdAndDeletedFalse(merchantId)
@@ -83,7 +83,7 @@ public class KybDecisionService {
         return profileService.get(merchantId);
     }
 
-    private void requireCheckerIsNotMaker(final long merchantId, final AccessSession actor) {
+    private void requireCheckerIsNotMaker(long merchantId, AccessSession actor) {
         if (!actor.isUser()) {
             throw new ForbiddenException("Only a signed-in back-office user can decide KYB.");
         }
@@ -94,13 +94,13 @@ public class KybDecisionService {
         }
     }
 
-    private static void requirePending(final OrganisationProduct kyb) {
+    private static void requirePending(OrganisationProduct kyb) {
         if (!StatusCodes.PENDING.equals(kyb.getStatus())) {
             throw ValidationException.field("decision", "KYB has already been decided.");
         }
     }
 
-    private void requireNothingBlocksApproval(final long merchantId) {
+    private void requireNothingBlocksApproval(long merchantId) {
         KybRecords records = kybRecordLoader.load(merchantId);
         List<FieldErrorDto> blockers = new ArrayList<>();
         blockers.addAll(unreviewedDocuments(records));
@@ -110,7 +110,7 @@ public class KybDecisionService {
         }
     }
 
-    private static List<FieldErrorDto> unreviewedDocuments(final KybRecords records) {
+    private static List<FieldErrorDto> unreviewedDocuments(KybRecords records) {
         return records.documents().stream()
                 .filter(document -> StatusCodes.UPLOADED.equals(document.getStatus()))
                 .map(document -> new FieldErrorDto("documents." + document.getId(), FieldErrorDto.INVALID, "Review this document."))
@@ -118,7 +118,7 @@ public class KybDecisionService {
     }
 
     /** Checks arrive newest first, so the first check seen for a subject is its latest. */
-    private static List<FieldErrorDto> subjectsWhoseLatestCheckDidNotPass(final KybRecords records) {
+    private static List<FieldErrorDto> subjectsWhoseLatestCheckDidNotPass(KybRecords records) {
         Set<String> subjectsSeen = new HashSet<>();
         List<FieldErrorDto> blockers = new ArrayList<>();
         for (KycCheck check : records.checks()) {
@@ -130,7 +130,7 @@ public class KybDecisionService {
         return blockers;
     }
 
-    private void approve(final Organisation merchant, final OrganisationProduct kyb) {
+    private void approve(Organisation merchant, OrganisationProduct kyb) {
         kyb.setStatus(StatusCodes.ACTIVE);
         kyb.setStatusDescription(null);
         kyb.setUpdatedAt(DbTime.now(clock));
@@ -141,15 +141,15 @@ public class KybDecisionService {
         organisationRepository.save(merchant);
     }
 
-    private void reject(final OrganisationProduct kyb, final String reason) {
+    private void reject(OrganisationProduct kyb, String reason) {
         kyb.setStatus(StatusCodes.REJECTED);
         kyb.setStatusDescription(reason);
         kyb.setUpdatedAt(DbTime.now(clock));
         organisationProductRepository.save(kyb);
     }
 
-    private void recordAudit(final long merchantId, final boolean approved, final String oldKybStatus, final String newKybStatus,
-                             final AccessSession actor) {
+    private void recordAudit(long merchantId, boolean approved, String oldKybStatus, String newKybStatus,
+                             AccessSession actor) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(approved ? AuditAction.KYB_APPROVED : AuditAction.KYB_REJECTED)
                 .aboutMerchant(merchantId)

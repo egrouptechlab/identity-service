@@ -24,7 +24,7 @@ class RsaPrivateKeyReader {
     private static final String CONFIG_PROPERTY = "stride.auth.signed-grants.private-key";
 
     /** The key, or {@code null} when {@code pem} is empty (signing is then unavailable). */
-    static PrivateKey readOrNull(final String pem) {
+    static PrivateKey readOrNull(String pem) {
         if (pem == null || pem.isBlank()) {
             return null;
         }
@@ -38,7 +38,7 @@ class RsaPrivateKeyReader {
         }
     }
 
-    private static byte[] decodePem(final String pem) {
+    private static byte[] decodePem(String pem) {
         String base64Body = pem.replace(PEM_BEGIN, "")
                 .replace(PEM_END, "")
                 .replace(ESCAPED_NEW_LINE, "")
@@ -46,7 +46,7 @@ class RsaPrivateKeyReader {
         return Base64.getDecoder().decode(base64Body);
     }
 
-    private static void requireStrongRsaKey(final PrivateKey key) {
+    private static void requireStrongRsaKey(PrivateKey key) {
         if (!(key instanceof RSAPrivateKey rsaKey) || rsaKey.getModulus().bitLength() < MINIMUM_KEY_BITS) {
             throw new IllegalArgumentException("Signed grants need an RSA key of at least " + MINIMUM_KEY_BITS + " bits.");
         }

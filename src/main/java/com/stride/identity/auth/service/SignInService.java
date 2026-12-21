@@ -38,7 +38,7 @@ public class SignInService {
      * @throws UnauthorizedException 401 for an unknown username, a wrong password, or an account
      *                               that can't sign in, below the lockout threshold
      */
-    public LoginOutcome login(final String username, final String password) {
+    public LoginOutcome login(String username, String password) {
         Optional<UserAccount> account = userAccountRepository.findByUsername(username);
         String subject = account.map(UserAccount::getId)
                 .map(lockout::subjectForAccount)

@@ -74,7 +74,7 @@ public class ListFilter {
      *
      * @param sortProperties API sort field -> entity property; any other field is a 422
      */
-    public Pageable pageable(final Map<String, String> sortProperties, final String defaultSort) {
+    public Pageable pageable(Map<String, String> sortProperties, String defaultSort) {
         String requested = sort == null || sort.isBlank() ? defaultSort : sort.trim();
         String[] fieldAndDirection = requested.split(":", -1);
         String property = fieldAndDirection.length == 2 ? sortProperties.get(fieldAndDirection[0]) : null;

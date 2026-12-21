@@ -32,14 +32,14 @@ public class ApiClientAuthController {
     /** Exchanges a merchant API client's secret for an access token; no refresh token is issued. */
     @PostMapping("/client-token")
     public ResponseEntity<ApiResponse<ClientAccessTokenResponse>> clientToken(
-            @RequestBody @Valid final ClientCredentialsRequest body) {
+            @RequestBody @Valid ClientCredentialsRequest body) {
         return ApiResponses.ok(clientCredentials.exchange(body));
     }
 
     /** Ends the current client session, or every session of the API client when {@code allDevices} is true. */
     @PostMapping("/client-logout")
-    public ResponseEntity<Void> clientLogout(@AuthenticationPrincipal final AccessSession session,
-                                             @RequestParam(defaultValue = "false") final boolean allDevices) {
+    public ResponseEntity<Void> clientLogout(@AuthenticationPrincipal AccessSession session,
+                                             @RequestParam(defaultValue = "false") boolean allDevices) {
         sessionService.logoutClient(session, allDevices);
         return ResponseEntity.noContent().build();
     }

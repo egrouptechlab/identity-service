@@ -114,11 +114,11 @@ class SignInServiceTest {
     }
 
     /** {@code id} is always 7 here, matching the stubs above that key off that account id. */
-    private static UserAccount activeAccount(final String username, final String passwordHash) {
+    private static UserAccount activeAccount(String username, String passwordHash) {
         return accountWithStatus(username, passwordHash, "ACTIVE");
     }
 
-    private static UserAccount accountWithStatus(final String username, final String passwordHash, final String status) {
+    private static UserAccount accountWithStatus(String username, String passwordHash, String status) {
         UserAccount account = new UserAccount();
         ReflectionTestUtils.setField(account, "id", 7L);
         ReflectionTestUtils.setField(account, "username", username);

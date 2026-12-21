@@ -28,7 +28,7 @@ public class OrganisationSpecifications {
         return (root, query, cb) -> cb.isFalse(root.get("deleted"));
     }
 
-    public static Specification<Organisation> countryCode(final String countryCode) {
+    public static Specification<Organisation> countryCode(String countryCode) {
         return (root, query, cb) -> cb.equal(root.get("country").get("countryCode"), countryCode);
     }
 
@@ -36,18 +36,18 @@ public class OrganisationSpecifications {
      * Trading name or registration number starts with {@code pattern} (already {@code term%} with
      * wildcards escaped). No {@code lower()}: the collation ignores case and the indexes stay usable.
      */
-    public static Specification<Organisation> startsWith(final String pattern) {
+    public static Specification<Organisation> startsWith(String pattern) {
         return (root, query, cb) -> cb.or(
                 cb.like(root.get("tradingName"), pattern, ListFilter.LIKE_ESCAPE),
                 cb.like(root.get("registrationNumber"), pattern, ListFilter.LIKE_ESCAPE));
     }
 
-    public static Specification<Organisation> status(final String status) {
+    public static Specification<Organisation> status(String status) {
         return (root, query, cb) -> cb.equal(root.get("status"), status);
     }
 
     /** The merchant has a live row for this feature's product, whatever its status. */
-    public static Specification<Organisation> hasFeature(final com.stride.identity.merchant.model.MerchantFeature feature) {
+    public static Specification<Organisation> hasFeature(com.stride.identity.merchant.model.MerchantFeature feature) {
         return (root, query, cb) -> {
             Subquery<Long> subquery = query.subquery(Long.class);
             var op = subquery.from(OrganisationProduct.class);
@@ -60,16 +60,16 @@ public class OrganisationSpecifications {
         };
     }
 
-    public static Specification<Organisation> createdFrom(final Instant from) {
+    public static Specification<Organisation> createdFrom(Instant from) {
         return (root, query, cb) -> cb.greaterThanOrEqualTo(root.get("createdAt"), from);
     }
 
-    public static Specification<Organisation> createdBefore(final Instant to) {
+    public static Specification<Organisation> createdBefore(Instant to) {
         return (root, query, cb) -> cb.lessThan(root.get("createdAt"), to);
     }
 
     /** The merchant's `psp`/`MERCHANT` KYB row has this exact status. */
-    public static Specification<Organisation> kybStatus(final String kybStatus) {
+    public static Specification<Organisation> kybStatus(String kybStatus) {
         return (root, query, cb) -> cb.exists(kybSubquery(root, query, cb, kybStatus));
     }
 
@@ -92,8 +92,8 @@ public class OrganisationSpecifications {
         return (root, query, cb) -> cb.disjunction();
     }
 
-    private static Subquery<Long> kybSubquery(final jakarta.persistence.criteria.Root<Organisation> root, final jakarta.persistence.criteria.CriteriaQuery<?> query,
-                                        final jakarta.persistence.criteria.CriteriaBuilder cb, final String kybStatus) {
+    private static Subquery<Long> kybSubquery(jakarta.persistence.criteria.Root<Organisation> root, jakarta.persistence.criteria.CriteriaQuery<?> query,
+                                        jakarta.persistence.criteria.CriteriaBuilder cb, String kybStatus) {
         Subquery<Long> subquery = query.subquery(Long.class);
         var op = subquery.from(OrganisationProduct.class);
         var product = op.join("product");
@@ -107,8 +107,8 @@ public class OrganisationSpecifications {
         return subquery;
     }
 
-    private static Subquery<Long> documentSubquery(final jakarta.persistence.criteria.Root<Organisation> root, final jakarta.persistence.criteria.CriteriaQuery<?> query,
-                                             final jakarta.persistence.criteria.CriteriaBuilder cb) {
+    private static Subquery<Long> documentSubquery(jakarta.persistence.criteria.Root<Organisation> root, jakarta.persistence.criteria.CriteriaQuery<?> query,
+                                             jakarta.persistence.criteria.CriteriaBuilder cb) {
         Subquery<Long> subquery = query.subquery(Long.class);
         var kyc = subquery.from(KycDocument.class);
         Subquery<Long> personLink = subquery.subquery(Long.class);

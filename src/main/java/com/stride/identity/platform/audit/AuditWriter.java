@@ -34,7 +34,7 @@ public class AuditWriter {
     private final Clock clock;
 
     @Transactional
-    public void record(final AuditEntry entry) {
+    public void record(AuditEntry entry) {
         try {
             auditLogs.saveAndFlush(toAuditLog(entry));
             log.info("[AUDIT][Write] action={}, entityType={}, entityId={}, organisationId={}, userAccountId={}, apiClientId={}",
@@ -47,7 +47,7 @@ public class AuditWriter {
         }
     }
 
-    private AuditLog toAuditLog(final AuditEntry entry) {
+    private AuditLog toAuditLog(AuditEntry entry) {
         AuditLog row = new AuditLog();
         row.setUserAccountId(entry.getUserAccountId());
         row.setApiClientId(entry.getApiClientId());
@@ -67,7 +67,7 @@ public class AuditWriter {
         return row;
     }
 
-    private JsonNode toJson(final Object value) {
+    private JsonNode toJson(Object value) {
         if (value == null) {
             return null;
         }

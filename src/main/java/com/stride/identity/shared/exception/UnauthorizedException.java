@@ -9,7 +9,7 @@ import org.springframework.http.HttpStatus;
  */
 public class UnauthorizedException extends ApiException {
 
-    public UnauthorizedException(final String message) {
+    public UnauthorizedException(String message) {
         super(HttpStatus.UNAUTHORIZED, null, message, null);
     }
 

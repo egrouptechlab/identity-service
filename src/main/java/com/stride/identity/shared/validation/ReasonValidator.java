@@ -17,7 +17,7 @@ public class ReasonValidator {
      * @return the reason without surrounding spaces
      * @throws ValidationException when the reason is missing, too short or too long
      */
-    public static String requireReason(final String field, final String reason) {
+    public static String requireReason(String field, String reason) {
         String trimmed = reason == null ? "" : reason.trim();
         if (trimmed.length() < MIN_LENGTH || trimmed.length() > MAX_LENGTH) {
             throw ValidationException.field(field, "Give a " + field + " from " + MIN_LENGTH + " to " + MAX_LENGTH + " characters.");

@@ -50,8 +50,8 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
     private final ObjectMapper objectMapper;
 
     @Override
-    protected void doFilterInternal(@NonNull final HttpServletRequest request, @NonNull final HttpServletResponse response,
-                                     @NonNull final FilterChain filterChain) throws IOException, ServletException {
+    protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
+                                     @NonNull FilterChain filterChain) throws IOException, ServletException {
         String token = extractToken(request);
 
         if (token != null) {
@@ -72,7 +72,7 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
     }
 
     /** The token after {@code "Bearer "}, or {@code null} when the header is missing or malformed. */
-    private String extractToken(final HttpServletRequest request) {
+    private String extractToken(HttpServletRequest request) {
         String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (authHeader != null && authHeader.startsWith(BEARER_PREFIX) && authHeader.length() > BEARER_PREFIX.length()) {
             return authHeader.substring(BEARER_PREFIX.length());
@@ -85,7 +85,7 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
      * token is never logged. Empty when the token is unknown, expired, unreadable, or its session
      * family has been revoked.
      */
-    private Optional<AccessSession> lookUp(final String token) {
+    private Optional<AccessSession> lookUp(String token) {
         String sessionJson = redis.get(RedisKeys.accessSession(Hashing.hashSha256(token)));
         if (sessionJson == null || sessionJson.isEmpty()) {
             log.info("[AUTH][HeaderAuthFilter] access token rejected: not found or expired");
@@ -112,7 +112,7 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
         return Optional.of(session);
     }
 
-    private AccessSession readSession(final String sessionJson) {
+    private AccessSession readSession(String sessionJson) {
         try {
             return objectMapper.readValue(sessionJson, AccessSession.class);
         } catch (JsonProcessingException e) {
@@ -120,7 +120,7 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
         }
     }
 
-    private void setSecurityContext(final AccessSession session, final HttpServletRequest request) {
+    private void setSecurityContext(AccessSession session, HttpServletRequest request) {
         var authorities = authorityResolver.resolveAuthorityCodesForRequest(session, request).stream()
                 .map(SimpleGrantedAuthority::new).toList();
         var authentication = new UsernamePasswordAuthenticationToken(session, null, authorities);

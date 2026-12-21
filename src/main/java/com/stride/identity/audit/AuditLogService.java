@@ -69,13 +69,13 @@ public class AuditLogService {
     private final OrganisationRepository organisations;
     private final Clock clock;
 
-    public PagedResponse<AuditLogResponse> list(final AuditLogFilter filter) {
+    public PagedResponse<AuditLogResponse> list(AuditLogFilter filter) {
         filter.validate();
         Page<AuditLog> page = auditLogs.findAll(specification(filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
         return PagedResponse.of(toResponses(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(), totals());
     }
 
-    public AuditLogResponse get(final long id) {
+    public AuditLogResponse get(long id) {
         return auditLogs.findById(id)
                 .map(row -> toResponses(List.of(row)).getFirst())
                 .orElseThrow(() -> new NotFoundException("Audit entry not found."));
@@ -99,7 +99,7 @@ public class AuditLogService {
         return totals;
     }
 
-    private static Specification<AuditLog> specification(final AuditLogFilter filter) {
+    private static Specification<AuditLog> specification(AuditLogFilter filter) {
         return (row, criteriaQuery, criteria) -> {
             List<Predicate> conditions = new ArrayList<>();
             if (filter.getUserAccountId() != null) conditions.add(criteria.equal(row.get("userAccountId"), filter.getUserAccountId()));
@@ -114,7 +114,7 @@ public class AuditLogService {
         };
     }
 
-    private List<AuditLogResponse> toResponses(final List<AuditLog> rows) {
+    private List<AuditLogResponse> toResponses(List<AuditLog> rows) {
         if (rows.isEmpty()) {
             return List.of();
         }
@@ -146,15 +146,15 @@ public class AuditLogService {
                 .toList();
     }
 
-    private static List<String> names(final AuditAction... actions) {
+    private static List<String> names(AuditAction... actions) {
         return Arrays.stream(actions).map(Enum::name).toList();
     }
 
-    private static List<Long> distinct(final List<AuditLog> rows, final Function<AuditLog, Long> id) {
+    private static List<Long> distinct(List<AuditLog> rows, Function<AuditLog, Long> id) {
         return rows.stream().map(id).filter(Objects::nonNull).distinct().toList();
     }
 
-    private static String lookup(final Map<Long, String> names, final Long id) {
+    private static String lookup(Map<Long, String> names, Long id) {
         return id == null ? null : names.get(id);
     }
 }

@@ -48,7 +48,7 @@ public class MerchantContactService {
 
     /** Saves the address of this type, replacing any existing one of the same type. */
     @Transactional
-    public MerchantProfileResponse saveAddress(final long merchantId, final MerchantCaptureRequest.Address input, final AccessSession actor) {
+    public MerchantProfileResponse saveAddress(long merchantId, MerchantCaptureRequest.Address input, AccessSession actor) {
         Organisation merchant = merchantLookup.require(merchantId);
         MerchantInputValidator.requireAddressType("addressType", input.getAddressType());
         Country country = countryRepository.findByCountryCodeAndDeletedFalse(input.getCountryCode())
@@ -62,7 +62,7 @@ public class MerchantContactService {
     }
 
     @Transactional
-    public MerchantProfileResponse addPerson(final long merchantId, final MerchantCaptureRequest.Person input, final AccessSession actor) {
+    public MerchantProfileResponse addPerson(long merchantId, MerchantCaptureRequest.Person input, AccessSession actor) {
         Organisation merchant = merchantLookup.require(merchantId);
         MerchantInputValidator.requirePersonCodes("", input);
         Person person = personService.findOrCreate(personMapper.toNewPersonDetails(input), merchant.getCountry().getCountryCode());
@@ -76,7 +76,7 @@ public class MerchantContactService {
 
     /** Unlinks a person from the merchant. The last linked person can't be removed. */
     @Transactional
-    public void removePerson(final long merchantId, final long linkId, final AccessSession actor) {
+    public void removePerson(long merchantId, long linkId, AccessSession actor) {
         Organisation merchant = merchantLookup.require(merchantId);
         OrganisationPerson link = organisationPersonRepository.findByIdAndOrganisationIdAndDeletedFalse(linkId, merchantId)
                 .orElseThrow(() -> new NotFoundException("Merchant person link not found."));
@@ -90,7 +90,7 @@ public class MerchantContactService {
         recordAudit(AuditAction.PERSON_REMOVED, merchantId, link.getId(), actor);
     }
 
-    private void removeAddressesOfType(final long merchantId, final String addressType) {
+    private void removeAddressesOfType(long merchantId, String addressType) {
         addressRepository.findByOrganisationIdAndDeletedFalseOrderByIdAsc(merchantId).stream()
                 .filter(address -> address.getAddressType().equals(addressType))
                 .forEach(address -> {
@@ -99,7 +99,7 @@ public class MerchantContactService {
                 });
     }
 
-    private void requireNewRelationship(final long merchantId, final long personId, final String relationship) {
+    private void requireNewRelationship(long merchantId, long personId, String relationship) {
         boolean alreadyLinked = organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(merchantId).stream()
                 .anyMatch(link -> link.getPerson().getId().equals(personId) && link.getRelationship().equals(relationship));
         if (alreadyLinked) {
@@ -107,12 +107,12 @@ public class MerchantContactService {
         }
     }
 
-    private void markUpdated(final Organisation merchant) {
+    private void markUpdated(Organisation merchant) {
         merchant.setUpdatedAt(DbTime.now(clock));
         organisationRepository.save(merchant);
     }
 
-    private void recordAudit(final AuditAction action, final long merchantId, final long linkId, final AccessSession actor) {
+    private void recordAudit(AuditAction action, long merchantId, long linkId, AccessSession actor) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(action)
                 .aboutMerchant(merchantId)

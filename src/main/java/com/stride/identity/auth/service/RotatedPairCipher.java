@@ -26,7 +26,7 @@ class RotatedPairCipher {
     private static final int IV_BYTES = 12;
     private static final int TAG_BITS = 128;
 
-    static String seal(final String oldRefreshToken, final String plaintext) {
+    static String seal(String oldRefreshToken, String plaintext) {
         try {
             byte[] iv = new byte[IV_BYTES];
             RANDOM.nextBytes(iv);
@@ -42,7 +42,7 @@ class RotatedPairCipher {
         }
     }
 
-    static String open(final String oldRefreshToken, final String sealed) {
+    static String open(String oldRefreshToken, String sealed) {
         try {
             byte[] in = Base64.getDecoder().decode(sealed);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
@@ -53,7 +53,7 @@ class RotatedPairCipher {
         }
     }
 
-    private static SecretKeySpec key(final String oldRefreshToken) {
+    private static SecretKeySpec key(String oldRefreshToken) {
         byte[] key = HexFormat.of().parseHex(Hashing.hashSha256("rotated-pair:" + oldRefreshToken));
         return new SecretKeySpec(key, "AES");
     }

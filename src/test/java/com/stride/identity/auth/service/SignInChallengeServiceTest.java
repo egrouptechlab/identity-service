@@ -161,7 +161,7 @@ class SignInChallengeServiceTest {
         verify(notifier).sendCode(eq(account), anyString());
     }
 
-    private void openChallenge(final String codeHash) {
+    private void openChallenge(String codeHash) {
         when(redis.get(RedisKeys.challenge(CHALLENGE))).thenReturn("7");
         when(redis.get(RedisKeys.challengeCode(CHALLENGE))).thenReturn(codeHash);
     }
@@ -174,7 +174,7 @@ class SignInChallengeServiceTest {
         return account;
     }
 
-    private static Person person(final String phone, final String email) {
+    private static Person person(String phone, String email) {
         Person person = new Person();
         person.setPhoneNumber(phone);
         person.setEmail(email);

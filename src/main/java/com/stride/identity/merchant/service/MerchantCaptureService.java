@@ -59,7 +59,7 @@ public class MerchantCaptureService {
     private final Clock clock;
 
     @Transactional
-    public MerchantProfileResponse create(final MerchantCaptureRequest request, final AccessSession actor) {
+    public MerchantProfileResponse create(MerchantCaptureRequest request, AccessSession actor) {
         validateCodes(request);
         Country country = requireCountry("countryCode", request.getCountryCode());
         requireUniqueRegistration(country, request.getRegistrationNumber().trim());
@@ -74,7 +74,7 @@ public class MerchantCaptureService {
         return profileService.get(merchant.getId());
     }
 
-    private static void validateCodes(final MerchantCaptureRequest request) {
+    private static void validateCodes(MerchantCaptureRequest request) {
         MerchantInputValidator.requireOrganisationType("organisationType", request.getOrganisationType());
         MerchantInputValidator.requireDistinctAddressTypes(request.getAddresses());
         List<MerchantCaptureRequest.Person> people = request.getPeople();
@@ -83,31 +83,31 @@ public class MerchantCaptureService {
         }
     }
 
-    private Country requireCountry(final String field, final String countryCode) {
+    private Country requireCountry(String field, String countryCode) {
         return countryRepository.findByCountryCodeAndDeletedFalse(countryCode)
                 .orElseThrow(() -> ValidationException.field(field, "Choose a supported country."));
     }
 
     /** A registration number belongs to one merchant per country; the existing merchant's id is returned on a clash. */
-    private void requireUniqueRegistration(final Country country, final String registrationNumber) {
+    private void requireUniqueRegistration(Country country, String registrationNumber) {
         organisationRepository.findFirstByCountry_IdAndRegistrationNumberAndDeletedFalse(country.getId(), registrationNumber)
                 .ifPresent(existing -> {
                     throw new DuplicateMerchantException(existing.getId());
                 });
     }
 
-    private Organisation saveMerchant(final MerchantCaptureRequest request, final Country country, final Instant now) {
+    private Organisation saveMerchant(MerchantCaptureRequest request, Country country, Instant now) {
         return organisationRepository.saveAndFlush(merchantMapper.toNewMerchant(request, country, now));
     }
 
     /** KYB is the merchant's {@code psp}/{@code MERCHANT} product row, starting {@code PENDING}. */
-    private void startKyb(final long merchantId, final Instant now) {
+    private void startKyb(long merchantId, Instant now) {
         var pspProduct = productRepository.findByCodeAndDeletedFalse(MerchantCodes.PSP_PRODUCT)
                 .orElseThrow(() -> new IllegalStateException("Required psp product is not provisioned"));
         organisationProductRepository.save(merchantMapper.toNewKybRecord(merchantId, pspProduct, now));
     }
 
-    private void saveAddresses(final long merchantId, final MerchantCaptureRequest request) {
+    private void saveAddresses(long merchantId, MerchantCaptureRequest request) {
         List<MerchantCaptureRequest.Address> addresses = request.getAddresses();
         for (int index = 0; index < addresses.size(); index++) {
             MerchantCaptureRequest.Address input = addresses.get(index);
@@ -116,7 +116,7 @@ public class MerchantCaptureService {
         }
     }
 
-    private void savePeople(final long merchantId, final MerchantCaptureRequest request) {
+    private void savePeople(long merchantId, MerchantCaptureRequest request) {
         Set<String> personAndRelationshipPairs = new HashSet<>();
         for (MerchantCaptureRequest.Person input : request.getPeople()) {
             Person person = personService.findOrCreate(personMapper.toNewPersonDetails(input), request.getCountryCode());
@@ -127,7 +127,7 @@ public class MerchantCaptureService {
         }
     }
 
-    private void recordCreation(final Organisation merchant, final AccessSession actor) {
+    private void recordCreation(Organisation merchant, AccessSession actor) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(AuditAction.MERCHANT_CREATED)
                 .aboutMerchant(merchant.getId())

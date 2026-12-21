@@ -34,13 +34,13 @@ public class MerchantSyncService {
 
     /** Reads the merchant now, inside the caller's transaction, and sends it after that transaction commits. */
     @Transactional
-    public void sendAfterCommit(final Organisation merchant) {
+    public void sendAfterCommit(Organisation merchant) {
         events.publishEvent(merchantMapper.toSyncRequest(merchant));
     }
 
     /** Sends the merchant read by {@link #sendAfterCommit} to each service; a rolled-back change never gets here. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void send(final MerchantSyncRequest request) {
+    public void send(MerchantSyncRequest request) {
         String path = MERCHANTS_PATH + request.getOrganisationId();
         Map<String, String> results = new LinkedHashMap<>();
         results.put("collection", paymentServiceClient.put(paymentServices.getCollection(), path, request));

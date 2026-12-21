@@ -62,7 +62,7 @@ public class CommunicationQueueSetup {
     }
 
     /** The queue Communication Service reads from, wired to the dead-letter queue created above. */
-    private void createMainQueueBoundToExchange(final DirectExchange exchange) {
+    private void createMainQueueBoundToExchange(DirectExchange exchange) {
         Map<String, Object> deadLetterArgs = Map.of(
                 DEAD_LETTER_EXCHANGE_ARG, deadLetterExchangeName(),
                 DEAD_LETTER_ROUTING_KEY_ARG, deadLetterRoutingKey());
@@ -73,7 +73,7 @@ public class CommunicationQueueSetup {
                 settings.getQueue(), exchange.getName(), settings.getRoutingKey(), deadLetterQueueName());
     }
 
-    private void declareExchangeIfMissing(final DirectExchange exchange) {
+    private void declareExchangeIfMissing(DirectExchange exchange) {
         if (exchangeExists(exchange.getName())) {
             log.info("[RabbitMQ][Setup] exchange already exists, left as is: exchange={}", exchange.getName());
             return;
@@ -83,7 +83,7 @@ public class CommunicationQueueSetup {
     }
 
     /** A passive declare: never creates or changes the queue. */
-    private boolean queueExists(final String name) {
+    private boolean queueExists(String name) {
         return rabbitAdmin.getQueueInfo(name) != null;
     }
 
@@ -91,7 +91,7 @@ public class CommunicationQueueSetup {
      * A passive declare on its own channel: the broker closes the channel when the exchange is
      * missing ({@code NOT_FOUND}), which is the "doesn't exist" answer, not a startup failure.
      */
-    private boolean exchangeExists(final String name) {
+    private boolean exchangeExists(String name) {
         try {
             rabbitTemplate.execute(channel -> channel.exchangeDeclarePassive(name));
             return true;

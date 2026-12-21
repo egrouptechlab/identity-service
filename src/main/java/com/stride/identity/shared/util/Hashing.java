@@ -13,7 +13,7 @@ import lombok.experimental.UtilityClass;
 public class Hashing {
 
     /** Lower-case hex SHA-256 of the UTF-8 bytes of {@code value}. */
-    public static String hashSha256(final String value) {
+    public static String hashSha256(String value) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);

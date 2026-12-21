@@ -76,7 +76,7 @@ public class MerchantListService {
     private final AuditCreations auditCreations;
     private final AccountDirectory accountDirectory;
 
-    public PagedResponse<MerchantRowResponse> list(final MerchantListFilter filter) {
+    public PagedResponse<MerchantRowResponse> list(MerchantListFilter filter) {
         Specification<Organisation> filters = filterSpecification(filter);
         filter.validate();
         Specification<Organisation> filtersAndStage = filter.getStage() == null
@@ -90,7 +90,7 @@ public class MerchantListService {
     }
 
     /** One column per stage, each with its total and its newest {@link #BOARD_COLUMN_SIZE} merchants. */
-    public MerchantBoardResponse board(final String search, final String countryCode) {
+    public MerchantBoardResponse board(String search, String countryCode) {
         Specification<Organisation> filters = filterSpecification(MerchantListFilter.forBoard(search, countryCode));
         Map<String, Long> totals = totalsByStage(filters);
         Pageable newestFirst = PageRequest.of(0, BOARD_COLUMN_SIZE, Sort.by(SORT_PROPERTIES.get(SORT_CREATED_AT)).descending());
@@ -101,11 +101,11 @@ public class MerchantListService {
         return new MerchantBoardResponse(columns);
     }
 
-    public MerchantRowResponse rowFor(final Organisation organisation) {
+    public MerchantRowResponse rowFor(Organisation organisation) {
         return toRows(List.of(organisation)).getFirst();
     }
 
-    private List<MerchantRowResponse> toRows(final List<Organisation> organisations) {
+    private List<MerchantRowResponse> toRows(List<Organisation> organisations) {
         if (organisations.isEmpty()) {
             return List.of();
         }
@@ -133,7 +133,7 @@ public class MerchantListService {
     }
 
     /** Organisation id -> documents of the merchant itself plus those of its linked people. */
-    private Map<Long, Long> documentCounts(final List<Long> organisationIds) {
+    private Map<Long, Long> documentCounts(List<Long> organisationIds) {
         Map<Long, Long> counts = kycDocumentRepository.countByOrganisationIdIn(organisationIds).stream()
                 .collect(toMap(OrganisationDocumentCount::getOrganisationId, OrganisationDocumentCount::getDocumentCount));
         kycDocumentRepository.countLinkedPersonDocumentsByOrganisationIdIn(organisationIds)
@@ -142,7 +142,7 @@ public class MerchantListService {
     }
 
     /** Organisation id -> documents, its own and its people's, still waiting for review. */
-    private Map<Long, Long> documentsAwaitingReview(final List<Long> organisationIds) {
+    private Map<Long, Long> documentsAwaitingReview(List<Long> organisationIds) {
         Map<Long, Long> counts = new HashMap<>();
         kycDocumentRepository.countByOrganisationIdInAndStatus(organisationIds, StatusCodes.UPLOADED)
                 .forEach(count -> counts.merge(count.getOrganisationId(), count.getDocumentCount(), Long::sum));
@@ -151,12 +151,12 @@ public class MerchantListService {
         return counts;
     }
 
-    private static Map<Long, Long> totals(final List<OrganisationCount> counts) {
+    private static Map<Long, Long> totals(List<OrganisationCount> counts) {
         return counts.stream().collect(toMap(OrganisationCount::getOrganisationId, OrganisationCount::getTotal, Long::sum));
     }
 
     /** Organisation id -> who captured it, from {@code MERCHANT_CREATED}, for the whole page at once. */
-    private Map<Long, MerchantProfileResponse.Actor> creators(final List<Long> organisationIds) {
+    private Map<Long, MerchantProfileResponse.Actor> creators(List<Long> organisationIds) {
         Map<Long, AuditLog> created = auditCreations.firstByEntity(AuditEntityType.ORGANISATION, organisationIds, AuditAction.MERCHANT_CREATED);
         Map<Long, String> names = accountDirectory.fullNames(created.values().stream().map(AuditLog::getUserAccountId).toList());
         Map<Long, MerchantProfileResponse.Actor> creators = new HashMap<>();
@@ -166,13 +166,13 @@ public class MerchantListService {
         return creators;
     }
 
-    private MerchantRowResponse toRow(final Organisation organisation, final List<OrganisationProduct> products,
-                                      final MerchantRowCounts counts, final MerchantProfileResponse.Actor createdBy) {
+    private MerchantRowResponse toRow(Organisation organisation, List<OrganisationProduct> products,
+                                      MerchantRowCounts counts, MerchantProfileResponse.Actor createdBy) {
         return merchantMapper.toMerchantRowResponse(organisation, progress(organisation, products, counts), counts, createdBy);
     }
 
-    private MerchantProgress progress(final Organisation organisation, final List<OrganisationProduct> products,
-                                      final MerchantRowCounts counts) {
+    private MerchantProgress progress(Organisation organisation, List<OrganisationProduct> products,
+                                      MerchantRowCounts counts) {
         OrganisationProduct kyb = MerchantProducts.findKyb(products).orElse(null);
         String kybStatus = kyb == null ? StatusCodes.PENDING : kyb.getStatus();
         long documentCount = counts.getDocuments();
@@ -196,7 +196,7 @@ public class MerchantListService {
     }
 
     /** Every filter except stage; a filter that wasn't sent adds nothing. */
-    private static Specification<Organisation> filterSpecification(final MerchantListFilter filter) {
+    private static Specification<Organisation> filterSpecification(MerchantListFilter filter) {
         Specification<Organisation> spec = OrganisationSpecifications.notDeleted();
         if (filter.getCountryCode() != null) {
             spec = spec.and(OrganisationSpecifications.countryCode(filter.getCountryCode()));
@@ -222,7 +222,7 @@ public class MerchantListService {
         return spec;
     }
 
-    private static Specification<Organisation> stageSpecification(final Stage stage) {
+    private static Specification<Organisation> stageSpecification(Stage stage) {
         return switch (stage) {
             case CAPTURED -> OrganisationSpecifications.stageCaptured();
             case KYB_IN_REVIEW -> OrganisationSpecifications.stageKybInReview();
@@ -231,7 +231,7 @@ public class MerchantListService {
         };
     }
 
-    private Map<String, Long> totalsByStage(final Specification<Organisation> filters) {
+    private Map<String, Long> totalsByStage(Specification<Organisation> filters) {
         Map<String, Long> totals = new LinkedHashMap<>();
         for (Stage stage : Stage.values()) {
             totals.put(stage.name(), organisationRepository.count(filters.and(stageSpecification(stage))));

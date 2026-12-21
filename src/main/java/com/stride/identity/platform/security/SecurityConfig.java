@@ -50,16 +50,16 @@ public class SecurityConfig {
 
     /** Not a {@code @Component} itself — see its class javadoc for why this has to be a plain {@code @Bean}. */
     @Bean
-    public HeaderAuthFilter headerAuthFilter(final RedisUtil redis, final RequestAuthorityResolver authorityResolver,
-                                              final ObjectMapper objectMapper) {
+    public HeaderAuthFilter headerAuthFilter(RedisUtil redis, RequestAuthorityResolver authorityResolver,
+                                              ObjectMapper objectMapper) {
         return new HeaderAuthFilter(redis, authorityResolver, objectMapper);
     }
 
     /** {@code /merchants/**}: every route needs a signed-in session; permissions are per route. */
     @Bean
     @Order(1)
-    public SecurityFilterChain onboardingFilterChain(final HttpSecurity httpSecurity, final HeaderAuthFilter headerAuthFilter,
-                                                     final ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain onboardingFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
+                                                     ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, ONBOARDING_ROUTES, PUBLIC_ONBOARDING_ROUTES, headerAuthFilter, objectMapper);
     }
 
@@ -69,31 +69,31 @@ public class SecurityConfig {
      */
     @Bean
     @Order(2)
-    public SecurityFilterChain identityAuthFilterChain(final HttpSecurity httpSecurity, final HeaderAuthFilter headerAuthFilter,
-                                                       final ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain identityAuthFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
+                                                       ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, IDENTITY_ROUTES, PUBLIC_IDENTITY_ROUTES, headerAuthFilter, objectMapper);
     }
 
     /** {@code /users/**}: back-office user management; every route needs a session and {@code psp.staff.manage}. */
     @Bean
     @Order(3)
-    public SecurityFilterChain userFilterChain(final HttpSecurity httpSecurity, final HeaderAuthFilter headerAuthFilter,
-                                               final ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain userFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
+                                               ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, USER_ROUTES, new String[0], headerAuthFilter, objectMapper);
     }
 
     @Bean
     @Order(4)
-    public SecurityFilterChain roleFilterChain(final HttpSecurity httpSecurity, final HeaderAuthFilter headerAuthFilter,
-                                               final ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain roleFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
+                                               ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, ROLE_ROUTES, new String[0], headerAuthFilter, objectMapper);
     }
 
     /** {@code /audit-logs/**}: the read-only audit log; every route needs a session and {@code psp.audit.view}. */
     @Bean
     @Order(5)
-    public SecurityFilterChain auditFilterChain(final HttpSecurity httpSecurity, final HeaderAuthFilter headerAuthFilter,
-                                                final ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain auditFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
+                                                ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, AUDIT_ROUTES, new String[0], headerAuthFilter, objectMapper);
     }
 
@@ -103,8 +103,8 @@ public class SecurityConfig {
      */
     @Bean
     @Order(6)
-    public SecurityFilterChain actuatorFilterChain(final HttpSecurity httpSecurity, final HeaderAuthFilter headerAuthFilter,
-                                                   final ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain actuatorFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
+                                                   ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, ACTUATOR_ROUTES, PUBLIC_ACTUATOR_ROUTES, headerAuthFilter, objectMapper);
     }
 
@@ -113,8 +113,8 @@ public class SecurityConfig {
      * permission -> 403 envelope. Both are written directly: they happen in the filter chain,
      * before any controller, where {@code GlobalExceptionHandler} doesn't apply.
      */
-    private static SecurityFilterChain buildChain(final HttpSecurity httpSecurity, final String routes, final String[] publicRoutes,
-                                                  final HeaderAuthFilter headerAuthFilter, final ObjectMapper objectMapper) throws Exception {
+    private static SecurityFilterChain buildChain(HttpSecurity httpSecurity, String routes, String[] publicRoutes,
+                                                  HeaderAuthFilter headerAuthFilter, ObjectMapper objectMapper) throws Exception {
         return httpSecurity
                 .securityMatcher(routes)
                 .csrf(AbstractHttpConfigurer::disable)
@@ -139,7 +139,7 @@ public class SecurityConfig {
      * otherwise also register it as a plain servlet filter outside the chain, on every request.
      */
     @Bean
-    public FilterRegistrationBean<HeaderAuthFilter> onboardingHeaderAuthFilterRegistration(final HeaderAuthFilter filter) {
+    public FilterRegistrationBean<HeaderAuthFilter> onboardingHeaderAuthFilterRegistration(HeaderAuthFilter filter) {
         FilterRegistrationBean<HeaderAuthFilter> registration = new FilterRegistrationBean<>(filter);
         registration.setEnabled(false);
         return registration;

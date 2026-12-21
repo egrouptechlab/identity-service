@@ -47,27 +47,27 @@ class IntrospectionServiceTest {
         org.mockito.Mockito.lenient().when(userAccountRepository.findById(7L)).thenReturn(java.util.Optional.of(account));
     }
 
-    private static AccessSession userSession(final long userAccountId) {
+    private static AccessSession userSession(long userAccountId) {
         return new AccessSession(AccessSession.PrincipalType.USER, userAccountId, "fam");
     }
 
-    private static AccessSession apiClientSession(final long apiClientId) {
+    private static AccessSession apiClientSession(long apiClientId) {
         return new AccessSession(AccessSession.PrincipalType.API_CLIENT, apiClientId, "fam");
     }
 
-    private static Role roleWith(final String code) throws Exception {
+    private static Role roleWith(String code) throws Exception {
         Role role = new Role();
         set(role, "code", code);
         return role;
     }
 
-    private static RoleAssignment assignmentFor(final Role role) throws Exception {
+    private static RoleAssignment assignmentFor(Role role) throws Exception {
         RoleAssignment assignment = new RoleAssignment();
         set(assignment, "role", role);
         return assignment;
     }
 
-    private static void set(final Object target, final String field, final Object value) throws Exception {
+    private static void set(Object target, String field, Object value) throws Exception {
         ReflectionTestUtils.setField(target, field, value);
     }
 

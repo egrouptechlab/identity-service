@@ -27,7 +27,7 @@ public class PasswordChangeService {
     private final Clock clock;
 
     @Transactional
-    public void change(final AccessSession actor, final ChangePasswordRequest request) {
+    public void change(AccessSession actor, ChangePasswordRequest request) {
         if (!actor.isUser()) {
             throw new ForbiddenException("User sign-in required.");
         }
@@ -42,7 +42,7 @@ public class PasswordChangeService {
         accountSessions.endAllSessions(account.getId());
     }
 
-    private void validateNewPassword(final UserAccount account, final ChangePasswordRequest request) {
+    private void validateNewPassword(UserAccount account, ChangePasswordRequest request) {
         if (!passwordEncoder.matches(request.getCurrentPassword(), account.getPasswordHash())) {
             throw ValidationException.field("currentPassword", "Current password is incorrect.");
         }

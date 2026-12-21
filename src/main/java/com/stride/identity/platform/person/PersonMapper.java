@@ -13,8 +13,8 @@ public class PersonMapper {
      * @param email       already trimmed and in lower case, or {@code null}
      * @param countryCode the country the ID document was issued in, or {@code null} without one
      */
-    public Person toNewPerson(final NewPerson details, final String idNumber, final String phone, final String email,
-                              final String countryCode) {
+    public Person toNewPerson(NewPerson details, String idNumber, String phone, String email,
+                              String countryCode) {
         Person person = new Person();
         person.setFirstName(details.getFirstName().trim());
         person.setMiddleName(TextValues.trimOrNull(details.getMiddleName()));

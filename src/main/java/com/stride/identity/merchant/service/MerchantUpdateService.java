@@ -78,7 +78,7 @@ public class MerchantUpdateService {
     private final Clock clock;
 
     @Transactional
-    public MerchantProfileResponse update(final long merchantId, final ObjectNode body, final AccessSession actor) {
+    public MerchantProfileResponse update(long merchantId, ObjectNode body, AccessSession actor) {
         requireOnlyEditableFields(body);
         Organisation merchant = merchantLookup.require(merchantId);
 
@@ -103,7 +103,7 @@ public class MerchantUpdateService {
         return profileService.get(merchantId);
     }
 
-    private void requireOnlyEditableFields(final ObjectNode body) {
+    private void requireOnlyEditableFields(ObjectNode body) {
         for (Map.Entry<String, JsonNode> entry : body.properties()) {
             String fieldName = entry.getKey();
             if (!editableFields.containsKey(fieldName)) {
@@ -117,7 +117,7 @@ public class MerchantUpdateService {
     }
 
     /** Every editable field is text; JSON {@code null} clears it. */
-    private static String readText(final String fieldName, final JsonNode value) {
+    private static String readText(String fieldName, JsonNode value) {
         if (value.isNull()) {
             return null;
         }
@@ -127,28 +127,28 @@ public class MerchantUpdateService {
         return value.asText().trim();
     }
 
-    private void setLegalName(final Organisation merchant, final String value) {
+    private void setLegalName(Organisation merchant, String value) {
         merchant.setLegalName(required(LEGAL_NAME, value, MAX_NAME_LENGTH));
     }
 
-    private void setTradingName(final Organisation merchant, final String value) {
+    private void setTradingName(Organisation merchant, String value) {
         merchant.setTradingName(required(TRADING_NAME, value, MAX_NAME_LENGTH));
     }
 
-    private void setOrganisationType(final Organisation merchant, final String value) {
+    private void setOrganisationType(Organisation merchant, String value) {
         MerchantInputValidator.requireOrganisationType(ORGANISATION_TYPE, value);
         merchant.setOrganisationType(value);
     }
 
-    private void setRegistrationNumber(final Organisation merchant, final String value) {
+    private void setRegistrationNumber(Organisation merchant, String value) {
         merchant.setRegistrationNumber(required(REGISTRATION_NUMBER, value, MAX_REGISTRATION_NUMBER_LENGTH));
     }
 
-    private void setTaxNumber(final Organisation merchant, final String value) {
+    private void setTaxNumber(Organisation merchant, String value) {
         merchant.setTaxNumber(optional(TAX_NUMBER, value, MAX_TAX_NUMBER_LENGTH));
     }
 
-    private void setEmail(final Organisation merchant, final String value) {
+    private void setEmail(Organisation merchant, String value) {
         String email = optional(EMAIL, value, MAX_EMAIL_LENGTH);
         if (email != null && !EMAIL_PATTERN.matcher(email).matches()) {
             throw ValidationException.field(EMAIL, "Enter a valid email.");
@@ -156,14 +156,14 @@ public class MerchantUpdateService {
         merchant.setEmail(TextValues.lowerCaseOrNull(email));
     }
 
-    private void setPhoneNumber(final Organisation merchant, final String value) {
+    private void setPhoneNumber(Organisation merchant, String value) {
         if (value != null && !E164_DIGITS.matcher(value).matches()) {
             throw ValidationException.field(PHONE_NUMBER, "Use E.164 digits.");
         }
         merchant.setPhoneNumber(value);
     }
 
-    private void setWebsite(final Organisation merchant, final String value) {
+    private void setWebsite(Organisation merchant, String value) {
         String website = optional(WEBSITE, value, MAX_WEBSITE_LENGTH);
         if (website != null && !website.startsWith(HTTPS_PREFIX)) {
             throw ValidationException.field(WEBSITE, "Use an HTTPS URL.");
@@ -171,7 +171,7 @@ public class MerchantUpdateService {
         merchant.setWebsite(website);
     }
 
-    private void setCountry(final Organisation merchant, final String countryCode) {
+    private void setCountry(Organisation merchant, String countryCode) {
         if (countryCode == null) {
             throw ValidationException.field(COUNTRY_CODE, "Choose a country.");
         }
@@ -181,7 +181,7 @@ public class MerchantUpdateService {
     }
 
     /** A registration number belongs to one merchant per country. */
-    private void requireUniqueRegistration(final Organisation merchant) {
+    private void requireUniqueRegistration(Organisation merchant) {
         organisationRepository.findFirstByCountry_IdAndRegistrationNumberAndDeletedFalse(
                         merchant.getCountry().getId(), merchant.getRegistrationNumber())
                 .filter(other -> !other.getId().equals(merchant.getId()))
@@ -190,22 +190,22 @@ public class MerchantUpdateService {
                 });
     }
 
-    private static String required(final String fieldName, final String value, final int maxLength) {
+    private static String required(String fieldName, String value, int maxLength) {
         if (value == null || value.isBlank() || value.length() > maxLength) {
             throw ValidationException.field(fieldName, "Enter a value up to " + maxLength + " characters.");
         }
         return value;
     }
 
-    private static String optional(final String fieldName, final String value, final int maxLength) {
+    private static String optional(String fieldName, String value, int maxLength) {
         if (value != null && value.length() > maxLength) {
             throw ValidationException.field(fieldName, "Use at most " + maxLength + " characters.");
         }
         return value;
     }
 
-    private void recordAudit(final long merchantId, final Map<String, Object> oldValues, final Map<String, Object> newValues,
-                             final AccessSession actor) {
+    private void recordAudit(long merchantId, Map<String, Object> oldValues, Map<String, Object> newValues,
+                             AccessSession actor) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(AuditAction.MERCHANT_UPDATED)
                 .aboutMerchant(merchantId)

@@ -37,7 +37,7 @@ public class MerchantAuditReader {
     private final PersonRepository people;
 
     /** Who created the merchant, who last decided its KYB, and who last acted on each document and check. */
-    public MerchantProfileActors profileActors(final long merchantId) {
+    public MerchantProfileActors profileActors(long merchantId) {
         List<AuditLog> rows = auditLogs.findByEntityTypeAndEntityIdAndActionInOrderByCreatedAtAscIdAsc(
                 AuditEntityType.ORGANISATION, merchantId, ACTIONS);
         Map<Long, Person> actors = actorPersons(rows);
@@ -52,14 +52,14 @@ public class MerchantAuditReader {
                 .build();
     }
 
-    private static Actor actor(final AuditLog row, final Map<Long, Person> actors) {
+    private static Actor actor(AuditLog row, Map<Long, Person> actors) {
         return Actor.builder().id(row.getUserAccountId()).name(nameOf(actors.get(row.getUserAccountId())))
                 .at(row.getCreatedAt()).build();
     }
 
     /** Subject id -> name of whoever last did {@code action} to it. */
-    private static Map<Long, String> namesBySubject(final List<AuditLog> rows, final Map<Long, Person> actors,
-                                                    final AuditAction action) {
+    private static Map<Long, String> namesBySubject(List<AuditLog> rows, Map<Long, Person> actors,
+                                                    AuditAction action) {
         return rows.stream()
                 .filter(row -> action.name().equals(row.getAction()))
                 .filter(row -> subjectId(row.getNewValues()) != null && nameOf(actors.get(row.getUserAccountId())) != null)
@@ -67,7 +67,7 @@ public class MerchantAuditReader {
                         (earlier, later) -> later));
     }
 
-    private Map<Long, Person> actorPersons(final List<AuditLog> rows) {
+    private Map<Long, Person> actorPersons(List<AuditLog> rows) {
         List<Long> userIds = rows.stream().map(AuditLog::getUserAccountId).filter(Objects::nonNull).distinct().toList();
         Map<Long, UserAccount> accounts = users.findAllById(userIds).stream()
                 .collect(Collectors.toMap(UserAccount::getId, Function.identity()));
@@ -79,11 +79,11 @@ public class MerchantAuditReader {
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> persons.get(entry.getValue().getPersonId())));
     }
 
-    private static String nameOf(final Person person) {
+    private static String nameOf(Person person) {
         return person == null ? null : person.fullName();
     }
 
-    private static Long subjectId(final JsonNode values) {
+    private static Long subjectId(JsonNode values) {
         if (values == null) return null;
         JsonNode id = values.hasNonNull(AuditFields.DOCUMENT_ID) ? values.get(AuditFields.DOCUMENT_ID) : values.get(AuditFields.CHECK_ID);
         return id == null || id.isNull() ? null : Long.valueOf(id.asText());

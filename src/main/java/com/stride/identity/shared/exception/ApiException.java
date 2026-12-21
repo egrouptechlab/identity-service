@@ -24,13 +24,13 @@ public abstract class ApiException extends RuntimeException {
     private final List<FieldErrorDto> errors;
     private final transient Object data;
 
-    protected ApiException(final HttpStatus status, final ErrorCode errorCode, final String message, final List<FieldErrorDto> errors) {
+    protected ApiException(HttpStatus status, ErrorCode errorCode, String message, List<FieldErrorDto> errors) {
         this(status, errorCode, message, errors, null);
     }
 
     /** @param data returned in the envelope's {@code data}; must be safe to show the caller */
-    protected ApiException(final HttpStatus status, final ErrorCode errorCode, final String message, final List<FieldErrorDto> errors,
-                           final Object data) {
+    protected ApiException(HttpStatus status, ErrorCode errorCode, String message, List<FieldErrorDto> errors,
+                           Object data) {
         super(message);
         this.status = status;
         this.errorCode = errorCode;

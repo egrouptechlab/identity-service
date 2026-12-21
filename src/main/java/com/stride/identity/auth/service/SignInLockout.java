@@ -31,17 +31,17 @@ public class SignInLockout implements AccountLockoutReader {
      * The lock/failure subject of a known account: keyed on its id, so {@code Admin}/{@code ADMIN}/
      * {@code aDmIn} share one counter instead of each getting their own threshold.
      */
-    public String subjectForAccount(final long accountId) {
+    public String subjectForAccount(long accountId) {
         return Hashing.hashSha256("user:" + accountId);
     }
 
     /** The lock/failure subject of an identifier with no known account, ignoring letter case. */
-    public String subjectForIdentifier(final String identifier) {
+    public String subjectForIdentifier(String identifier) {
         return Hashing.hashSha256("name:" + identifier.trim().toLowerCase(Locale.ROOT));
     }
 
     /** Throws {@link LockedException} while the subject's lock key exists. */
-    public void requireNotLocked(final String subject) {
+    public void requireNotLocked(String subject) {
         if (redisUtil.get(RedisKeys.signInLock(subject)) != null) {
             throw new LockedException("Sign-in is temporarily locked. Try again later.");
         }
@@ -49,7 +49,7 @@ public class SignInLockout implements AccountLockoutReader {
 
     /** Whether the account currently has a sign-in lockout, for management screens. */
     @Override
-    public boolean isLocked(final long userAccountId) {
+    public boolean isLocked(long userAccountId) {
         return redisUtil.get(RedisKeys.signInLock(subjectForAccount(userAccountId))) != null;
     }
 
@@ -58,7 +58,7 @@ public class SignInLockout implements AccountLockoutReader {
      * is set and a {@link LockedException} is returned; before that an {@link UnauthorizedException} is
      * returned. The caller throws the result.
      */
-    public RuntimeException recordFailure(final String subject) {
+    public RuntimeException recordFailure(String subject) {
         // The counter's own TTL is the lockout duration, so a failure streak that goes cold resets.
         long failures = redisUtil.increment(RedisKeys.signInFailures(subject), properties.getLockoutDuration());
         if (failures >= properties.getLockoutThreshold()) {
@@ -69,11 +69,11 @@ public class SignInLockout implements AccountLockoutReader {
     }
 
     /** Clears the failure counter after a successful sign-in. */
-    public void clearFailures(final String subject) {
+    public void clearFailures(String subject) {
         redisUtil.delete(RedisKeys.signInFailures(subject));
     }
 
-    public void unlock(final String subject) {
+    public void unlock(String subject) {
         redisUtil.delete(RedisKeys.signInLock(subject));
         clearFailures(subject);
     }

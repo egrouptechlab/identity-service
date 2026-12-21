@@ -48,7 +48,7 @@ public class MerchantCheckService {
     private final Clock clock;
 
     @Transactional
-    public MerchantProfileResponse record(final long merchantId, final KybCheckRequest request, final AccessSession actor) {
+    public MerchantProfileResponse record(long merchantId, KybCheckRequest request, AccessSession actor) {
         merchantLookup.require(merchantId);
         requireSubjectBelongsToMerchant(merchantId, request.getSubjectType(), request.getSubjectId());
         KybCheckResult result = switch (request.getMode()) {
@@ -62,7 +62,7 @@ public class MerchantCheckService {
         return profileService.get(merchantId);
     }
 
-    private void requireSubjectBelongsToMerchant(final long merchantId, final KybSubjectType subjectType, final long subjectId) {
+    private void requireSubjectBelongsToMerchant(long merchantId, KybSubjectType subjectType, long subjectId) {
         if (subjectId <= 0) {
             throw ValidationException.field("subjectId", "Choose a valid subject.");
         }
@@ -78,7 +78,7 @@ public class MerchantCheckService {
     }
 
     /** A document belongs to the merchant directly, or to one of its linked people. */
-    private void requireMerchantDocument(final long merchantId, final long documentId) {
+    private void requireMerchantDocument(long merchantId, long documentId) {
         KycDocument document = kycDocumentRepository.findByIdAndDeletedFalse(documentId).orElse(null);
         boolean belongsToMerchant = document != null && ownership.belongsToMerchant(document, merchantId);
         if (!belongsToMerchant) {
@@ -86,7 +86,7 @@ public class MerchantCheckService {
         }
     }
 
-    private static KybCheckResult manualResult(final KybCheckRequest request) {
+    private static KybCheckResult manualResult(KybCheckRequest request) {
         if (!KybCheckCodes.RESULTS.contains(request.getResult())) {
             throw ValidationException.field("result", "Choose a check result.");
         }
@@ -94,7 +94,7 @@ public class MerchantCheckService {
         return new KybCheckResult(KybCheckCodes.MANUAL, request.getResult(), note);
     }
 
-    private KybCheckResult providerResult(final KybCheckRequest request) {
+    private KybCheckResult providerResult(KybCheckRequest request) {
         if (request.getResult() != null || request.getNote() != null) {
             throw ValidationException.field("mode", "Leave result and note empty when running a provider check.");
         }
@@ -106,7 +106,7 @@ public class MerchantCheckService {
     }
 
 
-    private void recordAudit(final long merchantId, final KycCheck check, final AccessSession actor) {
+    private void recordAudit(long merchantId, KycCheck check, AccessSession actor) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(AuditAction.CHECK_RECORDED)
                 .aboutMerchant(merchantId)

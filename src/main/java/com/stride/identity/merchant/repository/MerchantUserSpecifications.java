@@ -15,7 +15,7 @@ import org.springframework.data.jpa.domain.Specification;
 @UtilityClass
 public class MerchantUserSpecifications {
 
-    public static Specification<OrganisationUser> forMerchant(final long merchantId, final MerchantUserListFilter filter) {
+    public static Specification<OrganisationUser> forMerchant(long merchantId, MerchantUserListFilter filter) {
         return (link, query, cb) -> {
             List<Predicate> conditions = new ArrayList<>();
             conditions.add(cb.equal(link.get("organisationId"), merchantId));

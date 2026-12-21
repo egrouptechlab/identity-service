@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class MerchantAddressMapper {
 
-    public OrganisationAddress toNewAddress(final long merchantId, final MerchantCaptureRequest.Address input, final Country country) {
+    public OrganisationAddress toNewAddress(long merchantId, MerchantCaptureRequest.Address input, Country country) {
         OrganisationAddress address = new OrganisationAddress();
         address.setOrganisationId(merchantId);
         address.setAddressType(input.getAddressType());
@@ -24,7 +24,7 @@ public class MerchantAddressMapper {
         return address;
     }
 
-    public MerchantProfileResponse.Address toAddressResponse(final OrganisationAddress address) {
+    public MerchantProfileResponse.Address toAddressResponse(OrganisationAddress address) {
         return MerchantProfileResponse.Address.builder()
                 .addressType(address.getAddressType())
                 .addressLine1(address.getAddressLine1())

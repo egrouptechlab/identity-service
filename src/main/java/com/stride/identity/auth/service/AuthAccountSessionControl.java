@@ -13,12 +13,12 @@ public class AuthAccountSessionControl implements AccountSessionControl {
     private final SignInLockout signInLockout;
 
     @Override
-    public void endAllSessions(final long userAccountId) {
+    public void endAllSessions(long userAccountId) {
         sessions.revokeAllSessions(userAccountId);
     }
 
     @Override
-    public void clearSignInLockout(final long userAccountId) {
+    public void clearSignInLockout(long userAccountId) {
         signInLockout.unlock(signInLockout.subjectForAccount(userAccountId));
     }
 }

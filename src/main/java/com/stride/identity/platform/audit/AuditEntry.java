@@ -31,7 +31,7 @@ public class AuditEntry {
     Object newValues;
 
     /** A builder with the acting user or API client already set from the signed-in session. */
-    public static AuditEntryBuilder performedBy(final AccessSession actor) {
+    public static AuditEntryBuilder performedBy(AccessSession actor) {
         return builder().userAccountId(actor.userAccountIdOrNull()).apiClientId(actor.apiClientIdOrNull());
     }
 
@@ -39,7 +39,7 @@ public class AuditEntry {
     public static class AuditEntryBuilder {
 
         /** The row is about a merchant: sets the entity type, entity id and organisation id together. */
-        public AuditEntryBuilder aboutMerchant(final long merchantId) {
+        public AuditEntryBuilder aboutMerchant(long merchantId) {
             return entityType(AuditEntityType.ORGANISATION).entityId(merchantId).organisationId(merchantId);
         }
     }

@@ -50,7 +50,7 @@ class MerchantDocumentServiceTest {
         lenient().when(options.permitsDocumentType(DocumentOwnerType.ORGANISATION, "CR12")).thenReturn(true);
     }
 
-    private static DocumentUploadRequest organisationDocument(final String mimeType) {
+    private static DocumentUploadRequest organisationDocument(String mimeType) {
         return DocumentUploadRequest.builder().ownerType(DocumentOwnerType.ORGANISATION).documentType("CR12").file(DocumentUploadRequest.FileReference.builder().url(FILE_URL).mimeType(mimeType).sizeBytes(182_334L).build()).build();
     }
 

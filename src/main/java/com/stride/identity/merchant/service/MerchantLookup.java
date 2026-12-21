@@ -15,7 +15,7 @@ public class MerchantLookup {
 
     private final OrganisationRepository organisationRepository;
 
-    public Organisation require(final long merchantId) {
+    public Organisation require(long merchantId) {
         return organisationRepository.findByIdAndDeletedFalse(merchantId)
                 .orElseThrow(() -> new NotFoundException(MERCHANT_NOT_FOUND));
     }

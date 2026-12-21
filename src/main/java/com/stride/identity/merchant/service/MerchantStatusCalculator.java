@@ -22,7 +22,7 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public class MerchantStatusCalculator {
 
-    public static Stage stage(final String kybStatus, final int documentCount, final List<FeatureState> features) {
+    public static Stage stage(String kybStatus, int documentCount, List<FeatureState> features) {
         if (StatusCodes.PENDING.equals(kybStatus)) {
             return documentCount > 0 ? Stage.KYB_IN_REVIEW : Stage.CAPTURED;
         }
@@ -30,8 +30,8 @@ public class MerchantStatusCalculator {
         return anyLive ? Stage.LIVE : Stage.CONFIGURING;
     }
 
-    public static EffectiveStatus effectiveStatus(final boolean deleted, final String organisationStatus, final String kybStatus,
-                                            final List<FeatureState> features) {
+    public static EffectiveStatus effectiveStatus(boolean deleted, String organisationStatus, String kybStatus,
+                                            List<FeatureState> features) {
         if (deleted) {
             return EffectiveStatus.CLOSED;
         }

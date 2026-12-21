@@ -25,7 +25,7 @@ public class PersonService {
      *
      * @param countryCode the country the ID document was issued in
      */
-    public Person findOrCreate(final NewPerson input, final String countryCode) {
+    public Person findOrCreate(NewPerson input, String countryCode) {
         String idNumber = TextValues.normaliseIdNumber(input.getIdNumber());
         String phone = TextValues.trimOrNull(input.getPhoneNumber());
         String email = TextValues.lowerCaseOrNull(input.getEmail());
@@ -42,7 +42,7 @@ public class PersonService {
      *
      * @throws ValidationException 422 on {@code phoneNumber} when the phone belongs to someone else
      */
-    public Person findOrCreateAccountHolder(final NewPerson input) {
+    public Person findOrCreateAccountHolder(NewPerson input) {
         String email = TextValues.lowerCaseOrNull(input.getEmail());
         String phone = TextValues.trimOrNull(input.getPhoneNumber());
         Optional<Person> byEmail = findByEmail(email);
@@ -54,7 +54,7 @@ public class PersonService {
      * Changes a person's email and/or phone ({@code null} leaves a value unchanged), refusing a
      * value that already belongs to another person.
      */
-    public void changeContact(final Person person, final String newEmail, final String newPhone) {
+    public void changeContact(Person person, String newEmail, String newPhone) {
         String email = TextValues.lowerCaseOrNull(newEmail);
         String phone = TextValues.trimOrNull(newPhone);
         if (email != null) {
@@ -69,22 +69,22 @@ public class PersonService {
         }
     }
 
-    private void requirePhoneFree(final String phone, final Long allowedOwnerId) {
+    private void requirePhoneFree(String phone, Long allowedOwnerId) {
         findByPhone(phone).filter(owner -> !Objects.equals(owner.getId(), allowedOwnerId)).ifPresent(owner -> {
             throw ValidationException.field("phoneNumber", "Phone number belongs to another person.");
         });
     }
 
-    private Optional<Person> findByIdDocument(final String idType, final String idNumber, final String countryCode) {
+    private Optional<Person> findByIdDocument(String idType, String idNumber, String countryCode) {
         return idType == null || idNumber == null ? Optional.empty()
                 : personRepository.findFirstByIdCountryCodeAndIdTypeAndIdNumberAndDeletedFalse(countryCode, idType, idNumber);
     }
 
-    private Optional<Person> findByPhone(final String phone) {
+    private Optional<Person> findByPhone(String phone) {
         return phone == null ? Optional.empty() : personRepository.findFirstByPhoneNumberAndDeletedFalse(phone);
     }
 
-    private Optional<Person> findByEmail(final String email) {
+    private Optional<Person> findByEmail(String email) {
         return email == null ? Optional.empty() : personRepository.findFirstByEmailAndDeletedFalse(email);
     }
 }

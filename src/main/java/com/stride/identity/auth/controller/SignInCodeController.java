@@ -27,13 +27,13 @@ public class SignInCodeController {
 
     /** Redeems the code and returns the session; see {@link SignInChallengeService#verify}. */
     @PostMapping("/verify")
-    public ResponseEntity<ApiResponse<TokenPairResponse>> verify(@RequestBody @Valid final OtpVerifyRequest body) {
+    public ResponseEntity<ApiResponse<TokenPairResponse>> verify(@RequestBody @Valid OtpVerifyRequest body) {
         return ApiResponses.ok(signInChallenges.verify(body.getChallengeId(), body.getCode()));
     }
 
     /** Sends a new code for an open challenge. */
     @PostMapping("/resend")
-    public ResponseEntity<ApiResponse<Void>> resend(@RequestBody @Valid final OtpResendRequest body) {
+    public ResponseEntity<ApiResponse<Void>> resend(@RequestBody @Valid OtpResendRequest body) {
         signInChallenges.resend(body.getChallengeId());
         return ApiResponses.ok(null);
     }

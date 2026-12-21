@@ -29,17 +29,17 @@ public class AuditLogController {
     @GetMapping
     @PreAuthorize(Permissions.CAN_VIEW_AUDIT)
     public ResponseEntity<ApiResponse<PagedResponse<AuditLogResponse>>> list(
-            @RequestParam(defaultValue = "1") final int page,
-            @RequestParam(defaultValue = "25") final int pageSize,
-            @RequestParam(required = false) final String sort,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) final Instant from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) final Instant to,
-            @RequestParam(name = "user_account_id", required = false) final Long userAccountId,
-            @RequestParam(name = "api_client_id", required = false) final Long apiClientId,
-            @RequestParam(name = "organisation_id", required = false) final Long organisationId,
-            @RequestParam(required = false) final String action,
-            @RequestParam(name = "entity_type", required = false) final String entityType,
-            @RequestParam(name = "entity_id", required = false) final Long entityId) {
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "25") int pageSize,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+            @RequestParam(name = "user_account_id", required = false) Long userAccountId,
+            @RequestParam(name = "api_client_id", required = false) Long apiClientId,
+            @RequestParam(name = "organisation_id", required = false) Long organisationId,
+            @RequestParam(required = false) String action,
+            @RequestParam(name = "entity_type", required = false) String entityType,
+            @RequestParam(name = "entity_id", required = false) Long entityId) {
         return ApiResponses.ok(auditLogs.list(AuditLogFilter.builder()
                 .page(page).pageSize(pageSize).sort(sort).from(from).to(to)
                 .userAccountId(userAccountId).apiClientId(apiClientId).organisationId(organisationId)
@@ -54,7 +54,7 @@ public class AuditLogController {
 
     @GetMapping("/{id}")
     @PreAuthorize(Permissions.CAN_VIEW_AUDIT)
-    public ResponseEntity<ApiResponse<AuditLogResponse>> get(@PathVariable final long id) {
+    public ResponseEntity<ApiResponse<AuditLogResponse>> get(@PathVariable long id) {
         return ApiResponses.ok(auditLogs.get(id));
     }
 }

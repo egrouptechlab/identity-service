@@ -57,17 +57,17 @@ public class MerchantController {
     @GetMapping
     @PreAuthorize(Permissions.CAN_VIEW_MERCHANT)
     public ResponseEntity<ApiResponse<PagedResponse<MerchantRowResponse>>> list(
-            @RequestParam(defaultValue = "1") final int page,
-            @RequestParam(defaultValue = DEFAULT_PAGE_SIZE) final int pageSize,
-            @RequestParam(required = false) final String sort,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) final Instant from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) final Instant to,
-            @RequestParam(required = false) final String search,
-            @RequestParam(required = false) final String stage,
-            @RequestParam(name = "kyb_status", required = false) final String kybStatus,
-            @RequestParam(name = "country_code", required = false) final String countryCode,
-            @RequestParam(required = false) final String status,
-            @RequestParam(required = false) final MerchantFeature feature) {
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = DEFAULT_PAGE_SIZE) int pageSize,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String stage,
+            @RequestParam(name = "kyb_status", required = false) String kybStatus,
+            @RequestParam(name = "country_code", required = false) String countryCode,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) MerchantFeature feature) {
         return ApiResponses.ok(listService.list(MerchantListFilter.builder()
                 .page(page).pageSize(pageSize).sort(sort).from(from).to(to).search(search)
                 .stage(stage).kybStatus(kybStatus).countryCode(countryCode).status(status).feature(feature)
@@ -77,8 +77,8 @@ public class MerchantController {
     @GetMapping("/board")
     @PreAuthorize(Permissions.CAN_VIEW_MERCHANT)
     public ResponseEntity<ApiResponse<MerchantBoardResponse>> board(
-            @RequestParam(required = false) final String search,
-            @RequestParam(name = "country_code", required = false) final String countryCode) {
+            @RequestParam(required = false) String search,
+            @RequestParam(name = "country_code", required = false) String countryCode) {
         return ApiResponses.ok(listService.board(search, countryCode));
     }
 
@@ -90,55 +90,55 @@ public class MerchantController {
 
     @GetMapping("/{id}")
     @PreAuthorize(Permissions.CAN_VIEW_MERCHANT)
-    public ResponseEntity<ApiResponse<MerchantProfileResponse>> profile(@PathVariable final long id) {
+    public ResponseEntity<ApiResponse<MerchantProfileResponse>> profile(@PathVariable long id) {
         return ApiResponses.ok(profileService.get(id));
     }
 
     @PostMapping
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<ApiResponse<MerchantProfileResponse>> create(@AuthenticationPrincipal final AccessSession actor,
-                                    @Valid @RequestBody final MerchantCaptureRequest body) {
+    public ResponseEntity<ApiResponse<MerchantProfileResponse>> create(@AuthenticationPrincipal AccessSession actor,
+                                    @Valid @RequestBody MerchantCaptureRequest body) {
         return ApiResponses.created(captureService.create(body, actor));
     }
 
     /** A partial update: read as raw JSON so a field sent as {@code null} can be told from one not sent. */
     @PatchMapping("/{id}")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<ApiResponse<MerchantProfileResponse>> update(@PathVariable final long id,
-                                    @AuthenticationPrincipal final AccessSession actor,
-                                    @RequestBody final ObjectNode body) {
+    public ResponseEntity<ApiResponse<MerchantProfileResponse>> update(@PathVariable long id,
+                                    @AuthenticationPrincipal AccessSession actor,
+                                    @RequestBody ObjectNode body) {
         return ApiResponses.ok(updateService.update(id, body, actor));
     }
 
     @PostMapping("/{id}/addresses")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<ApiResponse<MerchantProfileResponse>> saveAddress(@PathVariable final long id,
-                                         @AuthenticationPrincipal final AccessSession actor,
-                                         @Valid @RequestBody final MerchantCaptureRequest.Address body) {
+    public ResponseEntity<ApiResponse<MerchantProfileResponse>> saveAddress(@PathVariable long id,
+                                         @AuthenticationPrincipal AccessSession actor,
+                                         @Valid @RequestBody MerchantCaptureRequest.Address body) {
         return ApiResponses.ok(contactService.saveAddress(id, body, actor));
     }
 
     @PostMapping("/{id}/people")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<ApiResponse<MerchantProfileResponse>> addPerson(@PathVariable final long id,
-                                       @AuthenticationPrincipal final AccessSession actor,
-                                       @Valid @RequestBody final MerchantCaptureRequest.Person body) {
+    public ResponseEntity<ApiResponse<MerchantProfileResponse>> addPerson(@PathVariable long id,
+                                       @AuthenticationPrincipal AccessSession actor,
+                                       @Valid @RequestBody MerchantCaptureRequest.Person body) {
         return ApiResponses.created(contactService.addPerson(id, body, actor));
     }
 
     @DeleteMapping("/{id}/people/{linkId}")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<Void> removePerson(@PathVariable final long id, @PathVariable final long linkId,
-                                             @AuthenticationPrincipal final AccessSession actor) {
+    public ResponseEntity<Void> removePerson(@PathVariable long id, @PathVariable long linkId,
+                                             @AuthenticationPrincipal AccessSession actor) {
         contactService.removePerson(id, linkId, actor);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/kyb")
     @PreAuthorize(Permissions.CAN_APPROVE_KYB)
-    public ResponseEntity<ApiResponse<MerchantProfileResponse>> decideKyb(@PathVariable final long id,
-                                       @AuthenticationPrincipal final AccessSession actor,
-                                       @Valid @RequestBody final KybDecisionRequest body) {
+    public ResponseEntity<ApiResponse<MerchantProfileResponse>> decideKyb(@PathVariable long id,
+                                       @AuthenticationPrincipal AccessSession actor,
+                                       @Valid @RequestBody KybDecisionRequest body) {
         return ApiResponses.ok(kybDecisionService.decide(id, body, actor));
     }
 }

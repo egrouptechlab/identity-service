@@ -10,16 +10,16 @@ import lombok.experimental.UtilityClass;
 public class ApiResponses {
 
     /** A 200 envelope carrying {@code data}, which may be {@code null}. */
-    public static <T> ResponseEntity<ApiResponse<T>> ok(final T data) {
+    public static <T> ResponseEntity<ApiResponse<T>> ok(T data) {
         return success(HttpStatus.OK, data);
     }
 
     /** A 201 envelope for a {@code POST} that created something. */
-    public static <T> ResponseEntity<ApiResponse<T>> created(final T data) {
+    public static <T> ResponseEntity<ApiResponse<T>> created(T data) {
         return success(HttpStatus.CREATED, data);
     }
 
-    private static <T> ResponseEntity<ApiResponse<T>> success(final HttpStatus status, final T data) {
+    private static <T> ResponseEntity<ApiResponse<T>> success(HttpStatus status, T data) {
         return ResponseEntity.status(status).body(ApiResponse.success(status, data));
     }
 }

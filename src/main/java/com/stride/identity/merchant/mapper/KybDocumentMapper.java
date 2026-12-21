@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
 public class KybDocumentMapper {
 
     /** A new document, {@code UPLOADED} until it is reviewed. */
-    public KycDocument toNewDocument(final long merchantId, final DocumentUploadRequest request, final Instant now) {
+    public KycDocument toNewDocument(long merchantId, DocumentUploadRequest request, Instant now) {
         boolean isOrganisationDocument = request.getOwnerType() == DocumentOwnerType.ORGANISATION;
         KycDocument document = new KycDocument();
         document.setOrganisationId(isOrganisationDocument ? merchantId : null);
@@ -39,8 +39,8 @@ public class KybDocumentMapper {
      * @param uploadedBy name of whoever uploaded it, from the audit log
      * @param reviewedBy name of whoever reviewed it, from the audit log
      */
-    public MerchantProfileResponse.Document toDocumentResponse(final KycDocument document, final String ownerName,
-                                                     final String uploadedBy, final String reviewedBy) {
+    public MerchantProfileResponse.Document toDocumentResponse(KycDocument document, String ownerName,
+                                                     String uploadedBy, String reviewedBy) {
         return MerchantProfileResponse.Document.builder()
                 .id(document.getId())
                 .ownerType(document.getOrganisationId() == null ? DocumentOwnerType.PERSON : DocumentOwnerType.ORGANISATION)

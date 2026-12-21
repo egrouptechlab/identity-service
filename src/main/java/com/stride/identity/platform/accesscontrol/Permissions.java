@@ -31,7 +31,7 @@ public class Permissions {
     public static final String CAN_VIEW_AUDIT = "hasAuthority('" + AUDIT_VIEW + "')";
     public static final String CAN_MANAGE_MERCHANT_USER = CAN_EDIT_MERCHANT + " or hasAuthority('" + MERCHANT_USER_MANAGE + "')";
     /** Whether the signed-in caller holds {@code code}, for a rule that a route annotation can't express alone. */
-    public static boolean granted(final Authentication authentication, final String code) {
+    public static boolean granted(Authentication authentication, String code) {
         return authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(authority -> code.equals(authority.getAuthority()));
     }

@@ -201,21 +201,21 @@ class SessionServiceTest {
     }
 
     /** Makes {@code redis.getAndDelete} on the refresh token's hash return a live, unexpired session. */
-    private void stubRefreshSessionLookup(final String refreshToken, final long userAccountId, final String familyId) {
+    private void stubRefreshSessionLookup(String refreshToken, long userAccountId, String familyId) {
         String hash = Hashing.hashSha256(refreshToken);
         RefreshSession session = new RefreshSession(userAccountId, familyId, NOW.plus(Duration.ofDays(6)));
         when(redis.getAndDelete(RedisKeys.refreshSession(hash))).thenReturn(toJson(session));
     }
 
     /** Makes the old token's rotated-pair lookup return the already-issued successor, still live. */
-    private void stubRotatedPairLookup(final String oldRefreshToken, final TokenPairResponse rotatedPair) {
+    private void stubRotatedPairLookup(String oldRefreshToken, TokenPairResponse rotatedPair) {
         String oldHash = Hashing.hashSha256(oldRefreshToken);
         when(redis.get(RedisKeys.rotatedRefresh(oldHash))).thenReturn(RotatedPairCipher.seal(oldRefreshToken, toJson(rotatedPair)));
         when(redis.get(RedisKeys.refreshSession(Hashing.hashSha256(rotatedPair.getRefreshToken())))).thenReturn("{}");
     }
 
     /** Makes the refresh token look already spent (its successor no longer live), owned by {@code userAccountId}. */
-    private void stubSpentRefreshToken(final String refreshToken, final long userAccountId) {
+    private void stubSpentRefreshToken(String refreshToken, long userAccountId) {
         String hash = Hashing.hashSha256(refreshToken);
         // lenient: the code under test also calls redis.get for the (unrelated, unstubbed)
         // rotated-pair key first, which strict stubbing would otherwise flag as a mismatch.
@@ -223,7 +223,7 @@ class SessionServiceTest {
         when(redis.members(RedisKeys.userFamilies(userAccountId))).thenReturn(Set.of("fam-1"));
     }
 
-    private String toJson(final Object value) {
+    private String toJson(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
         } catch (JsonProcessingException e) {

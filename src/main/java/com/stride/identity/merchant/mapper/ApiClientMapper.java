@@ -20,8 +20,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class ApiClientMapper {
 
-    public ApiClient toNewApiClient(final long merchantId, final ApiClientSettings settings,
-                                    final ApiClientCredentials credentials, final Instant now) {
+    public ApiClient toNewApiClient(long merchantId, ApiClientSettings settings,
+                                    ApiClientCredentials credentials, Instant now) {
         ApiClient client = new ApiClient();
         client.setClientType(MerchantCodes.MERCHANT_ROLE);
         client.setOrganisationId(merchantId);
@@ -37,7 +37,7 @@ public class ApiClientMapper {
     }
 
     /** A role assignment giving the client one role at its merchant. */
-    public RoleAssignment toNewRoleAssignment(final ApiClient client, final Role role) {
+    public RoleAssignment toNewRoleAssignment(ApiClient client, Role role) {
         RoleAssignment assignment = new RoleAssignment();
         assignment.setRole(role);
         assignment.setApiClientId(client.getId());
@@ -46,7 +46,7 @@ public class ApiClientMapper {
     }
 
     /** @param roleCodes the client's current role codes */
-    public ApiClientResponse toClientResponse(final ApiClient client, final List<String> roleCodes) {
+    public ApiClientResponse toClientResponse(ApiClient client, List<String> roleCodes) {
         return ApiClientResponse.builder()
                 .id(client.getId())
                 .name(client.getName())

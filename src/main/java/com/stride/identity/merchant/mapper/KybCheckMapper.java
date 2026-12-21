@@ -11,8 +11,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class KybCheckMapper {
 
-    public KycCheck toNewCheck(final long merchantId, final KybCheckRequest request, final KybCheckResult checkResult,
-                               final Instant now) {
+    public KycCheck toNewCheck(long merchantId, KybCheckRequest request, KybCheckResult checkResult,
+                               Instant now) {
         KycCheck check = new KycCheck();
         switch (request.getSubjectType()) {
             case ORGANISATION -> check.setOrganisationId(merchantId);
@@ -30,7 +30,7 @@ public class KybCheckMapper {
      * @param subjectName the merchant's trading name, the person's name or the document's type
      * @param checkedBy   name of the back-office user who recorded a manual check, otherwise {@code null}
      */
-    public MerchantProfileResponse.Check toCheckResponse(final KycCheck check, final String subjectName, final String checkedBy) {
+    public MerchantProfileResponse.Check toCheckResponse(KycCheck check, String subjectName, String checkedBy) {
         return MerchantProfileResponse.Check.builder()
                 .id(check.getId())
                 .subjectType(check.subjectType())

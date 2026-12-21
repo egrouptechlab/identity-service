@@ -80,7 +80,7 @@ public class MerchantOptionsService {
                 .build();
     }
 
-    public boolean permitsDocumentType(final DocumentOwnerType ownerType, final String documentType) {
+    public boolean permitsDocumentType(DocumentOwnerType ownerType, String documentType) {
         List<Option> allowed = DOCUMENT_TYPES.get(ownerType.name().toLowerCase(Locale.ROOT));
         return allowed != null && allowed.stream().anyMatch(option -> option.getCode().equals(documentType));
     }

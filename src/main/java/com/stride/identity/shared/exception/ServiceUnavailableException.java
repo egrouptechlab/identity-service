@@ -8,7 +8,7 @@ import org.springframework.http.HttpStatus;
  */
 public class ServiceUnavailableException extends ApiException {
 
-    public ServiceUnavailableException(final String message, final Throwable cause) {
+    public ServiceUnavailableException(String message, Throwable cause) {
         super(HttpStatus.SERVICE_UNAVAILABLE, null, message, null);
         initCause(cause);
     }

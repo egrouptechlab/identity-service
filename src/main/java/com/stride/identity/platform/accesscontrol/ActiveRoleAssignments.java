@@ -31,7 +31,7 @@ public class ActiveRoleAssignments {
     private final UserChannelAccessRepository channelAccess;
 
     /** Every live assignment of the user, or none when the account may not use its roles yet. */
-    public List<RoleAssignment> forUser(final long userAccountId) {
+    public List<RoleAssignment> forUser(long userAccountId) {
         boolean accountMayUseRoles = userAccountRepository.findById(userAccountId)
                 .map(account -> account.canUseRoles() && backOfficeAllowed(account))
                 .orElse(false);
@@ -45,14 +45,14 @@ public class ActiveRoleAssignments {
     }
 
     /** {@code true} while the user's link to the merchant exists and is {@code ACTIVE}. */
-    public boolean isActiveMemberOf(final long organisationId, final long userAccountId) {
+    public boolean isActiveMemberOf(long organisationId, long userAccountId) {
         return organisationUserRepository.findByOrganisationIdAndUserAccountIdAndDeletedFalse(organisationId, userAccountId)
                 .map(link -> StatusCodes.ACTIVE.equals(link.getStatus()))
                 .orElse(false);
     }
 
     /** {@code true} for a platform-wide role (no merchant). */
-    public static boolean isGlobal(final RoleAssignment assignment) {
+    public static boolean isGlobal(RoleAssignment assignment) {
         return assignment.getOrganisationId() == null;
     }
 }

@@ -29,7 +29,7 @@ public class RoleAssignmentAuthorityResolver implements RequestAuthorityResolver
     private final ActiveRoleAssignments activeRoleAssignments;
 
     @Override
-    public Collection<String> resolveAuthorityCodesForRequest(final AccessSession session, final HttpServletRequest request) {
+    public Collection<String> resolveAuthorityCodesForRequest(AccessSession session, HttpServletRequest request) {
         if (!session.isUser()) {
             return List.of();
         }
@@ -42,7 +42,7 @@ public class RoleAssignmentAuthorityResolver implements RequestAuthorityResolver
                 .collect(toUnmodifiableSet());
     }
 
-    private boolean appliesToRequest(final RoleAssignment assignment, final Long merchantIdInPath, final long userAccountId) {
+    private boolean appliesToRequest(RoleAssignment assignment, Long merchantIdInPath, long userAccountId) {
         if (ActiveRoleAssignments.isGlobal(assignment)) {
             return true;
         }
@@ -51,7 +51,7 @@ public class RoleAssignmentAuthorityResolver implements RequestAuthorityResolver
     }
 
     /** The {@code 12} in {@code /merchants/12/users}, or {@code null} on any other route. */
-    private static Long merchantIdFrom(final String path) {
+    private static Long merchantIdFrom(String path) {
         Matcher match = MERCHANT_ID_IN_PATH.matcher(path == null ? "" : path);
         return match.find() ? Long.valueOf(match.group(1)) : null;
     }

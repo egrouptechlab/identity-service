@@ -62,7 +62,7 @@ public class SignedGrantsSigner {
     private final RSASSASigner rsaSigner;
     private final Clock clock;
 
-    public SignedGrantsSigner(final SignedGrantsConfig config, final Clock clock) {
+    public SignedGrantsSigner(SignedGrantsConfig config, Clock clock) {
         PrivateKey privateKey = RsaPrivateKeyReader.readOrNull(config.getPrivateKey());
         this.rsaSigner = privateKey == null ? null : new RSASSASigner(privateKey);
         this.clock = clock;
@@ -75,7 +75,7 @@ public class SignedGrantsSigner {
      * @throws ValidationException         422 for any other audience
      * @throws ServiceUnavailableException 503 when no signing key is configured
      */
-    public String sign(final AccessSession session, final String audience, final IntrospectionSnapshot snapshot) {
+    public String sign(AccessSession session, String audience, IntrospectionSnapshot snapshot) {
         requireAllowedAudience(audience);
         if (rsaSigner == null) {
             throw new ServiceUnavailableException("Signed grants private key is not configured.", null);
@@ -89,14 +89,14 @@ public class SignedGrantsSigner {
         return jwt.serialize();
     }
 
-    private static void requireAllowedAudience(final String audience) {
+    private static void requireAllowedAudience(String audience) {
         if (!ALLOWED_AUDIENCES.contains(audience)) {
             throw ValidationException.field("audience", "Use " + AUDIENCE_COLLECTION + ", "
                     + AUDIENCE_PAYOUT + " or " + AUDIENCE_FINANCE + ".");
         }
     }
 
-    private JWTClaimsSet buildClaims(final AccessSession session, final String audience, final IntrospectionSnapshot snapshot) {
+    private JWTClaimsSet buildClaims(AccessSession session, String audience, IntrospectionSnapshot snapshot) {
         Instant issuedAt = clock.instant();
         return new JWTClaimsSet.Builder()
                 .issuer(ISSUER)
@@ -114,7 +114,7 @@ public class SignedGrantsSigner {
     }
 
     /** Preserve each assignment's scope and merchant ID so equal role codes remain distinct. */
-    private static Map<String, Object> toPeerGrant(final RoleGrant grant) {
+    private static Map<String, Object> toPeerGrant(RoleGrant grant) {
         if (grant.getOrganisationId() == null) {
             return Map.of(SignedGrantsClaims.GRANT_ROLE, grant.getRole(), SignedGrantsClaims.GRANT_SCOPE, SCOPE_GLOBAL);
         }

@@ -345,14 +345,14 @@ class MerchantUserServiceTest {
         return link;
     }
 
-    private void pageOf(final OrganisationUser... links) {
+    private void pageOf(OrganisationUser... links) {
         when(organisationUserRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class),
                 any(org.springframework.data.domain.Pageable.class)))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(links),
                         org.springframework.data.domain.PageRequest.of(0, 25), links.length));
     }
 
-    private static com.stride.identity.shared.dto.StatusCount statusCount(final String status, final long total) {
+    private static com.stride.identity.shared.dto.StatusCount statusCount(String status, long total) {
         return new com.stride.identity.shared.dto.StatusCount() {
             public String getStatus() { return status; }
             public long getTotal() { return total; }

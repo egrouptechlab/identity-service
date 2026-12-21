@@ -14,7 +14,7 @@ public enum Stage {
     LIVE;
 
     /** The stage named in a {@code ?stage=} filter. */
-    public static Stage fromQueryValue(final String value) {
+    public static Stage fromQueryValue(String value) {
         return Arrays.stream(values())
                 .filter(stage -> stage.name().equals(value))
                 .findFirst()

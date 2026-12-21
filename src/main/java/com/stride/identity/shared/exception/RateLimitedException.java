@@ -9,7 +9,7 @@ public class RateLimitedException extends ApiException {
 
     private final Duration retryAfter;
 
-    public RateLimitedException(final String message, final Duration retryAfter) {
+    public RateLimitedException(String message, Duration retryAfter) {
         super(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.RATE_LIMITED, message, null);
         this.retryAfter = retryAfter;
     }

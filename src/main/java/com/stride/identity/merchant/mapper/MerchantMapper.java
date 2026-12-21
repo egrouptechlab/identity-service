@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
 public class MerchantMapper {
 
     /** A new merchant, {@code PENDING} until KYB is approved. */
-    public Organisation toNewMerchant(final MerchantCaptureRequest request, final Country country, final Instant now) {
+    public Organisation toNewMerchant(MerchantCaptureRequest request, Country country, Instant now) {
         Organisation merchant = new Organisation();
         merchant.setLegalName(request.getLegalName().trim());
         merchant.setTradingName(request.getTradingName().trim());
@@ -46,7 +46,7 @@ public class MerchantMapper {
     }
 
     /** The merchant's KYB record: its {@code psp}/{@code MERCHANT} product row, starting {@code PENDING}. */
-    public OrganisationProduct toNewKybRecord(final long merchantId, final Product pspProduct, final Instant now) {
+    public OrganisationProduct toNewKybRecord(long merchantId, Product pspProduct, Instant now) {
         OrganisationProduct kyb = new OrganisationProduct();
         kyb.setOrganisationId(merchantId);
         kyb.setProduct(pspProduct);
@@ -62,8 +62,8 @@ public class MerchantMapper {
      * @param stage           the derived onboarding stage
      * @param effectiveStatus the derived effective status
      */
-    public MerchantRowResponse toMerchantRowResponse(final Organisation merchant, final MerchantProgress progress,
-                                                     final MerchantRowCounts counts, final MerchantProfileResponse.Actor createdBy) {
+    public MerchantRowResponse toMerchantRowResponse(Organisation merchant, MerchantProgress progress,
+                                                     MerchantRowCounts counts, MerchantProfileResponse.Actor createdBy) {
         return MerchantRowResponse.builder()
                 .id(merchant.getId())
                 .legalName(merchant.getLegalName())
@@ -93,25 +93,25 @@ public class MerchantMapper {
     }
 
     /** A feature as the list shows it: code and status only. */
-    public MerchantFeatureResponse toFeatureSummaryResponse(final OrganisationProduct feature) {
+    public MerchantFeatureResponse toFeatureSummaryResponse(OrganisationProduct feature) {
         return MerchantFeatureResponse.builder().feature(featureOf(feature)).status(feature.getStatus()).build();
     }
 
     /** A feature as the profile shows it, with its status description. */
-    public MerchantFeatureResponse toFeatureDetailResponse(final OrganisationProduct feature) {
+    public MerchantFeatureResponse toFeatureDetailResponse(OrganisationProduct feature) {
         return MerchantFeatureResponse.builder().feature(featureOf(feature)).status(feature.getStatus())
                 .statusDescription(feature.getStatusDescription()).synced(false).build();
     }
 
     /** The API's feature name ({@code COLLECTION}) for a row stored under its product code ({@code PSP_COLLECTION}). */
-    private static MerchantFeature featureOf(final OrganisationProduct feature) {
+    private static MerchantFeature featureOf(OrganisationProduct feature) {
         String productCode = feature.getProduct().getCode();
         return MerchantFeature.fromProductCode(productCode)
                 .orElseThrow(() -> new IllegalArgumentException("Not a merchant feature: " + productCode));
     }
 
     /** The merchant as the payment services receive it; call it inside the transaction, as its currency loads lazily. */
-    public MerchantSyncRequest toSyncRequest(final Organisation merchant) {
+    public MerchantSyncRequest toSyncRequest(Organisation merchant) {
         Country country = merchant.getCountry();
         return MerchantSyncRequest.builder()
                 .organisationId(merchant.getId())

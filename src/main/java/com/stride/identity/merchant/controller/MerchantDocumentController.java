@@ -35,33 +35,33 @@ public class MerchantDocumentController {
     /** Registers a file the portal has already uploaded to document storage, by its URL. */
     @PostMapping("/documents")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
-    public ResponseEntity<ApiResponse<MerchantProfileResponse>> upload(@PathVariable final long merchantId,
-                                    @AuthenticationPrincipal final AccessSession actor,
-                                    @Valid @RequestBody final DocumentUploadRequest body) {
+    public ResponseEntity<ApiResponse<MerchantProfileResponse>> upload(@PathVariable long merchantId,
+                                    @AuthenticationPrincipal AccessSession actor,
+                                    @Valid @RequestBody DocumentUploadRequest body) {
         return ApiResponses.created(documentService.upload(merchantId, body, actor));
     }
 
     @PostMapping("/documents/{documentId}/review")
     @PreAuthorize(Permissions.CAN_REVIEW_KYB)
-    public ResponseEntity<ApiResponse<MerchantProfileResponse>> review(@PathVariable final long merchantId, @PathVariable final long documentId,
-                                    @AuthenticationPrincipal final AccessSession actor,
-                                    @Valid @RequestBody final DocumentReviewRequest body) {
+    public ResponseEntity<ApiResponse<MerchantProfileResponse>> review(@PathVariable long merchantId, @PathVariable long documentId,
+                                    @AuthenticationPrincipal AccessSession actor,
+                                    @Valid @RequestBody DocumentReviewRequest body) {
         return ApiResponses.ok(documentService.review(merchantId, documentId, body, actor));
     }
 
     /** The document's file URL, as the portal registered it. */
     @GetMapping("/documents/{documentId}/file")
     @PreAuthorize(Permissions.CAN_VIEW_MERCHANT)
-    public ResponseEntity<ApiResponse<DocumentFileLinkResponse>> fileLink(@PathVariable final long merchantId,
-                                                                     @PathVariable final long documentId) {
+    public ResponseEntity<ApiResponse<DocumentFileLinkResponse>> fileLink(@PathVariable long merchantId,
+                                                                     @PathVariable long documentId) {
         return ApiResponses.ok(documentService.fileLink(merchantId, documentId));
     }
 
     @PostMapping("/checks")
     @PreAuthorize(Permissions.CAN_REVIEW_KYB)
-    public ResponseEntity<ApiResponse<MerchantProfileResponse>> recordCheck(@PathVariable final long merchantId,
-                                         @AuthenticationPrincipal final AccessSession actor,
-                                         @Valid @RequestBody final KybCheckRequest body) {
+    public ResponseEntity<ApiResponse<MerchantProfileResponse>> recordCheck(@PathVariable long merchantId,
+                                         @AuthenticationPrincipal AccessSession actor,
+                                         @Valid @RequestBody KybCheckRequest body) {
         return ApiResponses.created(checkService.record(merchantId, body, actor));
     }
 }

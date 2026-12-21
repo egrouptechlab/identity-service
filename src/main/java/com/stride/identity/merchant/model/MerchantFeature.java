@@ -17,7 +17,7 @@ public enum MerchantFeature {
 
     private final String productCode;
 
-    MerchantFeature(final String productCode) {
+    MerchantFeature(String productCode) {
         this.productCode = productCode;
     }
 
@@ -27,7 +27,7 @@ public enum MerchantFeature {
     }
 
     /** The feature stored under {@code productCode}, or empty when that product isn't a merchant feature. */
-    public static Optional<MerchantFeature> fromProductCode(final String productCode) {
+    public static Optional<MerchantFeature> fromProductCode(String productCode) {
         return Arrays.stream(values()).filter(feature -> feature.productCode.equals(productCode)).findFirst();
     }
 }

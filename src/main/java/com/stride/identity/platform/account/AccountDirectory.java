@@ -26,7 +26,7 @@ public class AccountDirectory {
     private final PersonRepository people;
 
     /** User account id -> "First Last"; ids with no account or person are absent. */
-    public Map<Long, String> fullNames(final Collection<Long> userAccountIds) {
+    public Map<Long, String> fullNames(Collection<Long> userAccountIds) {
         List<Long> ids = userAccountIds.stream().filter(Objects::nonNull).distinct().toList();
         Map<Long, String> names = new HashMap<>();
         if (ids.isEmpty()) {

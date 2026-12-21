@@ -20,7 +20,7 @@ class ResponseJsonShapeTest {
 
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
 
-    private JsonNode json(final Object value) {
+    private JsonNode json(Object value) {
         return mapper.valueToTree(value);
     }
 
@@ -53,7 +53,7 @@ class ResponseJsonShapeTest {
                 .containsExactlyInAnyOrder("code", "name", "description", "audience", "permissions");
     }
 
-    private static List<String> fields(final JsonNode node) {
+    private static List<String> fields(JsonNode node) {
         List<String> names = new ArrayList<>();
         node.fieldNames().forEachRemaining(names::add);
         return names;

@@ -14,7 +14,7 @@ public enum StatusAction {
 
     private final String resultingStatus;
 
-    StatusAction(final String resultingStatus) {
+    StatusAction(String resultingStatus) {
         this.resultingStatus = resultingStatus;
     }
 
@@ -31,14 +31,14 @@ public enum StatusAction {
      * @param allowed the actions this route accepts
      * @throws ValidationException when {@code value} is not one of {@code allowed}
      */
-    public static StatusAction parse(final String value, final StatusAction... allowed) {
+    public static StatusAction parse(String value, StatusAction... allowed) {
         return Arrays.stream(allowed)
                 .filter(action -> action.name().equals(value))
                 .findFirst()
                 .orElseThrow(() -> ValidationException.field("action", "Use " + describe(List.of(allowed)) + "."));
     }
 
-    private static String describe(final List<StatusAction> actions) {
+    private static String describe(List<StatusAction> actions) {
         List<String> names = actions.stream().map(Enum::name).toList();
         return names.size() == 1 ? names.getFirst()
                 : names.subList(0, names.size() - 1).stream().collect(Collectors.joining(", ")) + " or " + names.getLast();

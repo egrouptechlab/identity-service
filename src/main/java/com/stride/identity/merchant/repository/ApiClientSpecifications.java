@@ -13,7 +13,7 @@ import org.springframework.data.jpa.domain.Specification;
 @UtilityClass
 public class ApiClientSpecifications {
 
-    public static Specification<ApiClient> forMerchant(final long merchantId, final ApiClientListFilter filter) {
+    public static Specification<ApiClient> forMerchant(long merchantId, ApiClientListFilter filter) {
         return (client, query, cb) -> {
             List<Predicate> conditions = new ArrayList<>();
             conditions.add(cb.equal(client.get("organisationId"), merchantId));

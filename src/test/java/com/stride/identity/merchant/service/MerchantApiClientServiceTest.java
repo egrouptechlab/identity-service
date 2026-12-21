@@ -130,7 +130,7 @@ class MerchantApiClientServiceTest {
                 org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong());
     }
 
-    private static com.stride.identity.shared.dto.StatusCount statusCount(final String status, final long total) {
+    private static com.stride.identity.shared.dto.StatusCount statusCount(String status, long total) {
         return new com.stride.identity.shared.dto.StatusCount() {
             public String getStatus() { return status; }
             public long getTotal() { return total; }

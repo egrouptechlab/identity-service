@@ -41,7 +41,7 @@ public class ClientCredentialService {
     private final AuthProperties properties;
 
     @Transactional
-    public ClientAccessTokenResponse exchange(final ClientCredentialsRequest request) {
+    public ClientAccessTokenResponse exchange(ClientCredentialsRequest request) {
         ApiClient client = clients.findByClientIdAndDeletedFalse(request.getClientId()).orElse(null);
         String subject = lockout.subjectForIdentifier("client:" + request.getClientId());
         lockout.requireNotLocked(subject);
@@ -68,7 +68,7 @@ public class ClientCredentialService {
     }
 
     @Transactional(readOnly = true)
-    public IntrospectionSnapshot snapshotFor(final long clientId) {
+    public IntrospectionSnapshot snapshotFor(long clientId) {
         ApiClient client = clients.findById(clientId).filter(this::isActive)
                 .orElseThrow(() -> new UnauthorizedException(UserMessages.SESSION_ENDED));
         List<RoleGrant> grants = activeRoles(client).stream()
@@ -81,7 +81,7 @@ public class ClientCredentialService {
                 new UserGrants(client.getOrganisationId(), grants));
     }
 
-    private boolean isActive(final ApiClient client) {
+    private boolean isActive(ApiClient client) {
         if (client.isDeleted() || !StatusCodes.ACTIVE.equals(client.getStatus()) || client.getOrganisationId() == null
                 || !properties.getClientEnvironment().equals(client.getEnvironment())) {
             return false;
@@ -104,7 +104,7 @@ public class ClientCredentialService {
         return kybApproved && featureActive;
     }
 
-    private List<String> activeRoles(final ApiClient client) {
+    private List<String> activeRoles(ApiClient client) {
         return assignments.findActiveByApiClientIdAndOrganisationId(client.getId(), client.getOrganisationId()).stream()
                 .map(assignment -> assignment.getRole().getCode())
                 .filter(CLIENT_ROLES::contains)
