@@ -81,7 +81,7 @@ class ClientCredentialServiceTest {
         var token = new ClientAccessTokenResponse("opaque", NOW.plusSeconds(3600), "Bearer");
         when(sessions.openClientSession(9L, Duration.ofHours(1))).thenReturn(token);
 
-        assertThat(service.exchange(ClientCredentialsRequest.builder().clientKey(client.getClientKey()).clientSecret("secret").build()))
+        assertThat(service.issueAccessToken(ClientCredentialsRequest.builder().clientKey(client.getClientKey()).clientSecret("secret").build()))
                 .isEqualTo(token);
         verify(clients).markUsed(9L, NOW);
         // A full-row save would write back the status read before the exchange and undo a concurrent suspension.
@@ -98,7 +98,7 @@ class ClientCredentialServiceTest {
         when(lockout.subjectForIdentifier("client:" + client.getClientKey())).thenReturn("subject");
         when(lockout.recordFailure("subject")).thenReturn(UnauthorizedException.invalidCredentials());
 
-        assertThatThrownBy(() -> service.exchange(ClientCredentialsRequest.builder().clientKey(client.getClientKey()).clientSecret("old").build()))
+        assertThatThrownBy(() -> service.issueAccessToken(ClientCredentialsRequest.builder().clientKey(client.getClientKey()).clientSecret("old").build()))
                 .isInstanceOf(UnauthorizedException.class);
         verifyNoInteractions(sessions);
     }
@@ -113,7 +113,7 @@ class ClientCredentialServiceTest {
         assignment.setRole(role);
         when(assignments.findActiveByApiClientIdAndOrganisationId(9L, 12L)).thenReturn(List.of(assignment));
 
-        var snapshot = service.snapshotFor(9L);
+        var snapshot = service.resolveGrants(9L);
         assertThat(snapshot.getRoles()).containsExactly("MERCHANT_MAKER");
         assertThat(snapshot.getGrants().getOrganisationId()).isEqualTo(12L);
         assertThat(snapshot.getGrants().getRoleGrants()).hasSize(1);
@@ -125,7 +125,7 @@ class ClientCredentialServiceTest {
         client.setStatus("REVOKED");
         when(clients.findById(9L)).thenReturn(Optional.of(client));
 
-        assertThatThrownBy(() -> service.snapshotFor(9L)).isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> service.resolveGrants(9L)).isInstanceOf(UnauthorizedException.class);
         verifyNoInteractions(assignments);
     }
 
@@ -137,7 +137,7 @@ class ClientCredentialServiceTest {
         client.setOrganisationId(12L);
         when(clients.findById(9L)).thenReturn(Optional.of(client));
 
-        assertThatThrownBy(() -> service.snapshotFor(9L)).isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> service.resolveGrants(9L)).isInstanceOf(UnauthorizedException.class);
         verifyNoInteractions(assignments, organisations);
     }
 
@@ -151,7 +151,7 @@ class ClientCredentialServiceTest {
         assignment.setRole(role);
         when(assignments.findActiveByApiClientIdAndOrganisationId(9L, 12L)).thenReturn(List.of(assignment));
 
-        assertThatThrownBy(() -> service.snapshotFor(9L)).isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> service.resolveGrants(9L)).isInstanceOf(UnauthorizedException.class);
     }
 
     @Test
@@ -166,7 +166,7 @@ class ClientCredentialServiceTest {
         var token = new ClientAccessTokenResponse("opaque", NOW.plusSeconds(3600), "Bearer");
         when(sessions.openClientSession(9L, Duration.ofHours(1))).thenReturn(token);
 
-        assertThat(service.exchange(ClientCredentialsRequest.builder().clientKey(client.getClientKey()).clientSecret("old").build()))
+        assertThat(service.issueAccessToken(ClientCredentialsRequest.builder().clientKey(client.getClientKey()).clientSecret("old").build()))
                 .isEqualTo(token);
     }
 
@@ -176,7 +176,7 @@ class ClientCredentialServiceTest {
         when(lockout.subjectForIdentifier("client:ghost")).thenReturn("subject");
         when(lockout.recordFailure("subject")).thenReturn(UnauthorizedException.invalidCredentials());
 
-        assertThatThrownBy(() -> service.exchange(ClientCredentialsRequest.builder().clientKey("ghost").clientSecret("any").build()))
+        assertThatThrownBy(() -> service.issueAccessToken(ClientCredentialsRequest.builder().clientKey("ghost").clientSecret("any").build()))
                 .isInstanceOf(UnauthorizedException.class);
         verify(encoder).matches("any", TimingSafeHash.NO_MATCH);
         verifyNoInteractions(sessions);
@@ -205,7 +205,7 @@ class ClientCredentialServiceTest {
                 .thenReturn(List.of(merchantProduct("psp", kybStatus), merchantProduct("PSP_COLLECTION", featureStatus)));
         givenRole("MERCHANT_MAKER");
         try {
-            return !liveService.snapshotFor(9L).getRoles().isEmpty();
+            return !liveService.resolveGrants(9L).getRoles().isEmpty();
         } catch (UnauthorizedException refused) {
             return false;
         }

@@ -77,7 +77,7 @@ class IntrospectionServiceTest {
         when(roleAssignmentRepository.findActiveByUserAccountId(7L))
                 .thenReturn(List.of(assignmentFor(roleWith("ROLE_MERCHANT")), assignmentFor(roleWith("ROLE_ADMIN"))));
 
-        assertThat(introspectionService.snapshotFor(session).getRoles()).containsExactlyInAnyOrder("ROLE_MERCHANT", "ROLE_ADMIN");
+        assertThat(introspectionService.resolveGrants(session).getRoles()).containsExactlyInAnyOrder("ROLE_MERCHANT", "ROLE_ADMIN");
     }
 
     @Test
@@ -93,7 +93,7 @@ class IntrospectionServiceTest {
         when(organisationUserRepository.findByOrganisationIdAndUserAccountIdAndDeletedFalse(81L, 7L))
                 .thenReturn(java.util.Optional.of(membership));
 
-        var snapshot = introspectionService.snapshotFor(userSession(7L));
+        var snapshot = introspectionService.resolveGrants(userSession(7L));
 
         assertThat(snapshot.getRoles()).containsExactly("FINANCE_TEAM");
         assertThat(snapshot.getGrants().getRoleGrants()).containsExactly(
@@ -104,8 +104,8 @@ class IntrospectionServiceTest {
     @Test
     void rolesForAnApiClientComeFromCurrentClientAssignments() {
         var snapshot = new IntrospectionSnapshot(java.util.Set.of("MERCHANT_MAKER"), new UserGrants(12L, List.of()));
-        when(clientCredentials.snapshotFor(1L)).thenReturn(snapshot);
-        assertThat(introspectionService.snapshotFor(apiClientSession(1L))).isEqualTo(snapshot);
+        when(clientCredentials.resolveGrants(1L)).thenReturn(snapshot);
+        assertThat(introspectionService.resolveGrants(apiClientSession(1L))).isEqualTo(snapshot);
     }
 
     @Test
@@ -113,7 +113,7 @@ class IntrospectionServiceTest {
         var session = userSession(7L);
         when(roleAssignmentRepository.findActiveByUserAccountId(7L)).thenReturn(List.of());
 
-        var grants = introspectionService.snapshotFor(session).getGrants();
+        var grants = introspectionService.resolveGrants(session).getGrants();
 
         assertThat(grants.getOrganisationId()).isNull();
         assertThat(grants.getRoleGrants()).isEmpty();
@@ -126,7 +126,7 @@ class IntrospectionServiceTest {
         account.setPasswordChangeRequired(true);
         when(userAccountRepository.findById(7L)).thenReturn(java.util.Optional.of(account));
 
-        var snapshot = introspectionService.snapshotFor(userSession(7L));
+        var snapshot = introspectionService.resolveGrants(userSession(7L));
         assertThat(snapshot.getRoles()).isEmpty();
         assertThat(snapshot.getGrants().getRoleGrants()).isEmpty();
         org.mockito.Mockito.verifyNoInteractions(roleAssignmentRepository);

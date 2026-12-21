@@ -23,7 +23,7 @@ class AuthValidateSignedGrantsTest {
         var session = new AccessSession(AccessSession.PrincipalType.USER, 42L, "family");
         var grants = new UserGrants(12L, List.of(new RoleGrant("MERCHANT_MAKER", 12L)));
         var snapshot = new IntrospectionSnapshot(Set.of("MERCHANT_MAKER"), grants);
-        when(introspection.snapshotFor(session)).thenReturn(snapshot);
+        when(introspection.resolveGrants(session)).thenReturn(snapshot);
         when(signer.sign(session, "psp.collection", snapshot)).thenReturn("signed.jwt.value");
         var controller = new TokenValidationController(introspection, new ObjectMapper(), signer);
 

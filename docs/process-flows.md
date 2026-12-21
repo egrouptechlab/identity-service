@@ -239,7 +239,7 @@ sequenceDiagram
     participant Peer as Collection or Payout service
 
     Gateway->>PeerTokenValidationController: POST /identity/auth/validate?audience=psp.collection<br/>(Bearer: caller's own session token)
-    PeerTokenValidationController->>IntrospectionService: snapshotFor(session)
+    PeerTokenValidationController->>IntrospectionService: resolveGrants(session)
     IntrospectionService-->>PeerTokenValidationController: roles + role grants
     PeerTokenValidationController->>SignedGrantsSigner: sign(session, "psp.collection", snapshot)
     alt audience not psp.collection or psp.payout
@@ -475,7 +475,7 @@ up the new one before it's cut off. `changeStatus` enforces one extra rule in th
 reactivating a client in the `LIVE` environment re-checks `requireActiveFeature`, in case the
 merchant's only live feature was suspended while the client itself was suspended.
 
-An API client exchanges its ID and secret at `POST /identity/auth/client-token` for a bearer
+An API client exchanges its key and secret at `POST /identity/auth/client-token` for a bearer
 access token without refresh. Identity accepts only clients matching the deployment's configured
 environment. The API gateway owns IP allowlists. `/validate` resolves
 the client's current merchant-scoped roles and signs them for Collection or Payout. Rotation,

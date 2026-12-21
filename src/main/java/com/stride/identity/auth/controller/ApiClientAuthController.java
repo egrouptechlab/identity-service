@@ -33,7 +33,7 @@ public class ApiClientAuthController {
     @PostMapping("/client-token")
     public ResponseEntity<ApiResponse<ClientAccessTokenResponse>> clientToken(
             @RequestBody @Valid ClientCredentialsRequest body) {
-        return ApiResponses.ok(clientCredentials.exchange(body));
+        return ApiResponses.ok(clientCredentials.issueAccessToken(body));
     }
 
     /** Ends the current client session, or every session of the API client when {@code allDevices} is true. */

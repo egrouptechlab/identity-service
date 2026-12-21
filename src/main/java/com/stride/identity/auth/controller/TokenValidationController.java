@@ -37,7 +37,7 @@ public class TokenValidationController {
      */
     @PostMapping("/validate")
     public ResponseEntity<Void> validate(@AuthenticationPrincipal AccessSession session, @RequestParam String audience) throws JsonProcessingException {
-        IntrospectionSnapshot snapshot = introspectionService.snapshotFor(session);
+        IntrospectionSnapshot snapshot = introspectionService.resolveGrants(session);
         String signedGrants = signedGrantsSigner.sign(session, audience, snapshot);
         return ResponseEntity.ok()
                 .header(IdentityHeaders.USER_ID, String.valueOf(session.getPrincipalId()))

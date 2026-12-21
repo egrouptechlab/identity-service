@@ -31,9 +31,9 @@ public class IntrospectionService {
     private final ClientCredentialService clientCredentials;
 
     /** Roles and grants from current assignments, scoped to the principal's merchant. */
-    public IntrospectionSnapshot snapshotFor(AccessSession session) {
+    public IntrospectionSnapshot resolveGrants(AccessSession session) {
         if (!session.isUser()) {
-            return clientCredentials.snapshotFor(session.getPrincipalId());
+            return clientCredentials.resolveGrants(session.getPrincipalId());
         }
         List<RoleAssignment> assignments = liveAssignments(session.getPrincipalId());
         List<RoleGrant> roleGrants = assignments.stream()

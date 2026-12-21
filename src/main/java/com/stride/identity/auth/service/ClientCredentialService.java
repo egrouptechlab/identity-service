@@ -14,19 +14,24 @@ import com.stride.identity.platform.organisation.OrganisationProduct;
 import com.stride.identity.platform.organisation.OrganisationProductRepository;
 import com.stride.identity.platform.organisation.OrganisationRepository;
 import com.stride.identity.platform.reference.StatusCodes;
+import com.stride.identity.shared.exception.LockedException;
 import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.util.UserMessages;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Exchanges merchant machine credentials and resolves their current peer grants. */
+/**
+ * Exchanges merchant machine credentials and resolves their current peer grants.
+ */
 @Service
 @RequiredArgsConstructor
 public class ClientCredentialService {
@@ -46,17 +51,28 @@ public class ClientCredentialService {
     private final Clock clock;
     private final AuthProperties properties;
 
+    /**
+     * Issues a short-lived access token to a client that presents its key and secret.
+     *
+     * @throws LockedException       423 while sign-in is locked for this client key, or when this
+     *                               failure crosses the lockout threshold
+     * @throws UnauthorizedException 401 for an unknown key, a wrong secret, or a client that can't
+     *                               be used now, below the lockout threshold
+     */
     @Transactional
-    public ClientAccessTokenResponse exchange(ClientCredentialsRequest request) {
-        Optional<ApiClient> found = clients.findByClientKeyAndDeletedFalse(request.getClientKey());
+    public ClientAccessTokenResponse issueAccessToken(ClientCredentialsRequest request) {
+        Optional<ApiClient> registeredClient = clients.findByClientKeyAndDeletedFalse(request.getClientKey());
         String subject = lockout.subjectForIdentifier("client:" + request.getClientKey());
         lockout.requireNotLocked(subject);
 
         // Always compared, even for an unknown client, so the response time doesn't reveal which client keys exist.
-        String currentHash = found.map(ApiClient::getClientSecretHash).orElse(TimingSafeHash.NO_MATCH);
+        String currentHash = registeredClient.map(ApiClient::getClientSecretHash).orElse(TimingSafeHash.NO_MATCH);
         boolean secretMatches = passwordEncoder.matches(request.getClientSecret(), currentHash)
-                || found.filter(candidate -> matchesPreviousSecret(candidate, request.getClientSecret())).isPresent();
-        ApiClient client = found.filter(candidate -> secretMatches && isActive(candidate) && hasActiveRole(candidate))
+                || registeredClient
+                .filter(candidate -> matchesPreviousSecret(candidate, request.getClientSecret()))
+                .isPresent();
+        ApiClient client = registeredClient
+                .filter(candidate -> secretMatches && isActive(candidate) && hasActiveRole(candidate))
                 .orElseThrow(() -> lockout.recordFailure(subject));
 
         lockout.clearFailures(subject);
@@ -67,8 +83,9 @@ public class ClientCredentialService {
     }
 
     @Transactional(readOnly = true)
-    public IntrospectionSnapshot snapshotFor(long clientId) {
-        ApiClient client = clients.findById(clientId).filter(this::isActive)
+    public IntrospectionSnapshot resolveGrants(long clientId) {
+        ApiClient client = clients.findById(clientId)
+                .filter(this::isActive)
                 .orElseThrow(() -> new UnauthorizedException(UserMessages.SESSION_ENDED));
         List<RoleGrant> grants = activeRoles(client).stream()
                 .map(role -> new RoleGrant(role, client.getOrganisationId()))
@@ -80,13 +97,17 @@ public class ClientCredentialService {
                 new UserGrants(client.getOrganisationId(), grants));
     }
 
-    /** The secret replaced by the last rotation, which keeps working until its grace period ends. */
+    /**
+     * The secret replaced by the last rotation, which keeps working until its grace period ends.
+     */
     private boolean matchesPreviousSecret(ApiClient client, String secret) {
         return client.hasUsablePreviousSecret(clock.instant())
                 && passwordEncoder.matches(secret, client.getPreviousSecretHash());
     }
 
-    /** Whether the client may be used on this deployment now: a sandbox client needs only its merchant, a live one an approved merchant. */
+    /**
+     * Whether the client may be used on this deployment now: a sandbox client needs only its merchant, a live one an approved merchant.
+     */
     private boolean isActive(ApiClient client) {
         return isEnabledHere(client) && organisations.findByIdAndDeletedFalse(client.getOrganisationId())
                 .filter(merchant -> SANDBOX.equals(client.getEnvironment()) || mayUseLive(client, merchant))
@@ -100,7 +121,9 @@ public class ClientCredentialService {
                 && properties.getClientEnvironment().equals(client.getEnvironment());
     }
 
-    /** A live client needs an active merchant with approved KYB and at least one active feature. */
+    /**
+     * A live client needs an active merchant with approved KYB and at least one active feature.
+     */
     private boolean mayUseLive(ApiClient client, Organisation merchant) {
         if (!LIVE.equals(client.getEnvironment()) || !StatusCodes.ACTIVE.equals(merchant.getStatus())) {
             return false;
