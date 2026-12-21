@@ -188,6 +188,16 @@ class SharedWebTest {
                     .andExpect(jsonPath("$.success").value(false));
         }
 
+        @Test
+        @DisplayName("an Accept header the route can't satisfy is a 406 JSON envelope, not a 500")
+        void notAcceptable() throws Exception {
+            mvc.perform(get("/probe/empty").accept(MediaType.TEXT_PLAIN))
+                    .andExpect(status().isNotAcceptable())
+                    .andExpect(jsonPath("$.resultCode").value(406))
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$", not(hasKey("errorCode"))));
+        }
+
         private ResultActions expectError(String kind, int status, ErrorCode errorCode) throws Exception {
             ResultActions result = mvc.perform(get("/probe/throw/" + kind))
                     .andExpect(status().is(status))

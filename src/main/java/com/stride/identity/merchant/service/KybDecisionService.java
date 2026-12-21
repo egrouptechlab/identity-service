@@ -40,7 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
  * {@code POST /merchants/{id}/kyb} (ONB-05): a back-office user approves or rejects a merchant's KYB.
  *
  * <ol>
- *     <li><b>Maker ≠ checker:</b> whoever captured the merchant can never decide its KYB. Checked first.</li>
+ *     <li><b>Maker ≠ checker:</b> whoever captured the merchant can never decide its KYB. Checked before
+ *     anything about the KYB itself.</li>
  *     <li>KYB must still be {@code PENDING}.</li>
  *     <li>Approval needs every document reviewed and the latest check on every subject to be {@code PASS}.</li>
  *     <li>Approval makes both KYB and the merchant {@code ACTIVE}; rejection makes KYB {@code REJECTED}.</li>
@@ -61,10 +62,10 @@ public class KybDecisionService {
 
     @Transactional
     public MerchantProfileResponse decide(long merchantId, KybDecisionRequest request, AccessSession actor) {
-        requireCheckerIsNotMaker(merchantId, actor);
-
         Organisation merchant = organisationRepository.findByIdAndDeletedFalse(merchantId)
                 .orElseThrow(() -> new NotFoundException(MerchantLookup.MERCHANT_NOT_FOUND));
+        requireCheckerIsNotMaker(merchantId, actor);
+
         OrganisationProduct kyb = organisationProductRepository.findByOrganisationIdAndProduct_CodeAndProductRoleAndDeletedFalse(
                 merchantId, MerchantCodes.PSP_PRODUCT, MerchantCodes.MERCHANT_ROLE)
                 .orElseThrow(() -> new NotFoundException("Merchant KYB record not found."));

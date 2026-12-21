@@ -7,7 +7,7 @@ import com.stride.identity.platform.reference.Country;
 import com.stride.identity.shared.util.TextNormaliser;
 import org.springframework.stereotype.Component;
 
-/** Converts merchant addresses: request input into a new {@code organisation_address} row, and a row into the profile DTO. */
+/** Converts merchant addresses: request input into a new or existing {@code organisation_address} row, and a row into the profile DTO. */
 @Component
 public class MerchantAddressMapper {
 
@@ -15,13 +15,18 @@ public class MerchantAddressMapper {
         OrganisationAddress address = new OrganisationAddress();
         address.setOrganisationId(merchantId);
         address.setAddressType(input.getAddressType());
+        updateAddress(address, input, country);
+        return address;
+    }
+
+    /** Replaces every detail of the address except its merchant and type. */
+    public void updateAddress(OrganisationAddress address, MerchantCaptureRequest.Address input, Country country) {
         address.setAddressLine1(input.getAddressLine1().trim());
         address.setAddressLine2(TextNormaliser.trimOrNull(input.getAddressLine2()));
         address.setCity(input.getCity().trim());
         address.setRegion(TextNormaliser.trimOrNull(input.getRegion()));
         address.setPostalCode(TextNormaliser.trimOrNull(input.getPostalCode()));
         address.setCountry(country);
-        return address;
     }
 
     public MerchantProfileResponse.Address toAddressResponse(OrganisationAddress address) {

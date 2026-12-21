@@ -16,6 +16,7 @@ import com.stride.identity.platform.organisation.OrganisationProductRepository;
 import com.stride.identity.platform.audit.AuditWriter;
 import com.stride.identity.shared.exception.ErrorCode;
 import com.stride.identity.shared.exception.ForbiddenException;
+import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.platform.security.AccessSession;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,12 +73,24 @@ class KybDecisionServiceTest {
     }
 
     @Test
+    void missingMerchantIsNotFoundBeforeTheMakerCheck() {
+        when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.decide(12, new KybDecisionRequest(KybDecision.APPROVE, null), actor(8)))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage(MerchantLookup.MERCHANT_NOT_FOUND);
+        verifyNoInteractions(auditReader, products, audit, merchantSyncService);
+    }
+
+    @Test
     void makerIsRejectedBeforeAnyDecisionOrBlockerQuery() {
         creator(7);
+        when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(new Organisation()));
         assertThatThrownBy(() -> service.decide(12, new KybDecisionRequest(KybDecision.APPROVE, null), actor(7)))
                 .isInstanceOf(ForbiddenException.class)
                 .satisfies(e -> assertThat(((ForbiddenException) e).getErrorCode()).isEqualTo(ErrorCode.KYB_MAKER_CHECKER));
-        verifyNoInteractions(organisations, products, people, documents, checks, audit);
+        verify(organisations, never()).save(any());
+        verifyNoInteractions(products, people, documents, checks, audit);
     }
 
     @Test

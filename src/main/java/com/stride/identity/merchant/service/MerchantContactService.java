@@ -25,6 +25,7 @@ import com.stride.identity.platform.reference.Country;
 import com.stride.identity.shared.util.DbTime;
 import java.time.Clock;
 import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,7 +47,7 @@ public class MerchantContactService {
     private final AuditWriter auditWriter;
     private final Clock clock;
 
-    /** Saves the address of this type, replacing any existing one of the same type. */
+    /** Saves the address of this type. An existing one is updated in place, since the database allows one row per type. */
     @Transactional
     public MerchantProfileResponse saveAddress(long merchantId, MerchantCaptureRequest.Address input, AccessSession actor) {
         Organisation merchant = merchantLookup.require(merchantId);
@@ -54,8 +55,10 @@ public class MerchantContactService {
         Country country = countryRepository.findByCountryCodeAndDeletedFalse(input.getCountryCode())
                 .orElseThrow(() -> ValidationException.field("countryCode", "Choose a supported country."));
 
-        removeAddressesOfType(merchantId, input.getAddressType());
-        OrganisationAddress address = addressRepository.saveAndFlush(addressMapper.toNewAddress(merchantId, input, country));
+        OrganisationAddress address = findAddressOfType(merchantId, input.getAddressType())
+                .map(existing -> applyChanges(existing, input, country))
+                .orElseGet(() -> addressMapper.toNewAddress(merchantId, input, country));
+        address = addressRepository.saveAndFlush(address);
         markUpdated(merchant);
         recordAudit(AuditAction.ADDRESS_SAVED, merchantId, address.getId(), actor);
         return profileService.get(merchantId);
@@ -90,13 +93,16 @@ public class MerchantContactService {
         recordAudit(AuditAction.PERSON_REMOVED, merchantId, link.getId(), actor);
     }
 
-    private void removeAddressesOfType(long merchantId, String addressType) {
-        addressRepository.findByOrganisationIdAndDeletedFalseOrderByIdAsc(merchantId).stream()
+    private Optional<OrganisationAddress> findAddressOfType(long merchantId, String addressType) {
+        return addressRepository.findByOrganisationIdAndDeletedFalseOrderByIdAsc(merchantId).stream()
                 .filter(address -> address.getAddressType().equals(addressType))
-                .forEach(address -> {
-                    address.setDeleted(true);
-                    address.setUpdatedAt(DbTime.now(clock));
-                });
+                .findFirst();
+    }
+
+    private OrganisationAddress applyChanges(OrganisationAddress address, MerchantCaptureRequest.Address input, Country country) {
+        addressMapper.updateAddress(address, input, country);
+        address.setUpdatedAt(DbTime.now(clock));
+        return address;
     }
 
     private void requireNewRelationship(long merchantId, long personId, String relationship) {

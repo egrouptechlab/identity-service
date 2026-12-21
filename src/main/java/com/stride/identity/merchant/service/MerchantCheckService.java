@@ -86,7 +86,7 @@ public class MerchantCheckService {
     }
 
     private static KybCheckResult manualResult(KybCheckRequest request) {
-        if (!KybCheckCodes.RESULTS.contains(request.getResult())) {
+        if (request.getResult() == null || !KybCheckCodes.RESULTS.contains(request.getResult())) {
             throw ValidationException.field("result", "Choose a check result.");
         }
         String note = ReasonValidator.requireReason("note", request.getNote());

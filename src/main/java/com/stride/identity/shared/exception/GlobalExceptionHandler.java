@@ -19,11 +19,13 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterErrors;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -158,6 +160,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<ApiResponse<Object>> handleMediaTypeNotSupported() {
         return respond(HttpStatus.UNSUPPORTED_MEDIA_TYPE, null, "Send the body as application/json.", null);
+    }
+
+    /** The route can't answer in a type the {@code Accept} header allows. Sent as JSON whatever that header says. */
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<ApiResponse<Object>> handleMediaTypeNotAcceptable() {
+        return ResponseEntity.status(HttpStatus.NOT_ACCEPTABLE).contentType(MediaType.APPLICATION_JSON)
+                .body(ApiResponse.failure(HttpStatus.NOT_ACCEPTABLE, null, "This route can't return the requested content type.", null));
     }
 
     /** Spring Security's own refusal (e.g. {@code @PreAuthorize}), mapped to the contract's 403. */
