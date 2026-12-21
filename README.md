@@ -31,7 +31,7 @@ Account and API-client changes revoke Redis sessions during the database write; 
 fails that write. Manual reference delivery returns peer outcomes directly and records its
 requester in `audit_log`.
 
-Merchant API clients exchange their client ID and secret at `POST /identity/auth/client-token`.
+Merchant API clients exchange their client key and secret at `POST /identity/auth/client-token`.
 This returns a bearer access token without a refresh token. The gateway uses that bearer token
 with `/identity/auth/validate?audience=psp.collection` or `psp.payout` to obtain current,
 merchant-scoped signed grants. Client rotation, suspension and revocation end existing tokens.
@@ -143,7 +143,9 @@ the old `api_client.allowed_ips` column. It also adds JPA version columns to mut
 rows; apply it before deploying this code. Then run
 [`database/identity_common_columns.sql`](database/identity_common_columns.sql), which gives every
 business table the `created_at`, `updated_at`, `status` and `status_description` columns that
-`BaseEntity` maps: without them this code's queries fail. The imported
+`BaseEntity` maps: without them this code's queries fail. Last,
+[`database/identity_client_key_rename.sql`](database/identity_client_key_rename.sql) renames
+`api_client.client_id` to `client_key`; run it together with the deploy, as older code needs the old name. The imported
 schema uses `decimal(20,0)` for MySQL unsigned IDs, so Hibernate's `Long` type validator cannot
 validate it — schema checks run through the manual patch and integration checks instead. The old
 MySQL migration scripts under `src/main/resources/db/migration` are retained only as historical

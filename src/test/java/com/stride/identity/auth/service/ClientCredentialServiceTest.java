@@ -9,8 +9,10 @@ import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
 import com.stride.identity.platform.account.ApiClient;
 import com.stride.identity.platform.account.ApiClientRepository;
 import com.stride.identity.platform.organisation.Organisation;
+import com.stride.identity.platform.organisation.OrganisationProduct;
 import com.stride.identity.platform.organisation.OrganisationProductRepository;
 import com.stride.identity.platform.organisation.OrganisationRepository;
+import com.stride.identity.platform.reference.Product;
 import com.stride.identity.shared.exception.UnauthorizedException;
 import java.time.Clock;
 import java.time.Duration;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -54,7 +57,7 @@ class ClientCredentialServiceTest {
         var client = new ApiClient();
         client.setId(9L);
         client.setOrganisationId(12L);
-        client.setClientId("sandbox_m12_abc");
+        client.setClientKey("sandbox_m12_abc");
         client.setClientSecretHash("current-hash");
         client.setEnvironment("SANDBOX");
         client.setStatus("ACTIVE");
@@ -67,8 +70,8 @@ class ClientCredentialServiceTest {
     @Test
     void exchangesAnActiveClientSecretForAnAccessOnlyToken() {
         var client = activeSandboxClient();
-        when(clients.findByClientIdAndDeletedFalse(client.getClientId())).thenReturn(Optional.of(client));
-        when(lockout.subjectForIdentifier("client:" + client.getClientId())).thenReturn("subject");
+        when(clients.findByClientKeyAndDeletedFalse(client.getClientKey())).thenReturn(Optional.of(client));
+        when(lockout.subjectForIdentifier("client:" + client.getClientKey())).thenReturn("subject");
         when(encoder.matches("secret", "current-hash")).thenReturn(true);
         var role = mock(Role.class);
         when(role.getCode()).thenReturn("MERCHANT_MAKER");
@@ -78,7 +81,7 @@ class ClientCredentialServiceTest {
         var token = new ClientAccessTokenResponse("opaque", NOW.plusSeconds(3600), "Bearer");
         when(sessions.openClientSession(9L, Duration.ofHours(1))).thenReturn(token);
 
-        assertThat(service.exchange(ClientCredentialsRequest.builder().clientId(client.getClientId()).clientSecret("secret").build()))
+        assertThat(service.exchange(ClientCredentialsRequest.builder().clientKey(client.getClientKey()).clientSecret("secret").build()))
                 .isEqualTo(token);
         verify(clients).markUsed(9L, NOW);
         // A full-row save would write back the status read before the exchange and undo a concurrent suspension.
@@ -91,11 +94,11 @@ class ClientCredentialServiceTest {
         var client = activeSandboxClient();
         client.setPreviousSecretHash("old-hash");
         client.setPreviousSecretExpiresAt(NOW.minusSeconds(1));
-        when(clients.findByClientIdAndDeletedFalse(client.getClientId())).thenReturn(Optional.of(client));
-        when(lockout.subjectForIdentifier("client:" + client.getClientId())).thenReturn("subject");
+        when(clients.findByClientKeyAndDeletedFalse(client.getClientKey())).thenReturn(Optional.of(client));
+        when(lockout.subjectForIdentifier("client:" + client.getClientKey())).thenReturn("subject");
         when(lockout.recordFailure("subject")).thenReturn(UnauthorizedException.invalidCredentials());
 
-        assertThatThrownBy(() -> service.exchange(ClientCredentialsRequest.builder().clientId(client.getClientId()).clientSecret("old").build()))
+        assertThatThrownBy(() -> service.exchange(ClientCredentialsRequest.builder().clientKey(client.getClientKey()).clientSecret("old").build()))
                 .isInstanceOf(UnauthorizedException.class);
         verifyNoInteractions(sessions);
     }
@@ -149,5 +152,79 @@ class ClientCredentialServiceTest {
         when(assignments.findActiveByApiClientIdAndOrganisationId(9L, 12L)).thenReturn(List.of(assignment));
 
         assertThatThrownBy(() -> service.snapshotFor(9L)).isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test
+    void acceptsThePreviousSecretUntilItsGracePeriodEnds() {
+        var client = activeSandboxClient();
+        client.setPreviousSecretHash("old-hash");
+        client.setPreviousSecretExpiresAt(NOW.plusSeconds(1));
+        when(clients.findByClientKeyAndDeletedFalse(client.getClientKey())).thenReturn(Optional.of(client));
+        when(encoder.matches("old", "current-hash")).thenReturn(false);
+        when(encoder.matches("old", "old-hash")).thenReturn(true);
+        givenRole("MERCHANT_VIEWER");
+        var token = new ClientAccessTokenResponse("opaque", NOW.plusSeconds(3600), "Bearer");
+        when(sessions.openClientSession(9L, Duration.ofHours(1))).thenReturn(token);
+
+        assertThat(service.exchange(ClientCredentialsRequest.builder().clientKey(client.getClientKey()).clientSecret("old").build()))
+                .isEqualTo(token);
+    }
+
+    @Test
+    void anUnknownClientStillCostsOneHashComparison() {
+        when(clients.findByClientKeyAndDeletedFalse("ghost")).thenReturn(Optional.empty());
+        when(lockout.subjectForIdentifier("client:ghost")).thenReturn("subject");
+        when(lockout.recordFailure("subject")).thenReturn(UnauthorizedException.invalidCredentials());
+
+        assertThatThrownBy(() -> service.exchange(ClientCredentialsRequest.builder().clientKey("ghost").clientSecret("any").build()))
+                .isInstanceOf(UnauthorizedException.class);
+        verify(encoder).matches("any", TimingSafeHash.NO_MATCH);
+        verifyNoInteractions(sessions);
+    }
+
+    @Test
+    void aLiveClientNeedsAnActiveMerchantWithApprovedKybAndAnActiveFeature() {
+        assertThat(liveClientIsAccepted("ACTIVE", "ACTIVE", "ACTIVE")).isTrue();
+        assertThat(liveClientIsAccepted("SUSPENDED", "ACTIVE", "ACTIVE")).isFalse();
+        assertThat(liveClientIsAccepted("ACTIVE", "PENDING", "ACTIVE")).isFalse();
+        assertThat(liveClientIsAccepted("ACTIVE", "ACTIVE", "SUSPENDED")).isFalse();
+    }
+
+    private boolean liveClientIsAccepted(String merchantStatus, String kybStatus, String featureStatus) {
+        var properties = new AuthProperties();
+        properties.setClientEnvironment("LIVE");
+        var liveService = new ClientCredentialService(clients, organisations, products, assignments, encoder, lockout, sessions,
+                Clock.fixed(NOW, ZoneOffset.UTC), properties);
+        var client = activeSandboxClient();
+        client.setEnvironment("LIVE");
+        var merchant = new Organisation();
+        merchant.setStatus(merchantStatus);
+        when(clients.findById(9L)).thenReturn(Optional.of(client));
+        when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(merchant));
+        lenient().when(products.findByOrganisationIdInAndDeletedFalse(List.of(12L)))
+                .thenReturn(List.of(merchantProduct("psp", kybStatus), merchantProduct("PSP_COLLECTION", featureStatus)));
+        givenRole("MERCHANT_MAKER");
+        try {
+            return !liveService.snapshotFor(9L).getRoles().isEmpty();
+        } catch (UnauthorizedException refused) {
+            return false;
+        }
+    }
+
+    private void givenRole(String code) {
+        var role = mock(Role.class);
+        lenient().when(role.getCode()).thenReturn(code);
+        var assignment = new RoleAssignment();
+        assignment.setRole(role);
+        lenient().when(assignments.findActiveByApiClientIdAndOrganisationId(9L, 12L)).thenReturn(List.of(assignment));
+    }
+
+    private static OrganisationProduct merchantProduct(String code, String status) {
+        var product = new Product();
+        ReflectionTestUtils.setField(product, "code", code);
+        var merchantProduct = new OrganisationProduct();
+        merchantProduct.setProduct(product);
+        merchantProduct.setStatus(status);
+        return merchantProduct;
     }
 }

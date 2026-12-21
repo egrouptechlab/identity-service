@@ -23,8 +23,8 @@ public class ApiClient extends BaseEntity {
     private String name;
     @Column(name = "environment", nullable = false)
     private String environment;
-    @Column(name = "client_id", nullable = false)
-    private String clientId;
+    @Column(name = "client_key", nullable = false)
+    private String clientKey;
     @Column(name = "client_secret_hash")
     private String clientSecretHash;
     @Column(name = "previous_secret_hash")
@@ -37,4 +37,9 @@ public class ApiClient extends BaseEntity {
     private int accessTokenTtlSeconds;
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted;
+
+    /** Whether the secret replaced by the last rotation is still within its grace period at {@code now}. */
+    public boolean hasUsablePreviousSecret(Instant now) {
+        return previousSecretHash != null && previousSecretExpiresAt != null && previousSecretExpiresAt.isAfter(now);
+    }
 }

@@ -70,7 +70,7 @@ principal types in `identity.sql`:
 - **Users** (`user_account`, any `user_type`: staff, merchant users, and whatever other types the
   schema already anticipates) sign in here and get the opaque bearer session the spec's
   `Authorization: Bearer <token>` header carries.
-- **API clients** (`api_client`, ONB-10) authenticate here with `client_id`/`client_secret` (bcrypt
+- **API clients** (`api_client`, ONB-10) authenticate here with `clientKey`/`clientSecret` (bcrypt
   -verified) to get a token, not just to be administered here.
 
 Collection and Payout call this service to validate users and API clients:

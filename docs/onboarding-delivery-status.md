@@ -29,7 +29,7 @@ the same columns.
 | `GET /merchants` | trading name, registration number | `stage`, `kyb_status`, `country_code`, `status`, `feature` | `created_at` (default desc), `trading_name`, `stage` |
 | `GET /users` | username | `status` | `updated_at` (default desc), `created_at`, `username`, `status` |
 | `GET /merchants/{id}/users` | username | `status` | `created_at` (default asc), `updated_at`, `status` |
-| `GET /merchants/{id}/api-clients` | name, client id | `status`, `environment` | `created_at` (default desc), `name`, `status` |
+| `GET /merchants/{id}/api-clients` | name, client key | `status`, `environment` | `created_at` (default desc), `name`, `status` |
 
 Every paged response carries `items`, `page`, `pageSize`, `totalItems`, `totalPages` and `totals`.
 Totals count by status over the whole list, not the filtered set (stage for merchants). The user

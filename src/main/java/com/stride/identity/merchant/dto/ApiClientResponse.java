@@ -12,7 +12,7 @@ public class ApiClientResponse {
     private final Long id;
     private final String name;
     private final String environment;
-    private final String clientId;
+    private final String clientKey;
     private final int accessTokenTtlSeconds;
     private final List<String> roles;
     private final String status;

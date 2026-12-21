@@ -99,12 +99,12 @@ class MerchantApiClientServiceTest {
     @Test
     void clientResponseUsesCamelCaseAfterUsingBuilder() throws Exception {
         var client = ApiClientResponse.builder()
-                .clientId("sandbox_m12_abcd").accessTokenTtlSeconds(3600)
+                .clientKey("sandbox_m12_abcd").accessTokenTtlSeconds(3600)
                 .roles(List.of("MERCHANT_VIEWER")).build();
 
         String body = new ObjectMapper().findAndRegisterModules().writeValueAsString(client);
 
-        assertThat(body).contains("\"clientId\":\"sandbox_m12_abcd\"",
+        assertThat(body).contains("\"clientKey\":\"sandbox_m12_abcd\"",
                 "\"accessTokenTtlSeconds\":3600");
         assertThat(body).doesNotContain("allowed_ips");
     }

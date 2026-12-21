@@ -29,7 +29,7 @@ public class ApiClientSpecifications {
             if (filter.searchPattern() != null) {
                 conditions.add(cb.or(
                         cb.like(client.get("name"), filter.searchPattern(), ListFilter.LIKE_ESCAPE),
-                        cb.like(client.get("clientId"), filter.searchPattern(), ListFilter.LIKE_ESCAPE)));
+                        cb.like(client.get("clientKey"), filter.searchPattern(), ListFilter.LIKE_ESCAPE)));
             }
             return cb.and(conditions.toArray(Predicate[]::new));
         };

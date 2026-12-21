@@ -9,14 +9,17 @@ import com.stride.identity.auth.dto.UserGrants;
 import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
 import com.stride.identity.platform.account.ApiClient;
 import com.stride.identity.platform.account.ApiClientRepository;
-import com.stride.identity.platform.organisation.OrganisationRepository;
+import com.stride.identity.platform.organisation.Organisation;
+import com.stride.identity.platform.organisation.OrganisationProduct;
 import com.stride.identity.platform.organisation.OrganisationProductRepository;
+import com.stride.identity.platform.organisation.OrganisationRepository;
 import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.util.UserMessages;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -27,6 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ClientCredentialService {
+    private static final String SANDBOX = "SANDBOX";
+    private static final String LIVE = "LIVE";
+    private static final Set<String> KYB_CODES = Set.of("psp");
     private static final Set<String> FEATURE_CODES = Set.of("PSP_COLLECTION", "PSP_PAYOUT");
     private static final Set<String> CLIENT_ROLES = Set.of("MERCHANT_VIEWER", "MERCHANT_MAKER");
 
@@ -42,23 +48,16 @@ public class ClientCredentialService {
 
     @Transactional
     public ClientAccessTokenResponse exchange(ClientCredentialsRequest request) {
-        ApiClient client = clients.findByClientIdAndDeletedFalse(request.getClientId()).orElse(null);
-        String subject = lockout.subjectForIdentifier("client:" + request.getClientId());
+        Optional<ApiClient> found = clients.findByClientKeyAndDeletedFalse(request.getClientKey());
+        String subject = lockout.subjectForIdentifier("client:" + request.getClientKey());
         lockout.requireNotLocked(subject);
 
-        String currentHash = client == null || client.getClientSecretHash() == null
-                ? TimingSafeHash.NO_MATCH : client.getClientSecretHash();
-        boolean currentMatches = passwordEncoder.matches(request.getClientSecret(), currentHash);
-        boolean previousMatches = client != null && client.getPreviousSecretHash() != null
-                && client.getPreviousSecretExpiresAt() != null
-                && client.getPreviousSecretExpiresAt().isAfter(clock.instant())
-                && passwordEncoder.matches(request.getClientSecret(), client.getPreviousSecretHash());
-        if (client == null || (!currentMatches && !previousMatches) || !isActive(client)) {
-            throw lockout.recordFailure(subject);
-        }
-        if (activeRoles(client).isEmpty()) {
-            throw lockout.recordFailure(subject);
-        }
+        // Always compared, even for an unknown client, so the response time doesn't reveal which client keys exist.
+        String currentHash = found.map(ApiClient::getClientSecretHash).orElse(TimingSafeHash.NO_MATCH);
+        boolean secretMatches = passwordEncoder.matches(request.getClientSecret(), currentHash)
+                || found.filter(candidate -> matchesPreviousSecret(candidate, request.getClientSecret())).isPresent();
+        ApiClient client = found.filter(candidate -> secretMatches && isActive(candidate) && hasActiveRole(candidate))
+                .orElseThrow(() -> lockout.recordFailure(subject));
 
         lockout.clearFailures(subject);
         ClientAccessTokenResponse token = sessions.openClientSession(client.getId(),
@@ -81,27 +80,42 @@ public class ClientCredentialService {
                 new UserGrants(client.getOrganisationId(), grants));
     }
 
+    /** The secret replaced by the last rotation, which keeps working until its grace period ends. */
+    private boolean matchesPreviousSecret(ApiClient client, String secret) {
+        return client.hasUsablePreviousSecret(clock.instant())
+                && passwordEncoder.matches(secret, client.getPreviousSecretHash());
+    }
+
+    /** Whether the client may be used on this deployment now: a sandbox client needs only its merchant, a live one an approved merchant. */
     private boolean isActive(ApiClient client) {
-        if (client.isDeleted() || !StatusCodes.ACTIVE.equals(client.getStatus()) || client.getOrganisationId() == null
-                || !properties.getClientEnvironment().equals(client.getEnvironment())) {
+        return isEnabledHere(client) && organisations.findByIdAndDeletedFalse(client.getOrganisationId())
+                .filter(merchant -> SANDBOX.equals(client.getEnvironment()) || mayUseLive(client, merchant))
+                .isPresent();
+    }
+
+    private boolean isEnabledHere(ApiClient client) {
+        return !client.isDeleted()
+                && StatusCodes.ACTIVE.equals(client.getStatus())
+                && client.getOrganisationId() != null
+                && properties.getClientEnvironment().equals(client.getEnvironment());
+    }
+
+    /** A live client needs an active merchant with approved KYB and at least one active feature. */
+    private boolean mayUseLive(ApiClient client, Organisation merchant) {
+        if (!LIVE.equals(client.getEnvironment()) || !StatusCodes.ACTIVE.equals(merchant.getStatus())) {
             return false;
         }
-        var merchant = organisations.findByIdAndDeletedFalse(client.getOrganisationId());
-        if (merchant.isEmpty()) {
-            return false;
-        }
-        if ("SANDBOX".equals(client.getEnvironment())) {
-            return true;
-        }
-        if (!"LIVE".equals(client.getEnvironment()) || !StatusCodes.ACTIVE.equals(merchant.get().getStatus())) {
-            return false;
-        }
-        var merchantProducts = products.findByOrganisationIdInAndDeletedFalse(List.of(client.getOrganisationId()));
-        boolean kybApproved = merchantProducts.stream().anyMatch(product -> "psp".equals(product.getProduct().getCode())
+        List<OrganisationProduct> merchantProducts = products.findByOrganisationIdInAndDeletedFalse(List.of(client.getOrganisationId()));
+        return hasActiveProduct(merchantProducts, KYB_CODES) && hasActiveProduct(merchantProducts, FEATURE_CODES);
+    }
+
+    private static boolean hasActiveProduct(List<OrganisationProduct> merchantProducts, Set<String> productCodes) {
+        return merchantProducts.stream().anyMatch(product -> productCodes.contains(product.getProduct().getCode())
                 && StatusCodes.ACTIVE.equals(product.getStatus()));
-        boolean featureActive = merchantProducts.stream().anyMatch(product -> FEATURE_CODES.contains(product.getProduct().getCode())
-                && StatusCodes.ACTIVE.equals(product.getStatus()));
-        return kybApproved && featureActive;
+    }
+
+    private boolean hasActiveRole(ApiClient client) {
+        return !activeRoles(client).isEmpty();
     }
 
     private List<String> activeRoles(ApiClient client) {

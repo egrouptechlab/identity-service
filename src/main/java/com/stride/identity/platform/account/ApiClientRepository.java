@@ -14,7 +14,7 @@ public interface ApiClientRepository extends JpaRepository<ApiClient, Long>,
         JpaSpecificationExecutor<ApiClient> {
     List<ApiClient> findByOrganisationIdAndDeletedFalseOrderByCreatedAtDesc(Long organisationId);
     Optional<ApiClient> findByIdAndOrganisationIdAndDeletedFalse(Long id, Long organisationId);
-    Optional<ApiClient> findByClientIdAndDeletedFalse(String clientId);
+    Optional<ApiClient> findByClientKeyAndDeletedFalse(String clientKey);
 
     /**
      * Records a successful token exchange. Only {@code last_used_at} is written, so an exchange

@@ -463,7 +463,7 @@ sequenceDiagram
         Note over MerchantApiClientService: at least one Collection/Payout feature<br/>must already be ACTIVE — a live client is\nuseless before that
     end
     MerchantApiClientService->>MerchantApiClientService: generate 32-byte secret, bcrypt-hash it
-    MerchantApiClientService->>ApiClientRepository: save (client_id = env_mMerchantId_hex, hash only)
+    MerchantApiClientService->>ApiClientRepository: save (client_key = env_mMerchantId_hex, hash only)
     MerchantApiClientService->>MerchantApiClientService: assign requested roles (MERCHANT_VIEWER / MERCHANT_MAKER)
     MerchantApiClientService-->>Staff: 201 {client, secret}  — secret shown once, never again
 ```

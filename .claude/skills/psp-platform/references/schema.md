@@ -33,7 +33,7 @@ grants access only while it is `ACTIVE`.
 | `customer_profile` | `user_account_id` (PK/FK), `registered_at` | Marks a shared customer identity on a new or existing account; product-specific KYC is separate. |
 | `customer_email_verification` | `user_account_id` (unique), `token_hash`, `expires_at`, `consumed_at?`, `last_issued_at?`, `version_number` | One current code per pending customer; resend replaces the hash. |
 | `organisation_user` | `id`, `organisation_id`, `user_account_id`, `job_title?`, `status` | Merchant user creation sets this link, and the new `user_account`, to `ACTIVE` immediately; the account's `password_change_required` starts `true`. |
-| `api_client` | `id`, `client_type`, `organisation_id?`, `name`, `environment` (default `LIVE`), `client_id` (unique), `client_secret_hash?`, `client_key_hash?`, `access_token_ttl_seconds` (default `3600`), `status` (default `ACTIVE`) | The manual SQL Server patch removes the legacy `allowed_ips` column; the gateway owns IP allowlists. The patch also adds `previous_secret_hash`, `previous_secret_expires_at`, and `last_used_at`. |
+| `api_client` | `id`, `client_type`, `organisation_id?`, `name`, `environment` (default `LIVE`), `client_key` (unique, public; `client_id` before `database/identity_client_key_rename.sql`), `client_secret_hash?`, `client_key_hash?`, `access_token_ttl_seconds` (default `3600`), `status` (default `ACTIVE`) | The manual SQL Server patch removes the legacy `allowed_ips` column; the gateway owns IP allowlists. The patch also adds `previous_secret_hash`, `previous_secret_expires_at`, and `last_used_at`. |
 
 ## Reference tables
 

@@ -66,7 +66,7 @@ public class MerchantApiClientService {
     /** After a rotation the old secret keeps working this long, so callers can switch over. */
     static final Duration PREVIOUS_SECRET_GRACE = Duration.ofDays(1);
     private static final int SECRET_BYTES = 32;
-    private static final int CLIENT_ID_SUFFIX_BYTES = 8;
+    private static final int CLIENT_KEY_SUFFIX_BYTES = 8;
     private static final String CLIENT_NOT_FOUND = "API client not found.";
 
     static final String DEFAULT_SORT = "created_at:desc";
@@ -119,7 +119,7 @@ public class MerchantApiClientService {
 
         String secret = RandomTokens.urlSafe(SECRET_BYTES);
         ApiClientSettings settings = new ApiClientSettings(validName(request.getName()), request.getEnvironment(), tokenTtl);
-        ApiClientCredentials credentials = new ApiClientCredentials(newClientId(request.getEnvironment(), merchantId),
+        ApiClientCredentials credentials = new ApiClientCredentials(newClientKey(request.getEnvironment(), merchantId),
                 passwordEncoder.encode(secret));
         ApiClient client = apiClientRepository.saveAndFlush(
                 apiClientMapper.toNewApiClient(merchantId, settings, credentials, DbTime.now(clock)));
@@ -183,8 +183,8 @@ public class MerchantApiClientService {
     }
 
     /** e.g. {@code live_m12_9f2c4a1b0d3e5f67}: environment, merchant id and a random suffix. */
-    private static String newClientId(String environment, long merchantId) {
-        return environment.toLowerCase(Locale.ROOT) + "_m" + merchantId + "_" + RandomTokens.hex(CLIENT_ID_SUFFIX_BYTES);
+    private static String newClientKey(String environment, long merchantId) {
+        return environment.toLowerCase(Locale.ROOT) + "_m" + merchantId + "_" + RandomTokens.hex(CLIENT_KEY_SUFFIX_BYTES);
     }
 
     /** Loads the client for a change: it must belong to the merchant and not be revoked. */

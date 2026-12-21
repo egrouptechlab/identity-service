@@ -27,7 +27,7 @@ public class ApiClientMapper {
         client.setOrganisationId(merchantId);
         client.setName(settings.getName());
         client.setEnvironment(settings.getEnvironment());
-        client.setClientId(credentials.getClientId());
+        client.setClientKey(credentials.getClientKey());
         client.setClientSecretHash(credentials.getSecretHash());
         client.setAccessTokenTtlSeconds(settings.getAccessTokenTtlSeconds());
         client.setStatus(StatusCodes.ACTIVE);
@@ -51,7 +51,7 @@ public class ApiClientMapper {
                 .id(client.getId())
                 .name(client.getName())
                 .environment(client.getEnvironment())
-                .clientId(client.getClientId())
+                .clientKey(client.getClientKey())
                 .accessTokenTtlSeconds(client.getAccessTokenTtlSeconds())
                 .roles(roleCodes)
                 .status(client.getStatus())

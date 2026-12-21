@@ -67,7 +67,7 @@
       "type": "string"
     },
     {
-      "key": "public_client_id",
+      "key": "client_key",
       "value": "",
       "type": "string"
     },
@@ -188,7 +188,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"clientId\": \"{{public_client_id}}\",\n  \"clientSecret\": \"{{client_secret}}\"\n}",
+              "raw": "{\n  \"clientKey\": \"{{client_key}}\",\n  \"clientSecret\": \"{{client_secret}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -206,7 +206,7 @@
                 "client-token"
               ]
             },
-            "description": "Public route. Set `public_client_id` and `client_secret` from the one-time create/rotate response. The deployment accepts only its configured client environment."
+            "description": "Public route. Set `client_key` and `client_secret` from the one-time create/rotate response. The deployment accepts only its configured client environment."
           },
           "event": [
             {
@@ -1469,7 +1469,7 @@
                 "api-clients"
               ]
             },
-            "description": "`environment` is SANDBOX or LIVE (LIVE needs an already-ACTIVE Collection/Payout feature). `roles` is MERCHANT_VIEWER and/or MERCHANT_MAKER only — unlike merchant users, an API client can't hold MERCHANT_CHECKER or MERCHANT_ADMIN. The client secret is returned in this response only and never shown again — copy it immediately. Requires psp.merchant.edit. On 201 the test script stores `client_id` (the numeric id, not the string client_id business identifier)."
+            "description": "`environment` is SANDBOX or LIVE (LIVE needs an already-ACTIVE Collection/Payout feature). `roles` is MERCHANT_VIEWER and/or MERCHANT_MAKER only — unlike merchant users, an API client can't hold MERCHANT_CHECKER or MERCHANT_ADMIN. The client secret is returned in this response only and never shown again — copy it immediately. Requires psp.merchant.edit. On 201 the test script stores `client_id` (the numeric id, not the public `client_key`)."
           },
           "event": [
             {
@@ -1482,7 +1482,7 @@
                   "    const client = body && body.data && body.data.client;",
                   "    if (client && client.id) {",
                   "        pm.collectionVariables.set('client_id', String(client.id));",
-                  "        pm.collectionVariables.set('public_client_id', client.clientId);",
+                  "        pm.collectionVariables.set('client_key', client.clientKey);",
                   "        console.log('Stored client_id =', client.id, ' copy the one-time client secret securely.');",
                   "    }",
                   "}"

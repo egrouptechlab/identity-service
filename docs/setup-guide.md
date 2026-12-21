@@ -73,11 +73,18 @@ Nothing creates or updates the schema automatically. Before the first deploy:
    sqlcmd -S <server> -i database/identity_common_columns.sql
    ```
 
+   Then rename `api_client.client_id` to `client_key`. On an existing environment, run this together
+   with the deploy, because older code still reads `client_id`:
+
+   ```bash
+   sqlcmd -S <server> -i database/identity_client_key_rename.sql
+   ```
+
 4. **Test environments only:** run `database/seed.sql` for test users and merchants. Collection's and
    Payout's development seeds need it.
 
-> **Check the database name first.** The patch and the common columns script
-> contain `USE [identity];` and the seed contains
+> **Check the database name first.** The patch, the common columns script and
+> the client key rename contain `USE [identity];` and the seed contains
 > `USE [identity_dev];`. These override `-d`. Edit the line to match your database, or the script
 > changes the wrong one.
 

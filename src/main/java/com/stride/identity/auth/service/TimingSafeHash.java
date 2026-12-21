@@ -5,7 +5,7 @@ import lombok.experimental.UtilityClass;
 /**
  * A BCrypt hash that matches no real password or secret. Checking a credential against it when
  * the account or client doesn't exist makes a miss take as long as a wrong password, so response
- * time doesn't reveal which usernames or client ids exist.
+ * time doesn't reveal which usernames or client keys exist.
  */
 @UtilityClass
 class TimingSafeHash {
