@@ -91,7 +91,7 @@ class UserServiceTest {
         directory = mock(AccountDirectory.class);
         users = new UserService(accounts, people, new PersonService(people, new PersonMapper()), roles, assignments,
                 channels, sessions, communication, passwords, audit,
-                Clock.systemUTC(), lockout, creations, directory);
+                Clock.systemUTC(), new UserResponseAssembler(people, assignments, channels, lockout, creations, directory));
     }
 
     @Test

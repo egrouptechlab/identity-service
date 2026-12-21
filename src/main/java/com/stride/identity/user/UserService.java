@@ -5,18 +5,14 @@ import com.stride.identity.platform.accesscontrol.RoleAssignment;
 import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
 import com.stride.identity.platform.accesscontrol.RoleRepository;
 import com.stride.identity.platform.account.AccountCodes;
-import com.stride.identity.platform.account.AccountDirectory;
-import com.stride.identity.platform.account.AccountLockoutReader;
 import com.stride.identity.platform.account.AccountSessionControl;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.account.UserChannelAccess;
 import com.stride.identity.platform.account.UserChannelAccessRepository;
 import com.stride.identity.platform.audit.AuditAction;
-import com.stride.identity.platform.audit.AuditCreations;
 import com.stride.identity.platform.audit.AuditEntityType;
 import com.stride.identity.platform.audit.AuditEntry;
-import com.stride.identity.platform.audit.AuditLog;
 import com.stride.identity.platform.audit.AuditWriter;
 import com.stride.identity.platform.notification.CommunicationOutboxWriter;
 import com.stride.identity.platform.person.NewPerson;
@@ -37,14 +33,9 @@ import com.stride.identity.shared.util.TextValues;
 import com.stride.identity.shared.validation.ReasonValidator;
 import java.time.Clock;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -79,9 +70,7 @@ public class UserService {
     private final PasswordEncoder passwords;
     private final AuditWriter audit;
     private final Clock clock;
-    private final AccountLockoutReader lockout;
-    private final AuditCreations creations;
-    private final AccountDirectory directory;
+    private final UserResponseAssembler userResponseAssembler;
 
     /**
      * One page of back-office users, filtered and sorted in SQL on indexed {@code user_account}
@@ -92,13 +81,13 @@ public class UserService {
     public PagedResponse<UserResponse> list(UserListFilter filter) {
         filter.validate();
         Page<UserAccount> page = userAccountRepository.findAll(UserSpecifications.backOfficeUsersMatching(filter), filter.pageable(Sort.by("updatedAt").descending()));
-        return PagedResponse.of(toResponses(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(),
+        return PagedResponse.of(userResponseAssembler.toResponses(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(),
                 StatusCount.toTotals(userAccountRepository.countByStatus(AccountCodes.BACK_OFFICE_USER_TYPE)));
     }
 
     @Transactional(readOnly = true)
     public UserResponse get(long id) {
-        return toResponse(requireUser(id));
+        return userResponseAssembler.toResponse(requireUser(id));
     }
 
     @Transactional(readOnly = true)
@@ -108,7 +97,7 @@ public class UserService {
                 .name(role.getName())
                 .description(role.getDescription())
                 .audience(isMerchantRole(role.getCode()) ? "MERCHANT" : "STAFF")
-                .permissions(permissionCodes(List.of(role)))
+                .permissions(role.permissionCodes().stream().sorted().toList())
                 .build())
                 .sorted(Comparator.comparing(RoleCatalogueResponse::getCode)).toList();
     }
@@ -138,7 +127,7 @@ public class UserService {
         record(AuditAction.STAFF_CREATED, account.getId(), actor,
                 Map.of("username", username, "status", account.getStatus()));
         log.info("[Users][Create] account created: accountId={}, actorId={}", account.getId(), actor.getPrincipalId());
-        return toResponse(account);
+        return userResponseAssembler.toResponse(account);
     }
 
     /**
@@ -172,7 +161,7 @@ public class UserService {
         touch(account);
         record(AuditAction.STAFF_UPDATED, id, actor, Map.of("changedFields", changed));
         log.info("[Users][Update] profile updated: accountId={}, fields={}, actorId={}", id, changed, actor.getPrincipalId());
-        return toResponse(account);
+        return userResponseAssembler.toResponse(account);
     }
 
     @Transactional
@@ -191,7 +180,7 @@ public class UserService {
         sessions.endAllSessions(id);
         record(AuditAction.STAFF_STATUS_CHANGED, id, actor, Map.of("status", previous), Map.of("status", account.getStatus(), "reason", reason));
         log.info("[Users][Status] status changed: accountId={}, status={}, actorId={}", id, account.getStatus(), actor.getPrincipalId());
-        return toResponse(account);
+        return userResponseAssembler.toResponse(account);
     }
 
     @Transactional
@@ -210,7 +199,7 @@ public class UserService {
         sessions.endAllSessions(id);
         record(AuditAction.STAFF_ROLE_ASSIGNED, id, actor, Map.of("roleCode", code));
         log.info("[Users][Roles] role assigned: accountId={}, role={}, actorId={}", id, code, actor.getPrincipalId());
-        return toResponse(account);
+        return userResponseAssembler.toResponse(account);
     }
 
     @Transactional
@@ -225,7 +214,7 @@ public class UserService {
         sessions.endAllSessions(id);
         record(AuditAction.STAFF_ROLE_REMOVED, id, actor, Map.of("roleCode", code));
         log.info("[Users][Roles] role removed: accountId={}, role={}, actorId={}", id, code, actor.getPrincipalId());
-        return toResponse(account);
+        return userResponseAssembler.toResponse(account);
     }
 
     /** Sets the user's back-office channel to {@code ACTIVE} or {@code BLOCKED}; a blocked user's roles grant nothing. */
@@ -254,7 +243,7 @@ public class UserService {
                 Map.of("channel", AccountCodes.BACK_OFFICE_CHANNEL, "status", request.getStatus(), "reason", reason));
         log.info("[Users][Channel] channel access changed: accountId={}, channel={}, status={}, actorId={}",
                 id, AccountCodes.BACK_OFFICE_CHANNEL, request.getStatus(), actor.getPrincipalId());
-        return toResponse(account);
+        return userResponseAssembler.toResponse(account);
     }
 
     /** Issues a new temporary password by email and ends the account's existing sessions. */
@@ -278,7 +267,7 @@ public class UserService {
                         + " and your new temporary password is " + password + ". Change it when you sign in.");
         record(AuditAction.STAFF_CREDENTIALS_RESET, id, actor, Map.of("reason", reason, "passwordChangeRequired", true));
         log.info("[Users][Credentials] credentials reset: accountId={}, actorId={}", id, actor.getPrincipalId());
-        return toResponse(account);
+        return userResponseAssembler.toResponse(account);
     }
 
     private UserAccount newAccount(long personId, String username, String passwordHash) {
@@ -337,78 +326,5 @@ public class UserService {
     private void record(AuditAction action, long accountId, AccessSession actor, Map<String, ?> oldValues, Map<String, ?> newValues) {
         audit.record(AuditEntry.performedBy(actor).action(action).entityType(AuditEntityType.USER_ACCOUNT)
                 .entityId(accountId).oldValues(oldValues).newValues(newValues).build());
-    }
-
-    private UserResponse toResponse(UserAccount account) {
-        return toResponses(List.of(account)).getFirst();
-    }
-
-    /** Responses for a page of accounts in a fixed number of queries, plus one lockout read per account. */
-    private List<UserResponse> toResponses(List<UserAccount> page) {
-        if (page.isEmpty()) {
-            return List.of();
-        }
-        List<Long> ids = page.stream().map(UserAccount::getId).toList();
-        Map<Long, Person> persons = personRepository.findAllById(page.stream().map(UserAccount::getPersonId).distinct().toList()).stream()
-                .filter(person -> !person.isDeleted())
-                .collect(Collectors.toMap(Person::getId, Function.identity()));
-        Map<Long, List<RoleAssignment>> rolesByAccount = groupByAccount(
-                roleAssignmentRepository.findActiveGlobalByUserAccountIdIn(ids),
-                RoleAssignment::getUserAccountId);
-        Map<Long, List<UserChannelAccess>> channelsByAccount = groupByAccount(userChannelAccessRepository.findByUserAccountIdIn(ids),
-                UserChannelAccess::getUserAccountId);
-        Map<Long, UserResponse.Actor> creators = creators(ids);
-        return page.stream().map(account -> {
-            Person person = persons.get(account.getPersonId());
-            if (person == null) {
-                throw new NotFoundException("Person not found.");
-            }
-            return toResponse(account, person, rolesByAccount.getOrDefault(account.getId(), List.of()),
-                    channelsByAccount.getOrDefault(account.getId(), List.of()), creators.get(account.getId()));
-        }).toList();
-    }
-
-    private UserResponse toResponse(UserAccount account, Person person, List<RoleAssignment> active,
-            List<UserChannelAccess> access, UserResponse.Actor createdBy) {
-        return UserResponse.builder()
-                .id(account.getId())
-                .username(account.getUsername())
-                .firstName(person.getFirstName())
-                .middleName(person.getMiddleName())
-                .lastName(person.getLastName())
-                .email(person.getEmail())
-                .phoneNumberMasked(TextValues.maskPhone(person.getPhoneNumber()))
-                .status(account.getStatus())
-                .statusDescription(account.getStatusDescription())
-                .locked(lockout.isLocked(account.getId()))
-                .passwordChangeRequired(account.isPasswordChangeRequired())
-                .roles(active.stream().map(row -> new UserResponse.Role(row.getRole().getCode(), row.getRole().getName())).toList())
-                .permissions(permissionCodes(active.stream().map(RoleAssignment::getRole).toList()))
-                .channelAccess(access.stream()
-                        .map(row -> new UserResponse.Channel(row.getChannel(), row.getStatus(), row.getStatusDescription())).toList())
-                .createdBy(createdBy)
-                .createdAt(account.getCreatedAt())
-                .updatedAt(account.getUpdatedAt())
-                .build();
-    }
-
-    private static List<String> permissionCodes(Collection<Role> granted) {
-        return granted.stream().flatMap(role -> role.permissionCodes().stream())
-                .distinct().sorted().toList();
-    }
-
-    private static <T> Map<Long, List<T>> groupByAccount(List<T> rows, Function<T, Long> accountId) {
-        return rows.stream().collect(Collectors.groupingBy(accountId, LinkedHashMap::new, Collectors.toList()));
-    }
-
-    /** Account id -> the administrator who created it, in three queries for the whole page. */
-    private Map<Long, UserResponse.Actor> creators(List<Long> accountIds) {
-        Map<Long, AuditLog> created = creations.firstByEntity(AuditEntityType.USER_ACCOUNT, accountIds, AuditAction.STAFF_CREATED);
-        Map<Long, String> names = directory.fullNames(created.values().stream().map(AuditLog::getUserAccountId).toList());
-        Map<Long, UserResponse.Actor> creators = new HashMap<>();
-        created.forEach((accountId, row) -> creators.put(accountId,
-                UserResponse.Actor.builder().id(row.getUserAccountId()).name(names.get(row.getUserAccountId()))
-                        .at(row.getCreatedAt()).build()));
-        return creators;
     }
 }
