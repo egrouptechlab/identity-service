@@ -63,20 +63,20 @@ public class AuditLogService {
             "merchantChanges", names(AuditAction.MERCHANT_CREATED, AuditAction.MERCHANT_UPDATED, AuditAction.KYB_APPROVED,
                     AuditAction.KYB_REJECTED));
 
-    private final AuditLogRepository auditLogs;
+    private final AuditLogRepository auditLogRepository;
     private final AccountDirectory accountDirectory;
-    private final ApiClientRepository apiClients;
-    private final OrganisationRepository organisations;
+    private final ApiClientRepository apiClientRepository;
+    private final OrganisationRepository organisationRepository;
     private final Clock clock;
 
     public PagedResponse<AuditLogResponse> list(AuditLogFilter filter) {
         filter.validate();
-        Page<AuditLog> page = auditLogs.findAll(specification(filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
+        Page<AuditLog> page = auditLogRepository.findAll(specification(filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
         return PagedResponse.of(toResponses(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(), totals());
     }
 
     public AuditLogResponse get(long id) {
-        return auditLogs.findById(id)
+        return auditLogRepository.findById(id)
                 .map(row -> toResponses(List.of(row)).getFirst())
                 .orElseThrow(() -> new NotFoundException("Audit entry not found."));
     }
@@ -91,11 +91,11 @@ public class AuditLogService {
     private Map<String, Long> totals() {
         LocalDate today = LocalDate.now(clock.withZone(NAIROBI));
         Map<String, Long> totals = new LinkedHashMap<>();
-        totals.put("all", auditLogs.count());
-        totals.put("today", auditLogs.countByCreatedAtGreaterThanEqual(today.atStartOfDay(NAIROBI).toInstant()));
+        totals.put("all", auditLogRepository.count());
+        totals.put("today", auditLogRepository.countByCreatedAtGreaterThanEqual(today.atStartOfDay(NAIROBI).toInstant()));
         Instant weekStart = today.minusDays(6).atStartOfDay(NAIROBI).toInstant();
-        totals.put("last7Days", auditLogs.countByCreatedAtGreaterThanEqual(weekStart));
-        GROUPS.forEach((key, actions) -> totals.put(key, auditLogs.countByCreatedAtGreaterThanEqualAndActionIn(weekStart, actions)));
+        totals.put("last7Days", auditLogRepository.countByCreatedAtGreaterThanEqual(weekStart));
+        GROUPS.forEach((key, actions) -> totals.put(key, auditLogRepository.countByCreatedAtGreaterThanEqualAndActionIn(weekStart, actions)));
         return totals;
     }
 
@@ -119,9 +119,9 @@ public class AuditLogService {
             return List.of();
         }
         Map<Long, String> userNames = accountDirectory.fullNames(rows.stream().map(AuditLog::getUserAccountId).toList());
-        Map<Long, String> clientNames = apiClients.findAllById(distinct(rows, AuditLog::getApiClientId)).stream()
+        Map<Long, String> clientNames = apiClientRepository.findAllById(distinct(rows, AuditLog::getApiClientId)).stream()
                 .collect(Collectors.toMap(ApiClient::getId, ApiClient::getName));
-        Map<Long, String> merchantNames = organisations.findAllById(distinct(rows, AuditLog::getOrganisationId)).stream()
+        Map<Long, String> merchantNames = organisationRepository.findAllById(distinct(rows, AuditLog::getOrganisationId)).stream()
                 .collect(Collectors.toMap(Organisation::getId, Organisation::getTradingName));
         return rows.stream().map(row -> AuditLogResponse.builder()
                         .id(row.getId())

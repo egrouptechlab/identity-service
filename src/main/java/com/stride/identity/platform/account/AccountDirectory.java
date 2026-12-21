@@ -22,8 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class AccountDirectory {
 
-    private final UserAccountRepository accounts;
-    private final PersonRepository people;
+    private final UserAccountRepository userAccountRepository;
+    private final PersonRepository personRepository;
 
     /** User account id -> "First Last"; ids with no account or person are absent. */
     public Map<Long, String> fullNames(Collection<Long> userAccountIds) {
@@ -32,8 +32,8 @@ public class AccountDirectory {
         if (ids.isEmpty()) {
             return names;
         }
-        List<UserAccount> found = accounts.findAllById(ids);
-        Map<Long, Person> persons = people.findAllById(found.stream().map(UserAccount::getPersonId)
+        List<UserAccount> found = userAccountRepository.findAllById(ids);
+        Map<Long, Person> persons = personRepository.findAllById(found.stream().map(UserAccount::getPersonId)
                         .filter(Objects::nonNull).distinct().toList()).stream()
                 .collect(Collectors.toMap(Person::getId, Function.identity()));
         found.forEach(account -> {

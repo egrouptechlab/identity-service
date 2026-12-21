@@ -29,14 +29,14 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 @RequiredArgsConstructor
 public class AuditWriter {
 
-    private final AuditLogRepository auditLogs;
+    private final AuditLogRepository auditLogRepository;
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
     @Transactional
     public void record(AuditEntry entry) {
         try {
-            auditLogs.saveAndFlush(toAuditLog(entry));
+            auditLogRepository.saveAndFlush(toAuditLog(entry));
             log.info("[AUDIT][Write] action={}, entityType={}, entityId={}, organisationId={}, userAccountId={}, apiClientId={}",
                     entry.getAction(), entry.getEntityType(), entry.getEntityId(), entry.getOrganisationId(),
                     entry.getUserAccountId(), entry.getApiClientId());

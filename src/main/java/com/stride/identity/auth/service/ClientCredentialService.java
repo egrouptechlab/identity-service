@@ -42,10 +42,10 @@ public class ClientCredentialService {
     private static final Set<String> FEATURE_CODES = Set.of("PSP_COLLECTION", "PSP_PAYOUT");
     private static final Set<String> CLIENT_ROLES = Set.of("MERCHANT_VIEWER", "MERCHANT_MAKER");
 
-    private final ApiClientRepository clients;
-    private final OrganisationRepository organisations;
-    private final OrganisationProductRepository products;
-    private final RoleAssignmentRepository assignments;
+    private final ApiClientRepository apiClientRepository;
+    private final OrganisationRepository organisationRepository;
+    private final OrganisationProductRepository organisationProductRepository;
+    private final RoleAssignmentRepository roleAssignmentRepository;
     private final PasswordEncoder passwordEncoder;
     private final SignInLockout lockout;
     private final SessionService sessions;
@@ -62,7 +62,7 @@ public class ClientCredentialService {
      */
     @Transactional
     public ClientAccessTokenResponse issueAccessToken(ClientCredentialsRequest request) {
-        Optional<ApiClient> registeredClient = clients.findByClientKeyAndDeletedFalse(request.getClientKey());
+        Optional<ApiClient> registeredClient = apiClientRepository.findByClientKeyAndDeletedFalse(request.getClientKey());
         String subject = lockout.subjectForIdentifier("client:" + request.getClientKey());
         lockout.requireNotLocked(subject);
 
@@ -80,13 +80,13 @@ public class ClientCredentialService {
         lockout.clearFailures(subject);
         ClientAccessTokenResponse token = sessions.openClientSession(client.getId(),
                 Duration.ofSeconds(client.getAccessTokenTtlSeconds()));
-        clients.markUsed(client.getId(), clock.instant());
+        apiClientRepository.markUsed(client.getId(), clock.instant());
         return token;
     }
 
     @Transactional(readOnly = true)
     public IntrospectionSnapshot resolveGrants(long clientId) {
-        ApiClient client = clients.findById(clientId)
+        ApiClient client = apiClientRepository.findById(clientId)
                 .filter(this::isActive)
                 .orElseThrow(() -> new UnauthorizedException(UserMessages.SESSION_ENDED));
         List<RoleGrant> grants = activeRoles(client).stream()
@@ -113,7 +113,7 @@ public class ClientCredentialService {
      * Whether the client may be used on this deployment now: a sandbox client needs only its merchant, a live one an approved merchant.
      */
     private boolean isActive(ApiClient client) {
-        return isEnabledHere(client) && organisations.findByIdAndDeletedFalse(client.getOrganisationId())
+        return isEnabledHere(client) && organisationRepository.findByIdAndDeletedFalse(client.getOrganisationId())
                 .filter(merchant -> SANDBOX.equals(client.getEnvironment()) || mayUseLive(client, merchant))
                 .isPresent();
     }
@@ -132,7 +132,7 @@ public class ClientCredentialService {
         if (!LIVE.equals(client.getEnvironment()) || !StatusCodes.ACTIVE.equals(merchant.getStatus())) {
             return false;
         }
-        List<OrganisationProduct> merchantProducts = products.findByOrganisationIdInAndDeletedFalse(List.of(client.getOrganisationId()));
+        List<OrganisationProduct> merchantProducts = organisationProductRepository.findByOrganisationIdInAndDeletedFalse(List.of(client.getOrganisationId()));
         return hasActiveProduct(merchantProducts, KYB_CODES) && hasActiveProduct(merchantProducts, FEATURE_CODES);
     }
 
@@ -147,7 +147,7 @@ public class ClientCredentialService {
     }
 
     private List<String> activeRoles(ApiClient client) {
-        return assignments.findActiveByApiClientIdAndOrganisationId(client.getId(), client.getOrganisationId()).stream()
+        return roleAssignmentRepository.findActiveByApiClientIdAndOrganisationId(client.getId(), client.getOrganisationId()).stream()
                 .map(assignment -> assignment.getRole().getCode())
                 .filter(CLIENT_ROLES::contains)
                 .distinct()

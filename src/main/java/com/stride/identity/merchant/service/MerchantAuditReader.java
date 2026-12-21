@@ -32,13 +32,13 @@ public class MerchantAuditReader {
             AuditAction.MERCHANT_CREATED.name(), AuditAction.KYB_APPROVED.name(), AuditAction.KYB_REJECTED.name(),
             AuditAction.DOCUMENT_UPLOADED.name(), AuditAction.DOCUMENT_REVIEWED.name(), AuditAction.CHECK_RECORDED.name());
 
-    private final AuditLogRepository auditLogs;
-    private final UserAccountRepository users;
-    private final PersonRepository people;
+    private final AuditLogRepository auditLogRepository;
+    private final UserAccountRepository userAccountRepository;
+    private final PersonRepository personRepository;
 
     /** Who created the merchant, who last decided its KYB, and who last acted on each document and check. */
     public MerchantProfileActors profileActors(long merchantId) {
-        List<AuditLog> rows = auditLogs.findByEntityTypeAndEntityIdAndActionInOrderByCreatedAtAscIdAsc(
+        List<AuditLog> rows = auditLogRepository.findByEntityTypeAndEntityIdAndActionInOrderByCreatedAtAscIdAsc(
                 AuditEntityType.ORGANISATION, merchantId, ACTIONS);
         Map<Long, Person> actors = actorPersons(rows);
         return MerchantProfileActors.builder()
@@ -69,11 +69,11 @@ public class MerchantAuditReader {
 
     private Map<Long, Person> actorPersons(List<AuditLog> rows) {
         List<Long> userIds = rows.stream().map(AuditLog::getUserAccountId).filter(Objects::nonNull).distinct().toList();
-        Map<Long, UserAccount> accounts = users.findAllById(userIds).stream()
+        Map<Long, UserAccount> accounts = userAccountRepository.findAllById(userIds).stream()
                 .collect(Collectors.toMap(UserAccount::getId, Function.identity()));
         List<Long> personIds = accounts.values().stream().map(UserAccount::getPersonId)
                 .filter(Objects::nonNull).distinct().toList();
-        Map<Long, Person> persons = people.findAllById(personIds).stream()
+        Map<Long, Person> persons = personRepository.findAllById(personIds).stream()
                 .collect(Collectors.toMap(Person::getId, Function.identity()));
         return accounts.entrySet().stream().filter(entry -> persons.containsKey(entry.getValue().getPersonId()))
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> persons.get(entry.getValue().getPersonId())));

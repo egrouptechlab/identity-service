@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class AuditCreations {
 
-    private final AuditLogRepository auditLogs;
+    private final AuditLogRepository auditLogRepository;
 
     /** Entity id -> its earliest {@code action} row; entities without one are absent. */
     public Map<Long, AuditLog> firstByEntity(String entityType, Collection<Long> entityIds, AuditAction action) {
@@ -24,7 +24,7 @@ public class AuditCreations {
         if (entityIds.isEmpty()) {
             return first;
         }
-        auditLogs.findByEntityTypeAndEntityIdInAndActionOrderByCreatedAtAscIdAsc(entityType, entityIds, action.name())
+        auditLogRepository.findByEntityTypeAndEntityIdInAndActionOrderByCreatedAtAscIdAsc(entityType, entityIds, action.name())
                 .forEach(row -> first.putIfAbsent(row.getEntityId(), row));
         return first;
     }

@@ -11,37 +11,21 @@ import com.stride.identity.platform.person.Person;
 import com.stride.identity.platform.person.PersonRepository;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.exception.NotFoundException;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Reads the current user's profile and grants without requiring user-management permission. */
+import java.util.List;
+
+/**
+ * Reads the current user's profile and grants without requiring user-management permission.
+ */
 @Service
 @RequiredArgsConstructor
 public class CurrentUserService {
-    private final UserAccountRepository accounts;
-    private final PersonRepository people;
-    private final ActiveRoleAssignments assignments;
-
-    @Transactional(readOnly = true)
-    public CurrentUserResponse getCurrentUser(AccessSession session) {
-        if (!session.isUser()) throw new NotFoundException("User account not found.");
-        UserAccount account = accounts.findById(session.getPrincipalId())
-                .orElseThrow(() -> new NotFoundException("User account not found."));
-        Person person = people.findByIdAndDeletedFalse(account.getPersonId())
-                .orElseThrow(() -> new NotFoundException("Person not found."));
-        // Empty when the account may not use its roles, e.g. before it changes its first password.
-        List<Role> globalRoles = assignments.forUser(account.getId()).stream()
-                .filter(ActiveRoleAssignments::isGlobal)
-                .map(RoleAssignment::getRole)
-                .toList();
-        return CurrentUserResponse.builder()
-                .user(toUser(account, person))
-                .roles(roleCodes(globalRoles))
-                .grants(permissionGrants(globalRoles))
-                .build();
-    }
+    private final UserAccountRepository userAccountRepository;
+    private final PersonRepository personRepository;
+    private final ActiveRoleAssignments activeRoleAssignments;
 
     private static List<String> roleCodes(List<Role> roles) {
         return roles.stream().map(Role::getCode).distinct().sorted().toList();
@@ -69,6 +53,25 @@ public class CurrentUserService {
                 .phoneNumber(person.getPhoneNumber())
                 .status(account.getStatus())
                 .passwordChangeRequired(account.isPasswordChangeRequired())
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public CurrentUserResponse getCurrentUser(AccessSession session) {
+        if (!session.isUser()) throw new NotFoundException("User account not found.");
+        UserAccount account = userAccountRepository.findById(session.getPrincipalId())
+                .orElseThrow(() -> new NotFoundException("User account not found."));
+        Person person = personRepository.findByIdAndDeletedFalse(account.getPersonId())
+                .orElseThrow(() -> new NotFoundException("Person not found."));
+        // Empty when the account may not use its roles, e.g. before it changes its first password.
+        List<Role> globalRoles = activeRoleAssignments.forUser(account.getId()).stream()
+                .filter(ActiveRoleAssignments::isGlobal)
+                .map(RoleAssignment::getRole)
+                .toList();
+        return CurrentUserResponse.builder()
+                .user(toUser(account, person))
+                .roles(roleCodes(globalRoles))
+                .grants(permissionGrants(globalRoles))
                 .build();
     }
 }

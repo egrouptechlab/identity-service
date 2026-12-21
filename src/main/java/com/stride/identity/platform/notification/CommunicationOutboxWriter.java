@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @RequiredArgsConstructor
 public class CommunicationOutboxWriter {
-    private final CommunicationOutboxRepository repository;
+    private final CommunicationOutboxRepository communicationOutboxRepository;
     private final ApplicationEventPublisher events;
     private final ObjectMapper json;
     private final Clock clock;
@@ -56,6 +56,6 @@ public class CommunicationOutboxWriter {
             throw new IllegalStateException("Communication payload serialization failed", error);
         }
         // CommunicationOutboxPublisher sends it once this transaction commits.
-        events.publishEvent(repository.saveAndFlush(row));
+        events.publishEvent(communicationOutboxRepository.saveAndFlush(row));
     }
 }

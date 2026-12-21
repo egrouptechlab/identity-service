@@ -28,7 +28,7 @@ public class ActiveRoleAssignments {
     private final RoleAssignmentRepository roleAssignmentRepository;
     private final UserAccountRepository userAccountRepository;
     private final OrganisationUserRepository organisationUserRepository;
-    private final UserChannelAccessRepository channelAccess;
+    private final UserChannelAccessRepository userChannelAccessRepository;
 
     /** Every live assignment of the user, or none when the account may not use its roles yet. */
     public List<RoleAssignment> forUser(long userAccountId) {
@@ -39,7 +39,7 @@ public class ActiveRoleAssignments {
     }
 
     private boolean backOfficeAllowed(UserAccount account) {
-        return !account.isBackOffice() || channelAccess
+        return !account.isBackOffice() || userChannelAccessRepository
                 .findByUserAccountIdAndChannel(account.getId(), AccountCodes.BACK_OFFICE_CHANNEL)
                 .map(access -> !AccountCodes.CHANNEL_BLOCKED.equals(access.getStatus())).orElse(true);
     }

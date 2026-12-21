@@ -9,10 +9,10 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class MerchantDocumentOwnership {
-    private final OrganisationPersonRepository people;
+    private final OrganisationPersonRepository organisationPersonRepository;
 
     public boolean isLinkedPerson(long merchantId, long personId) {
-        return people.existsByOrganisationIdAndPerson_IdAndDeletedFalse(merchantId, personId);
+        return organisationPersonRepository.existsByOrganisationIdAndPerson_IdAndDeletedFalse(merchantId, personId);
     }
 
     public boolean belongsToMerchant(KycDocument document, long merchantId) {

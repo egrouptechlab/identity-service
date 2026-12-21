@@ -21,18 +21,18 @@ import org.springframework.transaction.annotation.Transactional;
 public class CommunicationOutboxState {
     static final int MAX_ATTEMPTS = 36;
     static final Duration RETRY_DELAY = Duration.ofMinutes(5);
-    private final CommunicationOutboxRepository repository;
+    private final CommunicationOutboxRepository communicationOutboxRepository;
     private final Clock clock;
 
     /** Up to 100 unpublished rows whose next attempt is due and that still have attempts left. */
     @Transactional(readOnly = true)
     public List<CommunicationOutboxEvent> findDue() {
-        return repository.findDue(MAX_ATTEMPTS, now(), PageRequest.of(0, 100));
+        return communicationOutboxRepository.findDue(MAX_ATTEMPTS, now(), PageRequest.of(0, 100));
     }
 
     @Transactional
     public void markPublished(Long id) {
-        CommunicationOutboxEvent row = repository.findById(id).orElseThrow();
+        CommunicationOutboxEvent row = communicationOutboxRepository.findById(id).orElseThrow();
         if (row.getPublishedAt() != null) return;
         row.setPublishedAt(now());
         row.setAttemptCount(row.getAttemptCount() + 1);
@@ -42,7 +42,7 @@ public class CommunicationOutboxState {
 
     @Transactional
     public void markFailed(Long id, String reason) {
-        CommunicationOutboxEvent row = repository.findById(id).orElseThrow();
+        CommunicationOutboxEvent row = communicationOutboxRepository.findById(id).orElseThrow();
         if (row.getPublishedAt() != null) return;
         int attempts = row.getAttemptCount() + 1;
         row.setAttemptCount(attempts);

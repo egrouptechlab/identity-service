@@ -37,10 +37,10 @@ public class CustomerRegistrationService {
     private static final int RESEND_COOLDOWN_MINUTES = 5;
     private static final int VERIFICATION_LIFETIME_HOURS = 24;
 
-    private final PersonRepository people;
-    private final UserAccountRepository accounts;
-    private final CustomerEmailVerificationRepository verifications;
-    private final CustomerProfileRepository profiles;
+    private final PersonRepository personRepository;
+    private final UserAccountRepository userAccountRepository;
+    private final CustomerEmailVerificationRepository customerEmailVerificationRepository;
+    private final CustomerProfileRepository customerProfileRepository;
     private final CommunicationOutboxWriter communication;
     private final PasswordEncoder passwords;
     private final Clock clock;
@@ -50,14 +50,14 @@ public class CustomerRegistrationService {
     public CustomerRegistrationResponse register(CustomerRegistrationRequest request) {
         String email = TextValues.lowerCaseOrNull(request.getEmail());
         // An unverified caller must never claim a merchant or operator's existing person record.
-        if (accounts.findByUsername(email).isPresent() || people.findFirstByEmailAndDeletedFalse(email).isPresent()) {
+        if (userAccountRepository.findByUsername(email).isPresent() || personRepository.findFirstByEmailAndDeletedFalse(email).isPresent()) {
             throw ValidationException.duplicate("email", "Email is already registered.");
         }
         Person person = new Person();
         person.setFirstName(request.getFirstName().trim());
         person.setLastName(request.getLastName().trim());
         person.setEmail(email);
-        person = people.saveAndFlush(person);
+        person = personRepository.saveAndFlush(person);
 
         UserAccount account = new UserAccount();
         account.setUserType(CUSTOMER);
@@ -69,17 +69,17 @@ public class CustomerRegistrationService {
         account.setStatus(StatusCodes.PENDING);
         account.setCreatedAt(clock.instant());
         account.setUpdatedAt(account.getCreatedAt());
-        account = accounts.saveAndFlush(account);
+        account = userAccountRepository.saveAndFlush(account);
 
         CustomerProfile profile = new CustomerProfile();
         profile.setUserAccountId(account.getId());
         profile.setRegisteredAt(now());
-        profiles.save(profile);
+        customerProfileRepository.save(profile);
 
         CustomerEmailVerification verification = new CustomerEmailVerification();// TODO: what is this class about?
         verification.setUserAccountId(account.getId());
         issueVerificationCode(verification, email);
-        verifications.save(verification);
+        customerEmailVerificationRepository.save(verification);
         return new CustomerRegistrationResponse(account.getId(), account.getStatus());
     }
 
@@ -89,14 +89,14 @@ public class CustomerRegistrationService {
         if (!actor.isUser()) {
             throw new ForbiddenException("User sign-in required.");
         }
-        UserAccount account = accounts.findById(actor.getPrincipalId())
+        UserAccount account = userAccountRepository.findById(actor.getPrincipalId())
                 .filter(UserAccount::canUseRoles)
                 .orElseThrow(() -> new UnauthorizedException("Active user account required."));
-        if (!profiles.existsById(account.getId())) {
+        if (!customerProfileRepository.existsById(account.getId())) {
             CustomerProfile profile = new CustomerProfile();
             profile.setUserAccountId(account.getId());
             profile.setRegisteredAt(now());
-            profiles.save(profile);
+            customerProfileRepository.save(profile);
         }
         return new CustomerRegistrationResponse(account.getId(), account.getStatus());
     }
@@ -109,12 +109,12 @@ public class CustomerRegistrationService {
     public void resendVerification(String requestedEmail) {
         String email = TextValues.lowerCaseOrNull(requestedEmail);
         //TODO: this should return optional and not null, returning null is against clean code principles
-        UserAccount account = accounts.findByUsername(email).orElse(null);
+        UserAccount account = userAccountRepository.findByUsername(email).orElse(null);
         if (account == null || !isPendingCustomer(account)) {
             return;
         }
         //TODO: this should return optional and not null, returning null is against clean code principles
-        CustomerEmailVerification verification = verifications.findByUserAccountId(account.getId()).orElse(null);
+        CustomerEmailVerification verification = customerEmailVerificationRepository.findByUserAccountId(account.getId()).orElse(null);
         if (verification == null || verification.getConsumedAt() != null || !mayReissue(verification)) {
             return;
         }
@@ -124,12 +124,12 @@ public class CustomerRegistrationService {
     /** Redeems a one-time code and activates its pending customer account. */
     @Transactional
     public void verifyEmail(String token) {
-        CustomerEmailVerification verification = verifications.findByTokenHash(Hashing.hashSha256(token))
+        CustomerEmailVerification verification = customerEmailVerificationRepository.findByTokenHash(Hashing.hashSha256(token))
                 .orElseThrow(CustomerRegistrationService::invalidVerificationCode);
         if (verification.getConsumedAt() != null || !verification.getExpiresAt().isAfter(now())) {
             throw invalidVerificationCode();
         }
-        UserAccount account = accounts.findById(verification.getUserAccountId())
+        UserAccount account = userAccountRepository.findById(verification.getUserAccountId())
                 .orElseThrow(CustomerRegistrationService::invalidVerificationCode);//TODO: this should be a different exception since the user is missing
         if (!isPendingCustomer(account)) {
             throw invalidVerificationCode();

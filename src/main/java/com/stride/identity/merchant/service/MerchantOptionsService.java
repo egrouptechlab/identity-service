@@ -20,7 +20,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class MerchantOptionsService {
 
-    private final CountryRepository countries;
+    private final CountryRepository countryRepository;
 
     /** Keys of {@link MerchantOptionsResponse#getDocumentTypes()}: the document owner type in lower case. */
     static final String ORGANISATION_DOCUMENTS = "organisation";
@@ -67,7 +67,7 @@ public class MerchantOptionsService {
             PERSON_DOCUMENTS, PERSON_DOCUMENT_TYPES);
 
     public MerchantOptionsResponse options() {
-        List<Option> countryOptions = countries.findByDeletedFalseOrderByCountryCodeAsc().stream()
+        List<Option> countryOptions = countryRepository.findByDeletedFalseOrderByCountryCodeAsc().stream()
                 .map(country -> new Option(country.getCountryCode(), country.getName()))
                 .toList();
         return MerchantOptionsResponse.builder()

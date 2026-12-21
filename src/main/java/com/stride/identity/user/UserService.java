@@ -77,12 +77,12 @@ public class UserService {
     private static final String USER_NOT_FOUND = "User not found.";
     private static final String STALE_USER = "This user changed since you loaded it. Refresh and try again.";
 
-    private final UserAccountRepository accounts;
-    private final PersonRepository people;
+    private final UserAccountRepository userAccountRepository;
+    private final PersonRepository personRepository;
     private final PersonService personService;
-    private final RoleRepository roles;
-    private final RoleAssignmentRepository assignments;
-    private final UserChannelAccessRepository channels;
+    private final RoleRepository roleRepository;
+    private final RoleAssignmentRepository roleAssignmentRepository;
+    private final UserChannelAccessRepository userChannelAccessRepository;
     private final AccountSessionControl sessions;
     private final CommunicationOutboxWriter communication;
     private final PasswordEncoder passwords;
@@ -100,9 +100,9 @@ public class UserService {
     @Transactional(readOnly = true)
     public PagedResponse<UserResponse> list(UserListFilter filter) {
         filter.validate();
-        Page<UserAccount> page = accounts.findAll(specification(filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
+        Page<UserAccount> page = userAccountRepository.findAll(specification(filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
         return PagedResponse.of(toResponses(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(),
-                StatusCount.toTotals(accounts.countByStatus(AccountCodes.BACK_OFFICE_USER_TYPE)));
+                StatusCount.toTotals(userAccountRepository.countByStatus(AccountCodes.BACK_OFFICE_USER_TYPE)));
     }
 
     @Transactional(readOnly = true)
@@ -112,7 +112,7 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public List<RoleCatalogueResponse> roleOptions() {
-        return roles.findByDeletedFalse().stream().map(role -> RoleCatalogueResponse.builder()
+        return roleRepository.findByDeletedFalse().stream().map(role -> RoleCatalogueResponse.builder()
                         .code(role.getCode())
                         .name(role.getName())
                         .description(role.getDescription())
@@ -126,7 +126,7 @@ public class UserService {
     @Transactional
     public UserResponse create(UserCreateRequest request, AccessSession actor) {
         String username = TextValues.lowerCaseOrNull(request.getUsername());
-        if (accounts.findByUsername(username).isPresent()) {
+        if (userAccountRepository.findByUsername(username).isPresent()) {
             throw ValidationException.duplicate("username", "Username is already used.");
         }
         Person person = personService.findOrCreateAccountHolder(NewPerson.builder()
@@ -136,11 +136,11 @@ public class UserService {
                 .email(request.getEmail())
                 .phoneNumber(request.getPhoneNumber())
                 .build());
-        if (accounts.findByUserTypeAndPersonId(AccountCodes.BACK_OFFICE_USER_TYPE, person.getId()).isPresent()) {
+        if (userAccountRepository.findByUserTypeAndPersonId(AccountCodes.BACK_OFFICE_USER_TYPE, person.getId()).isPresent()) {
             throw ValidationException.duplicate("email", "This person already has a back-office account.");
         }
         String password = RandomTokens.password(TEMPORARY_PASSWORD_LENGTH);
-        UserAccount account = accounts.saveAndFlush(newAccount(person.getId(), username, passwords.encode(password)));
+        UserAccount account = userAccountRepository.saveAndFlush(newAccount(person.getId(), username, passwords.encode(password)));
         communication.requestEmail("staff-credentials:" + account.getId(), person.getEmail(),
                 "Your Stride username is " + username + " and your initial password is " + password
                         + ". Change it when you first sign in.");
@@ -177,7 +177,7 @@ public class UserService {
         if (request.getEmail() != null) changed.add("email");
         if (request.getPhoneNumber() != null) changed.add("phoneNumber");
         person.setUpdatedAt(DbTime.now(clock));
-        people.save(person);
+        personRepository.save(person);
         touch(account);
         record(AuditAction.STAFF_UPDATED, id, actor, Map.of("changedFields", changed));
         log.info("[Users][Update] profile updated: accountId={}, fields={}, actorId={}", id, changed, actor.getPrincipalId());
@@ -214,7 +214,7 @@ public class UserService {
         RoleAssignment assignment = new RoleAssignment();
         assignment.setUserAccountId(id);
         assignment.setRole(role);
-        assignments.save(assignment);
+        roleAssignmentRepository.save(assignment);
         touch(account);
         sessions.endAllSessions(id);
         record(AuditAction.STAFF_ROLE_ASSIGNED, id, actor, Map.of("roleCode", code));
@@ -249,14 +249,14 @@ public class UserService {
             throw ValidationException.field("status", "Use ACTIVE or BLOCKED.");
         }
         String reason = ReasonValidator.requireReason("reason", request.getReason());
-        UserChannelAccess access = channels.findByUserAccountIdAndChannel(id, AccountCodes.BACK_OFFICE_CHANNEL)
+        UserChannelAccess access = userChannelAccessRepository.findByUserAccountIdAndChannel(id, AccountCodes.BACK_OFFICE_CHANNEL)
                 .orElseGet(UserChannelAccess::new);
         access.setUserAccountId(id);
         access.setChannel(AccountCodes.BACK_OFFICE_CHANNEL);
         access.setStatus(request.getStatus());
         access.setStatusDescription(reason);
         access.setUpdatedAt(DbTime.now(clock));
-        channels.save(access);
+        userChannelAccessRepository.save(access);
         touch(account);
         sessions.endAllSessions(id);
         record(AuditAction.STAFF_CHANNEL_CHANGED, id, actor,
@@ -320,13 +320,13 @@ public class UserService {
     }
 
     private List<RoleAssignment> globalRoles(long id) {
-        return assignments.findActiveByUserAccountId(id).stream()
+        return roleAssignmentRepository.findActiveByUserAccountId(id).stream()
                 .filter(row -> row.getOrganisationId() == null).toList();
     }
 
     private Role requireBackOfficeRole(String code) {
         if (isMerchantRole(code)) throw ValidationException.field("roleCode", "Choose a back-office role.");
-        return roles.findByCodeAndDeletedFalse(code).orElseThrow(() -> ValidationException.field("roleCode", "Role not found."));
+        return roleRepository.findByCodeAndDeletedFalse(code).orElseThrow(() -> ValidationException.field("roleCode", "Role not found."));
     }
 
     private static boolean isMerchantRole(String code) {
@@ -334,13 +334,13 @@ public class UserService {
     }
 
     private UserAccount requireUser(long id) {
-        return accounts.findById(id)
+        return userAccountRepository.findById(id)
                 .filter(UserAccount::isBackOffice)
                 .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
     }
 
     private Person requirePerson(UserAccount account) {
-        return people.findByIdAndDeletedFalse(account.getPersonId())
+        return personRepository.findByIdAndDeletedFalse(account.getPersonId())
                 .orElseThrow(() -> new NotFoundException("Person not found."));
     }
 
@@ -352,7 +352,7 @@ public class UserService {
 
     private void touch(UserAccount account) {
         account.setUpdatedAt(RowVersions.nextUpdatedAt(account.getUpdatedAt(), clock));
-        accounts.save(account);
+        userAccountRepository.save(account);
     }
 
     private void record(AuditAction action, long accountId, AccessSession actor, Map<String, ?> newValues) {
@@ -374,13 +374,13 @@ public class UserService {
             return List.of();
         }
         List<Long> ids = page.stream().map(UserAccount::getId).toList();
-        Map<Long, Person> persons = people.findAllById(page.stream().map(UserAccount::getPersonId).distinct().toList()).stream()
+        Map<Long, Person> persons = personRepository.findAllById(page.stream().map(UserAccount::getPersonId).distinct().toList()).stream()
                 .filter(person -> !person.isDeleted())
                 .collect(Collectors.toMap(Person::getId, Function.identity()));
         Map<Long, List<RoleAssignment>> rolesByAccount = groupByAccount(
-                assignments.findActiveGlobalByUserAccountIdIn(ids),
+                roleAssignmentRepository.findActiveGlobalByUserAccountIdIn(ids),
                 RoleAssignment::getUserAccountId);
-        Map<Long, List<UserChannelAccess>> channelsByAccount = groupByAccount(channels.findByUserAccountIdIn(ids),
+        Map<Long, List<UserChannelAccess>> channelsByAccount = groupByAccount(userChannelAccessRepository.findByUserAccountIdIn(ids),
                 UserChannelAccess::getUserAccountId);
         Map<Long, UserResponse.Actor> creators = creators(ids);
         return page.stream().map(account -> {
