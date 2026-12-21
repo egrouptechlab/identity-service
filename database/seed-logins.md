@@ -14,12 +14,12 @@ Each role applies platform-wide.
 
 | Username | Name | Role | What they can do |
 |---|---|---|---|
-| `super.admin` | Amina Otieno | `PSP_SUPER_ADMIN` | Everything, including reference-data delivery |
-| `super.admin2` | Brian Mutua | `PSP_SUPER_ADMIN` | Everything (a second admin, for maker-checker steps) |
+| `super.admin` | Amina Otieno | `PSP_SUPER_ADMIN` + `FINANCE_TEAM` | Everything, including reference-data delivery and Finance wallets |
+| `super.admin2` | Brian Mutua | `PSP_SUPER_ADMIN` + `FINANCE_TEAM` | Everything (a second admin, for maker-checker steps) |
 | `ceo` | Grace Wambui | `PSP_CEO` | Sees every area and the audit log; changes nothing |
 | `coo` | Daniel Kiprono | `PSP_COO` | Daily operations: suspense, webhooks, providers, routes, preparing payouts |
 | `cbo` | Faith Achieng | `PSP_CBO` | Merchants and KYB approval, features, fee plans, enabling payouts |
-| `finance` | Peter Njoroge | `PSP_FINANCE` | Approves payouts and refunds, screening, adjustments, float |
+| `finance` | Peter Njoroge | `PSP_FINANCE` + `FINANCE_TEAM` | Approves payouts and refunds, screening, adjustments, float, department wallets |
 | `admin` | Mercy Chebet | `PSP_ADMIN` | Users, roles and the audit log |
 | `payouts` | Kevin Omondi | `PSP_PAYOUT` | Prepares payouts and bulk files, beneficiaries, status queries |
 | `collections` | Ruth Nyambura | `PSP_COLLECTIONS` | Collection suspense and webhook resends |

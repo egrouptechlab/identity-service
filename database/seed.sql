@@ -119,6 +119,7 @@ BEGIN TRY
     (N'PSP_PAYOUT', N'Payouts', N'Prepares payouts and bulk files, manages beneficiaries and checks payout status; Finance approves'),
     (N'PSP_COLLECTIONS', N'Collections', N'Works collection suspense and resends collection webhooks'),
     (N'PSP_ONBOARDING', N'Onboarding', N'Captures merchants and reviews their KYB; approval stays with the CBO'),
+    (N'FINANCE_TEAM', N'Finance team', N'Finance team membership within the assignment scope; Finance wallets check it, it grants no permissions by itself'),
     (N'MERCHANT_VIEWER', N'Merchant viewer', N'Sees the merchant''s dashboard, collections, payouts and statements'),
     (N'MERCHANT_MAKER', N'Merchant maker', N'Prepares payouts and bulk files, manages beneficiaries, flags suspense'),
     (N'MERCHANT_CHECKER', N'Merchant checker', N'Approves or rejects payouts and batches made by someone else'),
@@ -322,6 +323,19 @@ BEGIN TRY
     JOIN dbo.user_account a ON a.username = s.username
     JOIN dbo.role r ON r.code = s.role_code
     WHERE NOT EXISTS (SELECT 1 FROM dbo.role_assignment ra
+                      WHERE ra.role_id = r.id AND ra.user_account_id = a.id AND ra.organisation_id IS NULL
+                        AND ra.is_deleted = 0);
+
+    ------------------------------------------------------------------------------------------------------
+    -- Finance wallets: Finance checks the signed FINANCE_TEAM role (GLOBAL scope), not PSP_FINANCE.
+    -- Two different users hold it, so one can propose an allocation and the other can approve it.
+    ------------------------------------------------------------------------------------------------------
+    INSERT INTO dbo.role_assignment (role_id, user_account_id, organisation_id, is_deleted, created_at, updated_at)
+    SELECT r.id, a.id, NULL, 0, @now, @now
+    FROM dbo.user_account a
+    JOIN dbo.role r ON r.code = N'FINANCE_TEAM'
+    WHERE a.username IN (N'finance', N'super.admin', N'super.admin2')
+      AND NOT EXISTS (SELECT 1 FROM dbo.role_assignment ra
                       WHERE ra.role_id = r.id AND ra.user_account_id = a.id AND ra.organisation_id IS NULL
                         AND ra.is_deleted = 0);
 
