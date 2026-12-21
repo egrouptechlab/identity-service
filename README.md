@@ -90,6 +90,8 @@ for where a new class goes and the naming rules.
 - Log outcomes with stable identifiers and useful error types. Never log passwords, access tokens,
   verification codes, or communication payloads.
 - Add tests for behavior and failure cases. Run `./gradlew build` before handing over a change.
+- Run `git config core.hooksPath .githooks` once per clone. The pre-commit hook then formats Java with
+  Spotless and re-stages the committed files; partially staged files are left as staged, with a warning.
 
 ## Configuration
 
