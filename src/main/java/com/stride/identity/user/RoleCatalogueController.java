@@ -3,7 +3,6 @@ package com.stride.identity.user;
 import com.stride.identity.platform.accesscontrol.Permissions;
 import com.stride.identity.shared.dto.ApiResponse;
 import com.stride.identity.shared.web.ApiResponses;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -11,7 +10,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Returns active platform roles and their permissions to callers who may manage users. */
+import java.util.List;
+
+/**
+ * Returns active platform roles and their permissions to callers who may manage users.
+ */
 @RestController
 @RequestMapping("/roles")
 @RequiredArgsConstructor
