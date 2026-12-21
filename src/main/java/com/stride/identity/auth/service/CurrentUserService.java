@@ -2,7 +2,6 @@ package com.stride.identity.auth.service;
 
 import com.stride.identity.auth.dto.CurrentUserResponse;
 import com.stride.identity.platform.accesscontrol.ActiveRoleAssignments;
-import com.stride.identity.platform.accesscontrol.Permission;
 import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
 import com.stride.identity.platform.account.UserAccount;
@@ -33,8 +32,7 @@ public class CurrentUserService {
 
     private static List<CurrentUserResponse.Grant> permissionGrants(List<Role> roles) {
         return roles.stream()
-                .flatMap(role -> role.getPermissions().stream())
-                .map(Permission::getCode)
+                .flatMap(role -> role.permissionCodes().stream())
                 .distinct()
                 .sorted()
                 .map(CurrentUserResponse.Grant::new)
@@ -65,7 +63,7 @@ public class CurrentUserService {
                 .orElseThrow(() -> new NotFoundException("Person not found."));
         // Empty when the account may not use its roles, e.g. before it changes its first password.
         List<Role> globalRoles = activeRoleAssignments.forUser(account.getId()).stream()
-                .filter(ActiveRoleAssignments::isGlobal)
+                .filter(RoleAssignment::isGlobal)
                 .map(RoleAssignment::getRole)
                 .toList();
         return CurrentUserResponse.builder()

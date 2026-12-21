@@ -37,13 +37,12 @@ public class RoleAssignmentAuthorityResolver implements RequestAuthorityResolver
         Long merchantIdInPath = merchantIdFrom(request.getRequestURI());
         return activeRoleAssignments.forUser(userAccountId).stream()
                 .filter(assignment -> appliesToRequest(assignment, merchantIdInPath, userAccountId))
-                .flatMap(assignment -> assignment.getRole().getPermissions().stream())
-                .map(Permission::getCode)
+                .flatMap(assignment -> assignment.getRole().permissionCodes().stream())
                 .collect(toUnmodifiableSet());
     }
 
     private boolean appliesToRequest(RoleAssignment assignment, Long merchantIdInPath, long userAccountId) {
-        if (ActiveRoleAssignments.isGlobal(assignment)) {
+        if (assignment.isGlobal()) {
             return true;
         }
         return assignment.getOrganisationId().equals(merchantIdInPath)

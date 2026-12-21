@@ -1,6 +1,5 @@
 package com.stride.identity.user;
 
-import com.stride.identity.platform.accesscontrol.Permission;
 import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
 import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
@@ -321,7 +320,7 @@ public class UserService {
 
     private List<RoleAssignment> globalRoles(long id) {
         return roleAssignmentRepository.findActiveByUserAccountId(id).stream()
-                .filter(row -> row.getOrganisationId() == null).toList();
+                .filter(RoleAssignment::isGlobal).toList();
     }
 
     private Role requireBackOfficeRole(String code) {
@@ -418,8 +417,8 @@ public class UserService {
     }
 
     private static List<String> permissionCodes(Collection<Role> granted) {
-        return granted.stream().flatMap(role -> role.getPermissions().stream())
-                .map(Permission::getCode).distinct().sorted().toList();
+        return granted.stream().flatMap(role -> role.permissionCodes().stream())
+                .distinct().sorted().toList();
     }
 
     private static <T> Map<Long, List<T>> groupByAccount(List<T> rows, Function<T, Long> accountId) {

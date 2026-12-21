@@ -13,7 +13,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.stride.identity.platform.accesscontrol.Permission;
 import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
 import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
@@ -198,10 +197,8 @@ class UserServiceTest {
         when(people.findAllById(List.of(5L, 6L))).thenReturn(List.of(person(5L, "Ann"), person(6L, "Ben")));
         when(lockout.isLocked(8L)).thenReturn(true);
         Role role = mock(Role.class);
-        Permission permission = mock(Permission.class);
-        when(permission.getCode()).thenReturn("psp.audit.view");
         when(role.getCode()).thenReturn("STAFF_ADMIN");
-        when(role.getPermissions()).thenReturn(Set.of(permission));
+        when(role.permissionCodes()).thenReturn(Set.of("psp.audit.view"));
         RoleAssignment assignment = new RoleAssignment();
         assignment.setUserAccountId(8L);
         assignment.setRole(role);

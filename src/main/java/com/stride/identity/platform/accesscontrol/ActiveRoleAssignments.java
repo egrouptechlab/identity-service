@@ -50,9 +50,4 @@ public class ActiveRoleAssignments {
                 .map(link -> StatusCodes.ACTIVE.equals(link.getStatus()))
                 .orElse(false);
     }
-
-    /** {@code true} for a platform-wide role (no merchant). */
-    public static boolean isGlobal(RoleAssignment assignment) {
-        return assignment.getOrganisationId() == null;
-    }
 }

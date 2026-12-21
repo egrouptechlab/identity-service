@@ -40,4 +40,9 @@ public class RoleAssignment extends BaseEntity {
     public RoleAssignment() {
         setStatus(StatusCodes.ACTIVE);
     }
+
+    /** {@code true} for a platform-wide role (no merchant). */
+    public boolean isGlobal() {
+        return organisationId == null;
+    }
 }

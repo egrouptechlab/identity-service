@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /** `identity.sql`'s `role` table, joined to {@link Permission} through `role_permission`. */
 @Entity
@@ -39,4 +40,9 @@ public class Role extends BaseEntity {
             joinColumns = @JoinColumn(name = "role_id"),
             inverseJoinColumns = @JoinColumn(name = "permission_id"))
     private Set<Permission> permissions;
+
+    /** The codes of every permission this role grants, e.g. {@code psp.merchant.view}. */
+    public Set<String> permissionCodes() {
+        return permissions.stream().map(Permission::getCode).collect(Collectors.toUnmodifiableSet());
+    }
 }

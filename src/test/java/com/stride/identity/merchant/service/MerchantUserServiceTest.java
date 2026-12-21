@@ -335,9 +335,7 @@ class MerchantUserServiceTest {
         when(personRepository.findByIdAndDeletedFalse(personId)).thenReturn(Optional.of(person));
         Role role = mock(Role.class);
         org.mockito.Mockito.lenient().when(role.getCode()).thenReturn(roleCode);
-        com.stride.identity.platform.accesscontrol.Permission permission = mock(com.stride.identity.platform.accesscontrol.Permission.class);
-        org.mockito.Mockito.lenient().when(permission.getCode()).thenReturn(permissionCode);
-        org.mockito.Mockito.lenient().when(role.getPermissions()).thenReturn(java.util.Set.of(permission));
+        org.mockito.Mockito.lenient().when(role.permissionCodes()).thenReturn(java.util.Set.of(permissionCode));
         com.stride.identity.platform.accesscontrol.RoleAssignment assignment = new com.stride.identity.platform.accesscontrol.RoleAssignment();
         assignment.setRole(role);
         when(roleAssignmentRepository.findActiveByUserAccountIdAndOrganisationId(accountId, 12L))

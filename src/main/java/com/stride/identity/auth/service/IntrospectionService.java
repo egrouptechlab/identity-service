@@ -45,7 +45,7 @@ public class IntrospectionService {
 
     private List<RoleAssignment> liveAssignments(long userAccountId) {
         return activeRoleAssignments.forUser(userAccountId).stream()
-                .filter(assignment -> ActiveRoleAssignments.isGlobal(assignment)
+                .filter(assignment -> assignment.isGlobal()
                         || activeRoleAssignments.isActiveMemberOf(assignment.getOrganisationId(), userAccountId))
                 .toList();
     }

@@ -15,7 +15,6 @@ import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.merchant.model.MerchantReferenceCodes;
 import com.stride.identity.merchant.model.StatusAction;
 import com.stride.identity.merchant.repository.MerchantUserSpecifications;
-import com.stride.identity.platform.accesscontrol.Permission;
 import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
 import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
@@ -405,8 +404,8 @@ public class MerchantUserService {
 
     private static List<String> permissionCodes(List<RoleAssignment> assignments) {
         return assignments.stream()
-                .flatMap(assignment -> assignment.getRole().getPermissions().stream())
-                .map(Permission::getCode).distinct().sorted().toList();
+                .flatMap(assignment -> assignment.getRole().permissionCodes().stream())
+                .distinct().sorted().toList();
     }
 
     /** Organisation user link id -> who created it, in three queries for the whole page. */
