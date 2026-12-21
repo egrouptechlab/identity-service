@@ -217,7 +217,8 @@ A Postman collection covering the implemented `/identity/auth/**`,
 [`postman/stride-identity-service.postman_collection.json`](postman/stride-identity-service.postman_collection.json).
 Import it, set the `username`/`password` collection variables to a seeded account, and run
 **Auth → Login** first for protected requests: its test script stores `accessToken`/`refreshToken`
-automatically. Registration, verification, resend, and client-token are public requests; customer
+automatically. A back-office account gets a sign-in code first: set `otp_code` and run **Verify sign-in
+code**. Registration, verification, resend, and client-token are public requests; customer
 enrollment requires a user session. Requests that create a merchant,
 person, document, merchant user or API client store the resulting id (`merchant_id`, `link_id`,
 `document_id`, `client_id`) the same way, so the rest of the flow can be run top to bottom without

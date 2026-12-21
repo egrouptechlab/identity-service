@@ -95,6 +95,26 @@
       "key": "customer_verification_token",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "challenge_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otp_code",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "currency_code",
+      "value": "KES",
+      "type": "string"
+    },
+    {
+      "key": "country_code",
+      "value": "KE",
+      "type": "string"
     }
   ],
   "item": [
@@ -134,8 +154,32 @@
                 "login"
               ]
             },
-            "description": "Public route (no session needed). Stores `access_token`/`refresh_token` on success via the test script below."
+            "description": "Public route (no session needed). Stores `access_token`/`refresh_token` on success via the test script below. A back-office account gets a sign-in challenge instead of tokens: the script stores its `challenge_id`, then set `otp_code` and run **Verify sign-in code**."
           },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    if (body && body.data && body.data.challengeId) {",
+                  "        pm.collectionVariables.set('challenge_id', body.data.challengeId);",
+                  "        console.log('Sign-in code sent. Set otp_code and run Verify sign-in code.');",
+                  "    } else if (body && body.data) {",
+                  "        pm.collectionVariables.set('access_token', body.data.accessToken);",
+                  "        pm.collectionVariables.set('refresh_token', body.data.refreshToken);",
+                  "        console.log('Stored access_token / refresh_token from login response.');",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify sign-in code",
           "event": [
             {
               "listen": "test",
@@ -147,13 +191,84 @@
                   "    if (body && body.data) {",
                   "        pm.collectionVariables.set('access_token', body.data.accessToken);",
                   "        pm.collectionVariables.set('refresh_token', body.data.refreshToken);",
-                  "        console.log('Stored access_token / refresh_token from login response.');",
+                  "        console.log('Stored access_token / refresh_token from the sign-in code response.');",
                   "    }",
                   "}"
                 ]
               }
             }
-          ]
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challenge_id}}\",\n  \"code\": \"{{otp_code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/identity/auth/otp/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "identity",
+                "auth",
+                "otp",
+                "verify"
+              ]
+            },
+            "description": "Public route. Second step of back-office sign-in: redeems the 6-digit code sent for the `challenge_id` that **Login** stored, and returns the session. Set `otp_code` first. Stores `access_token`/`refresh_token` on success."
+          }
+        },
+        {
+          "name": "Resend sign-in code",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challenge_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/identity/auth/otp/resend",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "identity",
+                "auth",
+                "otp",
+                "resend"
+              ]
+            },
+            "description": "Public route. Sends a new code for the open `challenge_id`."
+          }
         },
         {
           "name": "Current user and grants",
@@ -1746,6 +1861,24 @@
           ]
         },
         {
+          "name": "Get back-office user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/users/{{back_office_user_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "{{back_office_user_id}}"
+              ]
+            },
+            "description": "Requires `psp.staff.manage`. One back-office account; **Create back-office user** stores `back_office_user_id`, or set it by hand."
+          }
+        },
+        {
           "name": "Update back-office user",
           "request": {
             "method": "PATCH",
@@ -2001,6 +2134,53 @@
                 }
               }
             }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reference data delivery",
+      "item": [
+        {
+          "name": "Deliver currency to peers",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/identity/reference/currencies/{{currency_code}}/deliver",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "identity",
+                "reference",
+                "currencies",
+                "{{currency_code}}",
+                "deliver"
+              ]
+            },
+            "description": "Requires `REFERENCE_SYNC`. Sends an existing currency to the configured peer services on demand and records it in the audit log. It writes to those peers, so check where they point first. The code is upper case, 3 letters."
+          }
+        },
+        {
+          "name": "Deliver country to peers",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/identity/reference/countries/{{country_code}}/deliver",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "identity",
+                "reference",
+                "countries",
+                "{{country_code}}",
+                "deliver"
+              ]
+            },
+            "description": "Requires `REFERENCE_SYNC`. Sends an existing country to the configured peer services on demand and records it in the audit log. It writes to those peers, so check where they point first. The code is upper case, 2 letters."
           }
         }
       ]
