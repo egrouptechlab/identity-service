@@ -63,14 +63,19 @@ auth        Authentication only: sign-in, sessions, lockout, password change, in
             signed grants
 merchant    The onboarding features: capture, profile, list/board, KYB documents, checks and
             decision, merchant users, API clients
+user        Back-office users: accounts, roles, channel access, and the role catalogue
+audit       The audit log's read routes
+reference   Delivery of countries and currencies to Collection, Payout and Finance
 platform    Business capabilities several modules use, one small package each:
-  person, organisation, account, accesscontrol, reference, audit, notification, security
+  person, organisation, account, accesscontrol, reference, audit, notification, paymentservice,
+  security
 shared      Technical plumbing only: web envelope, generic exceptions, Redis, util, validation
 ```
 
-Feature modules (`auth`, `merchant`) are layered (`controller`, `dto`, `mapper`, `model`,
-`repository`, `service`, ...). The dependency rule is one-way and enforced by `ArchitectureTest`:
-`auth` and `merchant` use `platform` and `shared` but never each other; `platform` never uses a
+The larger feature modules (`auth`, `merchant`, `user`) are layered (`controller`, `dto`, `mapper`,
+`model`, `repository`, `service`, ...); `audit` and `reference` are small enough to stay flat. The
+dependency rule is one-way and enforced by `ArchitectureTest`: feature modules use `platform` and
+`shared` but never each other; `platform` never uses a
 feature module; `shared` uses nothing. When a feature needs something another feature owns, an
 interface in `platform` bridges them (for example `platform/account/AccountSessionControl`, which
 `auth` implements). See [`.claude/skills/psp-platform/references/architecture.md`](.claude/skills/psp-platform/references/architecture.md)

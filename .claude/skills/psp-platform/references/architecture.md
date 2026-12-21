@@ -28,32 +28,44 @@ reference notes below retain some historical design context.
 ```
 com.stride.identity
 ├── auth/        authentication only: sign-in, sessions, lockout, password change, introspection,
-│                signed grants (layered: config, controller, dto, service)
+│                signed grants (layered: config, controller, dto, model,
+│                repository, service)
 ├── merchant/    the onboarding features: capture, profile, list/board, KYB documents, checks and
 │                decision, merchant users, API clients (layered: controller, dto, exception, mapper,
 │                model, provider, repository, service)
+├── user/        back-office users and the role catalogue (layered: controller, dto, repository, service)
+├── audit/       the audit log's read routes (flat)
+├── reference/   delivery of countries and currencies to Collection, Payout and Finance (flat)
 ├── platform/    business capabilities several modules use — small, flat packages:
 │   ├── person/         Person, PersonRepository, PersonService (find-or-create), NewPerson, PersonMapper
 │   ├── organisation/   Organisation and its address, person, user and product rows, their repositories
 │   ├── account/        UserAccount, ApiClient, their repositories, session control
 │   ├── accesscontrol/  Role, Permission, RoleAssignment, ActiveRoleAssignments, the authority resolver, Permissions
-│   ├── reference/      Country, Product, StatusCodes
-│   ├── audit/          AuditLog, AuditWriter, AuditAspect, AuditAction/EntityType/Fields, AuditEntry
+│   ├── reference/      Country, Currency, Product, StatusCodes
+│   ├── audit/          AuditLog, AuditWriter, AuditCreations, AuditAction/EntityType/Fields, AuditEntry
 │   ├── notification/   Communication Service payload and transactional RabbitMQ outbox
+│   ├── paymentservice/ PaymentServiceClient and its settings, for calls to Collection, Payout and Finance
 │   └── security/       AccessSession, HeaderAuthFilter, SecurityConfig, RequestAuthorityResolver
 └── shared/      technical plumbing only: web envelope, generic exceptions, Redis, util, validation
 ```
 
 **The dependency rule** — `ArchitectureTest` (ArchUnit) fails the build on a violation:
 
-- `auth` and `merchant` may use `platform` and `shared`, **never each other**.
-- `platform` may use `shared`, never `auth` or `merchant`; its capabilities have no cycles.
+- Feature modules (`auth`, `merchant`, `user`, `audit`, `reference`) may use `platform` and `shared`,
+  **never each other**.
+- `platform` may use `shared`, never a feature module; its capabilities have no cycles.
 - `shared` uses nothing in this service.
 
 When a feature module needs something another feature owns, put an interface in `platform` and
 let the owner implement it. Example: merchant user administration must end a user's sessions,
 which `auth` owns — `platform/account/AccountSessionControl` is the interface, `auth`'s
 `AuthAccountSessionControl` implements it, `merchant` calls only the interface.
+
+**Flat or layered:** a feature module starts flat and is split into layers once it passes about ten
+classes. Add only the layers it needs. In a layered module, `ArchitectureTest` checks that
+controllers are in `controller`, entities in `model` and repositories in `repository`.
+Specifications also go in `repository`, and `dto` holds only request and response bodies and list
+filters. `platform` packages stay flat.
 
 **Where a new class goes:**
 
