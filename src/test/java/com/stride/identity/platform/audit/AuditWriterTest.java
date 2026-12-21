@@ -29,7 +29,8 @@ import static org.mockito.Mockito.when;
 class AuditWriterTest {
     private static final Instant NOW = Instant.parse("2026-11-18T08:00:00Z");
 
-    @Mock AuditLogRepository auditLogs;
+    @Mock
+    AuditLogRepository auditLogs;
     private AuditWriter writer;
 
     @BeforeEach

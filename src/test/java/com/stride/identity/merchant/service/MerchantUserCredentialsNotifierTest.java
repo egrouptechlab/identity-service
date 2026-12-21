@@ -17,16 +17,19 @@ import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class MerchantUserCredentialsNotifierTest {
-    @Mock CommunicationOutboxWriter communication;
+    @Mock
+    CommunicationOutboxWriter communication;
 
     MerchantUserCredentialsNotifier notifier;
 
-    @BeforeEach void setup() {
+    @BeforeEach
+    void setup() {
         notifier = new MerchantUserCredentialsNotifier(communication);
         doCallRealMethod().when(communication).requestSmsOrEmail(any(), any(), any(), any());
     }
 
-    @Test void sendsByMobileNumberWhenOneIsOnFile() {
+    @Test
+    void sendsByMobileNumberWhenOneIsOnFile() {
         notifier.sendCredentials(42L, "ann@example.com", "Tr0ub4dor!xyz", "ann@example.com", "254700000000");
 
         verify(communication).requestSms(startsWith("merchant-user-credentials:42:"), eq("254700000000"),
@@ -34,7 +37,8 @@ class MerchantUserCredentialsNotifierTest {
         verify(communication, never()).requestEmail(any(), any(), any());
     }
 
-    @Test void fallsBackToEmailWhenNoMobileNumberIsOnFile() {
+    @Test
+    void fallsBackToEmailWhenNoMobileNumberIsOnFile() {
         notifier.sendCredentials(42L, "ann@example.com", "Tr0ub4dor!xyz", "ann@example.com", null);
 
         verify(communication).requestEmail(startsWith("merchant-user-credentials:42:"), eq("ann@example.com"),
@@ -42,7 +46,8 @@ class MerchantUserCredentialsNotifierTest {
         verify(communication, never()).requestSms(any(), any(), any());
     }
 
-    @Test void fallsBackToEmailWhenMobileNumberIsBlank() {
+    @Test
+    void fallsBackToEmailWhenMobileNumberIsBlank() {
         notifier.sendCredentials(42L, "ann@example.com", "Tr0ub4dor!xyz", "ann@example.com", "   ");
 
         verify(communication).requestEmail(startsWith("merchant-user-credentials:42:"), eq("ann@example.com"),

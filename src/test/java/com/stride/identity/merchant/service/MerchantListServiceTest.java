@@ -36,7 +36,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -128,7 +127,7 @@ class MerchantListServiceTest {
     }
 
     private static OrganisationProduct organisationProduct(long organisationId, String productCode, String productRole,
-                                                             String status) throws Exception {
+            String status) throws Exception {
         OrganisationProduct op = new OrganisationProduct();
         op.setOrganisationId(organisationId);
         op.setProductRole(productRole);

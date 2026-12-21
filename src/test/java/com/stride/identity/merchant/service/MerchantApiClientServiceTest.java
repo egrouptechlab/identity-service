@@ -36,14 +36,22 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class MerchantApiClientServiceTest {
-    @Mock ApiClientRepository clients;
-    @Mock RoleRepository roles;
-    @Mock RoleAssignmentRepository assignments;
-    @Mock OrganisationRepository organisations;
-    @Mock OrganisationProductRepository organisationProducts;
-    @Mock PasswordEncoder encoder;
-    @Mock AuditWriter audit;
-    @Mock ApiClientSessionControl clientSessions;
+    @Mock
+    ApiClientRepository clients;
+    @Mock
+    RoleRepository roles;
+    @Mock
+    RoleAssignmentRepository assignments;
+    @Mock
+    OrganisationRepository organisations;
+    @Mock
+    OrganisationProductRepository organisationProducts;
+    @Mock
+    PasswordEncoder encoder;
+    @Mock
+    AuditWriter audit;
+    @Mock
+    ApiClientSessionControl clientSessions;
     MerchantApiClientService service;
     AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7, "family");
 

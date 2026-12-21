@@ -65,7 +65,7 @@ public class MerchantDocumentService {
 
     @Transactional
     public MerchantProfileResponse review(long merchantId, long documentId, DocumentReviewRequest request,
-                                     AccessSession actor) {
+            AccessSession actor) {
         KycDocument document = requireMerchantDocument(merchantId, documentId);
         if (!StatusCodes.UPLOADED.equals(document.getStatus())) {
             throw ValidationException.field("decision", "This document has already been reviewed.");
@@ -113,7 +113,6 @@ public class MerchantDocumentService {
         }
     }
 
-
     /** The document, if it belongs to this merchant or one of its linked people; 404 otherwise. */
     private KycDocument requireMerchantDocument(long merchantId, long documentId) {
         merchantLookup.require(merchantId);
@@ -126,7 +125,7 @@ public class MerchantDocumentService {
     }
 
     private void recordAudit(AuditAction action, long merchantId, long documentId, String status,
-                             AccessSession actor) {
+            AccessSession actor) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(action)
                 .aboutMerchant(merchantId)

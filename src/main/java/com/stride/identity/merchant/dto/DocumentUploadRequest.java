@@ -21,11 +21,17 @@ import jakarta.validation.constraints.Size;
 @Builder
 @Jacksonized
 public class DocumentUploadRequest {
-    @NotNull DocumentOwnerType ownerType;
+    @NotNull
+    DocumentOwnerType ownerType;
     Long personId;
-    @NotBlank @Size(max = 40) String documentType;
-    @Size(max = 40) String documentNumber;
-    @NotNull @Valid FileReference file;
+    @NotBlank
+    @Size(max = 40)
+    String documentType;
+    @Size(max = 40)
+    String documentNumber;
+    @NotNull
+    @Valid
+    FileReference file;
 
     public static final int MAX_FILE_BYTES = 10_485_760;
     public static final int MAX_URL_LENGTH = 500;
@@ -35,8 +41,15 @@ public class DocumentUploadRequest {
     @Builder
     @Jacksonized
     public static class FileReference {
-        @NotBlank @Size(max = MAX_URL_LENGTH) @Pattern(regexp = "https://\\S+") String url;
-        @NotBlank String mimeType;
-        @NotNull @Min(1) @Max(MAX_FILE_BYTES) Long sizeBytes;
+        @NotBlank
+        @Size(max = MAX_URL_LENGTH)
+        @Pattern(regexp = "https://\\S+")
+        String url;
+        @NotBlank
+        String mimeType;
+        @NotNull
+        @Min(1)
+        @Max(MAX_FILE_BYTES)
+        Long sizeBytes;
     }
 }

@@ -28,7 +28,6 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -66,8 +65,7 @@ class SharedWebTest {
      */
     @SpringBootConfiguration
     @EnableAutoConfiguration
-    static class TestApplication {
-    }
+    static class TestApplication {}
 
     private static final String SECRET = "s3cret-Value-9";
 
@@ -274,12 +272,10 @@ class SharedWebTest {
     static class ProbeController {
 
         record EchoBody(@NotBlank(message = "Name is required.") @Size(max = 5, message = "Name is too long.") String name,
-                        Integer count, Boolean flag) {
-        }
+                Integer count, Boolean flag) {}
 
         record CamelBody(@Size(max = 5, message = "Too long.") String firstName,
-                         @NotNull(message = "Required.") Boolean deleted) {
-        }
+                @NotNull(message = "Required.") Boolean deleted) {}
 
         @PostMapping("/probe/camel")
         ResponseEntity<ApiResponse<CamelBody>> camel(@Valid @RequestBody CamelBody body) {

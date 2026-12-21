@@ -16,10 +16,13 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class CommunicationOutboxWriterTest {
-    @Mock CommunicationOutboxRepository repository;
-    @Mock ApplicationEventPublisher events;
+    @Mock
+    CommunicationOutboxRepository repository;
+    @Mock
+    ApplicationEventPublisher events;
 
-    @Test void storesCollectionCompatibleEmailAndAnnouncesTheSavedRow() throws Exception {
+    @Test
+    void storesCollectionCompatibleEmailAndAnnouncesTheSavedRow() throws Exception {
         var writer = new CommunicationOutboxWriter(repository, events, new ObjectMapper(),
                 Clock.fixed(Instant.parse("2026-12-10T08:00:00Z"), ZoneOffset.UTC), new CommunicationSettings());
         when(repository.saveAndFlush(any())).thenAnswer(call -> {
@@ -40,7 +43,8 @@ class CommunicationOutboxWriterTest {
         verify(events).publishEvent(saved.getValue());
     }
 
-    @Test void storesCollectionCompatibleSms() throws Exception {
+    @Test
+    void storesCollectionCompatibleSms() throws Exception {
         var writer = new CommunicationOutboxWriter(repository, events, new ObjectMapper(),
                 Clock.fixed(Instant.parse("2026-12-10T08:00:00Z"), ZoneOffset.UTC), new CommunicationSettings());
         when(repository.saveAndFlush(any())).thenAnswer(call -> {

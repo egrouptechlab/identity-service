@@ -27,7 +27,7 @@ public record ApiResponse<T>(
 
     /** A failure envelope; {@code errors} is set for a 422 field problem only. */
     public static <T> ApiResponse<T> failure(HttpStatus status, ErrorCode errorCode, String message,
-                                              List<FieldErrorDto> errors) {
+            List<FieldErrorDto> errors) {
         return new ApiResponse<>(status.value(), false, message, null, errorCode, errors);
     }
 }

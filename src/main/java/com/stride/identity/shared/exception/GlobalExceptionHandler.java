@@ -1,6 +1,5 @@
 package com.stride.identity.shared.exception;
 
-
 import com.stride.identity.shared.dto.ApiResponse;
 import com.stride.identity.shared.dto.FieldErrorDto;
 import com.stride.identity.shared.util.UserMessages;
@@ -207,14 +206,15 @@ public class GlobalExceptionHandler {
     }
 
     private static ResponseEntity<ApiResponse<Object>> respond(HttpStatus status, ErrorCode errorCode, String message,
-                                                                 List<FieldErrorDto> errors) {
+            List<FieldErrorDto> errors) {
         return ResponseEntity.status(status).body(ApiResponse.failure(status, errorCode, message, errors));
     }
 
     /** "Use ACTIVE or INACTIVE.": the enum's values as the client sends them. */
     private String listAllowedValues(Class<?> enumType) {
         List<String> values = Arrays.stream(enumType.getEnumConstants()).map(value -> objectMapper.convertValue(value, String.class)).toList();
-        String allowed = values.size() == 1 ? values.getFirst()
+        String allowed = values.size() == 1
+                ? values.getFirst()
                 : String.join(", ", values.subList(0, values.size() - 1)) + " or " + values.getLast();
         return "Use " + allowed + ".";
     }

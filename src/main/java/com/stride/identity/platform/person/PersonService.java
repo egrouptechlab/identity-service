@@ -76,7 +76,8 @@ public class PersonService {
     }
 
     private Optional<Person> findByIdDocument(String idType, String idNumber, String countryCode) {
-        return idType == null || idNumber == null ? Optional.empty()
+        return idType == null || idNumber == null
+                ? Optional.empty()
                 : personRepository.findFirstByIdCountryCodeAndIdTypeAndIdNumberAndDeletedFalse(countryCode, idType, idNumber);
     }
 

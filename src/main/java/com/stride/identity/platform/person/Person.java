@@ -12,7 +12,8 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "person")
-@Getter @Setter
+@Getter
+@Setter
 public class Person extends BaseEntity {
     @Column(name = "first_name", nullable = false)
     private String firstName;

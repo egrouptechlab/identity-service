@@ -17,7 +17,8 @@ import lombok.Value;
 @Getter
 @Builder
 public class MerchantProfileResponse {
-    @JsonUnwrapped private final MerchantRowResponse summary;
+    @JsonUnwrapped
+    private final MerchantRowResponse summary;
     private final String taxNumber;
     private final String website;
     private final Actor kybDecidedBy;

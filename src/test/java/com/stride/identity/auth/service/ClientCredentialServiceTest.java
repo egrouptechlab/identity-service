@@ -35,13 +35,20 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class ClientCredentialServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-10T08:00:00Z");
-    @Mock ApiClientRepository clients;
-    @Mock OrganisationRepository organisations;
-    @Mock OrganisationProductRepository products;
-    @Mock RoleAssignmentRepository assignments;
-    @Mock PasswordEncoder encoder;
-    @Mock SignInLockout lockout;
-    @Mock SessionService sessions;
+    @Mock
+    ApiClientRepository clients;
+    @Mock
+    OrganisationRepository organisations;
+    @Mock
+    OrganisationProductRepository products;
+    @Mock
+    RoleAssignmentRepository assignments;
+    @Mock
+    PasswordEncoder encoder;
+    @Mock
+    SignInLockout lockout;
+    @Mock
+    SessionService sessions;
 
     ClientCredentialService service;
 

@@ -10,11 +10,13 @@ import lombok.Setter;
 /** A soft-deletable link assigning a person a relationship and optional position at an organisation. */
 @Entity
 @Table(name = "organisation_person")
-@Getter @Setter
+@Getter
+@Setter
 public class OrganisationPerson extends BaseEntity {
     @Column(name = "organisation_id", nullable = false)
     private Long organisationId;
-    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "person_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "person_id", nullable = false)
     private Person person;
     @Column(name = "relationship", nullable = false)
     private String relationship;

@@ -12,9 +12,12 @@ import jakarta.validation.constraints.NotNull;
 @Builder
 @Jacksonized
 public class KybCheckRequest {
-    @NotNull KybSubjectType subjectType;
-    @NotNull Long subjectId;
-    @NotBlank String mode;
+    @NotNull
+    KybSubjectType subjectType;
+    @NotNull
+    Long subjectId;
+    @NotBlank
+    String mode;
     String result;
     String note;
 }

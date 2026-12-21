@@ -34,7 +34,7 @@ public class AccountDirectory {
         }
         List<UserAccount> found = userAccountRepository.findAllById(ids);
         Map<Long, Person> persons = personRepository.findAllById(found.stream().map(UserAccount::getPersonId)
-                        .filter(Objects::nonNull).distinct().toList()).stream()
+                .filter(Objects::nonNull).distinct().toList()).stream()
                 .collect(Collectors.toMap(Person::getId, Function.identity()));
         found.forEach(account -> {
             Person person = persons.get(account.getPersonId());

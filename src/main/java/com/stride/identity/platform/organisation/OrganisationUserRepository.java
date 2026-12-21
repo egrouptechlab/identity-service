@@ -4,8 +4,10 @@ import java.util.List;
 import java.util.Optional;
 
 /** Loads and persists organisation user memberships. */
-public interface OrganisationUserRepository extends JpaRepository<OrganisationUser, Long>,
-        org.springframework.data.jpa.repository.JpaSpecificationExecutor<OrganisationUser> {
+public interface OrganisationUserRepository
+        extends
+            JpaRepository<OrganisationUser, Long>,
+            org.springframework.data.jpa.repository.JpaSpecificationExecutor<OrganisationUser> {
     List<OrganisationUser> findByOrganisationIdAndDeletedFalseOrderById(Long organisationId);
 
     /** Live users per organisation, for one page of merchants. */

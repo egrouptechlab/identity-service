@@ -51,7 +51,7 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
-                                     @NonNull FilterChain filterChain) throws IOException, ServletException {
+            @NonNull FilterChain filterChain) throws IOException, ServletException {
         String token = extractToken(request);
 
         if (token != null) {

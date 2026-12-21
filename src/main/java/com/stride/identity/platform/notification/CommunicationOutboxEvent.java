@@ -19,13 +19,23 @@ import lombok.Setter;
 @Getter
 @Setter
 public class CommunicationOutboxEvent {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
-    @Column(name = "event_id", nullable = false) private String eventId;
-    @Column(name = "event_type", nullable = false) private String eventType;
-    @Column(nullable = false, columnDefinition = "nvarchar(max)") private String payload;
-    @Column(name = "created_at", nullable = false) private LocalDateTime createdAt;
-    @Column(name = "published_at") private LocalDateTime publishedAt;
-    @Column(name = "attempt_count", nullable = false) private int attemptCount;
-    @Column(name = "next_attempt_at") private LocalDateTime nextAttemptAt;
-    @Column(name = "last_error") private String lastError;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @Column(name = "event_id", nullable = false)
+    private String eventId;
+    @Column(name = "event_type", nullable = false)
+    private String eventType;
+    @Column(nullable = false, columnDefinition = "nvarchar(max)")
+    private String payload;
+    @Column(name = "created_at", nullable = false)
+    private LocalDateTime createdAt;
+    @Column(name = "published_at")
+    private LocalDateTime publishedAt;
+    @Column(name = "attempt_count", nullable = false)
+    private int attemptCount;
+    @Column(name = "next_attempt_at")
+    private LocalDateTime nextAttemptAt;
+    @Column(name = "last_error")
+    private String lastError;
 }

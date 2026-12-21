@@ -217,7 +217,7 @@ public class MerchantUserService {
      */
     @Transactional
     public MerchantUserResponse requirePasswordChange(long merchantId, long linkId, AccessSession actor,
-                                                      boolean mayChangeSharedAccount) {
+            boolean mayChangeSharedAccount) {
         OrganisationUser link = requireLink(merchantId, linkId);
         UserAccount account = requireAccountChangeableHere(link, mayChangeSharedAccount);
         account.setPasswordChangeRequired(true);
@@ -236,7 +236,7 @@ public class MerchantUserService {
      */
     @Transactional
     public MerchantUserResponse unlock(long merchantId, long linkId, AccessSession actor,
-                                       boolean mayChangeSharedAccount) {
+            boolean mayChangeSharedAccount) {
         OrganisationUser link = requireLink(merchantId, linkId);
         UserAccount account = requireAccountChangeableHere(link, mayChangeSharedAccount);
         accountSessions.clearSignInLockout(account.getId());
@@ -252,7 +252,7 @@ public class MerchantUserService {
      */
     @Transactional
     public MerchantUserResponse resendCredentials(long merchantId, long linkId, AccessSession actor,
-                                                  boolean mayChangeSharedAccount) {
+            boolean mayChangeSharedAccount) {
         OrganisationUser link = requireLink(merchantId, linkId);
         if (!StatusCodes.ACTIVE.equals(link.getStatus())) {
             throw ValidationException.field("status", "Reactivate the merchant user before resending credentials.");
@@ -446,7 +446,7 @@ public class MerchantUserService {
     }
 
     private void recordAudit(AuditAction action, OrganisationUser link, AccessSession actor,
-                             Map<String, Object> oldValues, Map<String, Object> newValues) {
+            Map<String, Object> oldValues, Map<String, Object> newValues) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(action)
                 .entityType(AuditEntityType.ORGANISATION_USER)

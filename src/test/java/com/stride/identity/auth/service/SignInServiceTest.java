@@ -64,8 +64,8 @@ class SignInServiceTest {
         when(lockout.recordFailure("ghost-subject")).thenReturn(UnauthorizedException.invalidCredentials());
 
         assertThatThrownBy(() -> signInService.login("ghost", "whatever"))
-            .isInstanceOf(UnauthorizedException.class)
-            .hasMessage("Invalid credentials.");
+                .isInstanceOf(UnauthorizedException.class)
+                .hasMessage("Invalid credentials.");
         verify(lockout).recordFailure("ghost-subject");
     }
 

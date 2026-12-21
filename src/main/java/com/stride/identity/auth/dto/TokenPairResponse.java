@@ -14,9 +14,11 @@ import lombok.extern.jackson.Jacksonized;
 @Builder(toBuilder = true)
 @Jacksonized
 public class TokenPairResponse implements LoginOutcome {
-    @ToString.Exclude String accessToken;
+    @ToString.Exclude
+    String accessToken;
     Instant accessExpireAt;
-    @ToString.Exclude String refreshToken;
+    @ToString.Exclude
+    String refreshToken;
     Instant refreshExpireAt;
     /** {@code true} when the user must change their password before their roles take effect. */
     boolean passwordChangeRequired;

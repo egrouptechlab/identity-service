@@ -51,10 +51,14 @@ class AuditLogServiceTest {
     /** 2026-12-13 10:00 in Nairobi (UTC+3). */
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-13T07:00:00Z"), ZoneOffset.UTC);
 
-    @Mock AuditLogRepository auditLogs;
-    @Mock AccountDirectory accountDirectory;
-    @Mock ApiClientRepository apiClients;
-    @Mock OrganisationRepository organisations;
+    @Mock
+    AuditLogRepository auditLogs;
+    @Mock
+    AccountDirectory accountDirectory;
+    @Mock
+    ApiClientRepository apiClients;
+    @Mock
+    OrganisationRepository organisations;
 
     AuditLogService service;
 

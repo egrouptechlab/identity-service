@@ -19,8 +19,13 @@ public class OtpVerifyRequest {
     public static final String CHALLENGE_NOT_VALID = "This sign-in is not valid. Sign in again.";
     public static final String CODE_PATTERN = "^\\d{6}$";
 
-    @NotBlank(message = CHALLENGE_NOT_VALID) @Pattern(regexp = CHALLENGE_ID_PATTERN, message = CHALLENGE_NOT_VALID) String challengeId;
-    @NotBlank(message = "Enter the code.") @Pattern(regexp = CODE_PATTERN, message = "Enter the 6-digit code.") String code;
+    @NotBlank(message = CHALLENGE_NOT_VALID)
+    @Pattern(regexp = CHALLENGE_ID_PATTERN, message = CHALLENGE_NOT_VALID)
+    String challengeId;
+    @NotBlank(message = "Enter the code.")
+    @Pattern(regexp = CODE_PATTERN, message = "Enter the 6-digit code.")
+    String code;
 
-    @Override public String toString() { return "OtpVerifyRequest[]"; }
+    @Override
+    public String toString() { return "OtpVerifyRequest[]"; }
 }

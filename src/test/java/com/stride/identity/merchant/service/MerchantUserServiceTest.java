@@ -22,7 +22,6 @@ import com.stride.identity.shared.exception.ForbiddenException;
 import java.util.ArrayList;
 import java.util.Map;
 import com.stride.identity.platform.account.AccountLockoutReader;
-import com.stride.identity.platform.organisation.OrganisationPerson;
 import com.stride.identity.platform.organisation.OrganisationPersonRepository;
 import com.stride.identity.platform.organisation.OrganisationUser;
 import com.stride.identity.platform.organisation.OrganisationUserRepository;
@@ -61,25 +60,40 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class MerchantUserServiceTest {
-    @Mock MerchantLookup merchantLookup;
-    @Mock PersonRepository personRepository;
-    @Mock UserAccountRepository userAccountRepository;
-    @Mock OrganisationUserRepository organisationUserRepository;
-    @Mock OrganisationPersonRepository organisationPersonRepository;
-    @Mock RoleRepository roleRepository;
-    @Mock RoleAssignmentRepository roleAssignmentRepository;
-    @Mock PasswordEncoder passwordEncoder;
-    @Mock MerchantUserCredentialsNotifier credentialsNotifier;
-    @Mock AuditWriter auditWriter;
-    @Mock AccountSessionControl accountSessions;
-    @Mock AccountLockoutReader signInLockout;
-    @Mock AuditCreations auditCreations;
-    @Mock AccountDirectory accountDirectory;
+    @Mock
+    MerchantLookup merchantLookup;
+    @Mock
+    PersonRepository personRepository;
+    @Mock
+    UserAccountRepository userAccountRepository;
+    @Mock
+    OrganisationUserRepository organisationUserRepository;
+    @Mock
+    OrganisationPersonRepository organisationPersonRepository;
+    @Mock
+    RoleRepository roleRepository;
+    @Mock
+    RoleAssignmentRepository roleAssignmentRepository;
+    @Mock
+    PasswordEncoder passwordEncoder;
+    @Mock
+    MerchantUserCredentialsNotifier credentialsNotifier;
+    @Mock
+    AuditWriter auditWriter;
+    @Mock
+    AccountSessionControl accountSessions;
+    @Mock
+    AccountLockoutReader signInLockout;
+    @Mock
+    AuditCreations auditCreations;
+    @Mock
+    AccountDirectory accountDirectory;
 
     MerchantUserService service;
     final AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 1L, "family");
 
-    @BeforeEach void setup() {
+    @BeforeEach
+    void setup() {
         service = new MerchantUserService(merchantLookup, personRepository, new PersonService(personRepository, new PersonMapper()),
                 userAccountRepository, organisationUserRepository,
                 organisationPersonRepository, roleRepository, roleAssignmentRepository, passwordEncoder, credentialsNotifier,
@@ -88,12 +102,14 @@ class MerchantUserServiceTest {
         // Responses load a page's accounts, people and roles in batch; answer those from the per-row stubs each test sets.
         lenient().when(userAccountRepository.findAllById(any())).thenAnswer(call -> {
             List<UserAccount> found = new ArrayList<>();
-            for (Long id : call.<Iterable<Long>>getArgument(0)) userAccountRepository.findById(id).ifPresent(found::add);
+            for (Long id : call.<Iterable<Long>>getArgument(0))
+                userAccountRepository.findById(id).ifPresent(found::add);
             return found;
         });
         lenient().when(personRepository.findAllById(any())).thenAnswer(call -> {
             List<Person> found = new ArrayList<>();
-            for (Long id : call.<Iterable<Long>>getArgument(0)) personRepository.findByIdAndDeletedFalse(id).ifPresent(found::add);
+            for (Long id : call.<Iterable<Long>>getArgument(0))
+                personRepository.findByIdAndDeletedFalse(id).ifPresent(found::add);
             return found;
         });
         lenient().when(roleAssignmentRepository.findActiveByUserAccountIdInAndOrganisationId(any(), anyLong()))
@@ -110,7 +126,8 @@ class MerchantUserServiceTest {
                 });
     }
 
-    @Test void createActivatesTheNewAccountImmediatelyWithAGeneratedPasswordAndNotifiesByEmail() {
+    @Test
+    void createActivatesTheNewAccountImmediatelyWithAGeneratedPasswordAndNotifiesByEmail() {
         when(roleRepository.findByCodeInAndDeletedFalse(List.of("MERCHANT_VIEWER"))).thenReturn(List.of(mock(Role.class)));
         when(personRepository.findFirstByEmailAndDeletedFalse("ann@example.com")).thenReturn(Optional.empty());
         when(personRepository.saveAndFlush(any())).thenAnswer(call -> {
@@ -146,7 +163,8 @@ class MerchantUserServiceTest {
         });
         when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L))
                 .thenReturn(List.of());
-        var request = MerchantUserCreateRequest.builder().firstName("Ann").lastName("Otieno").email("ann@example.com").jobTitle("Finance Lead").roles(List.of("MERCHANT_VIEWER")).build();
+        var request = MerchantUserCreateRequest.builder().firstName("Ann").lastName("Otieno").email("ann@example.com").jobTitle("Finance Lead").roles(List.of("MERCHANT_VIEWER"))
+                .build();
 
         service.create(12L, request, actor);
 
@@ -164,7 +182,8 @@ class MerchantUserServiceTest {
                 eq("ann@example.com"), isNull());
     }
 
-    @Test void createNotifiesBySmsWhenThePersonHasAPhoneNumber() {
+    @Test
+    void createNotifiesBySmsWhenThePersonHasAPhoneNumber() {
         when(roleRepository.findByCodeInAndDeletedFalse(List.of("MERCHANT_VIEWER"))).thenReturn(List.of(mock(Role.class)));
         when(personRepository.findFirstByEmailAndDeletedFalse("ann@example.com")).thenReturn(Optional.empty());
         when(personRepository.findFirstByPhoneNumberAndDeletedFalse("254700000000")).thenReturn(Optional.empty());
@@ -203,7 +222,8 @@ class MerchantUserServiceTest {
         });
         when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L))
                 .thenReturn(List.of());
-        var request = MerchantUserCreateRequest.builder().firstName("Ann").lastName("Otieno").email("ann@example.com").phoneNumber("254700000000").jobTitle("Finance Lead").roles(List.of("MERCHANT_VIEWER")).build();
+        var request = MerchantUserCreateRequest.builder().firstName("Ann").lastName("Otieno").email("ann@example.com").phoneNumber("254700000000").jobTitle("Finance Lead")
+                .roles(List.of("MERCHANT_VIEWER")).build();
 
         service.create(12L, request, actor);
 
@@ -211,7 +231,8 @@ class MerchantUserServiceTest {
                 eq("ann@example.com"), eq("254700000000"));
     }
 
-    @Test void createReusingAnExistingAccountNeitherGeneratesAPasswordNorNotifies() {
+    @Test
+    void createReusingAnExistingAccountNeitherGeneratesAPasswordNorNotifies() {
         when(roleRepository.findByCodeInAndDeletedFalse(List.of("MERCHANT_VIEWER"))).thenReturn(List.of(mock(Role.class)));
         Person existing = new Person();
         existing.setId(7L);
@@ -232,7 +253,8 @@ class MerchantUserServiceTest {
         when(personRepository.findByIdAndDeletedFalse(7L)).thenReturn(Optional.of(existing));
         when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L))
                 .thenReturn(List.of());
-        var request = MerchantUserCreateRequest.builder().firstName("Ann").lastName("Otieno").email("ann@example.com").jobTitle("Finance Lead").roles(List.of("MERCHANT_VIEWER")).build();
+        var request = MerchantUserCreateRequest.builder().firstName("Ann").lastName("Otieno").email("ann@example.com").jobTitle("Finance Lead").roles(List.of("MERCHANT_VIEWER"))
+                .build();
 
         service.create(12L, request, actor);
 
@@ -240,7 +262,8 @@ class MerchantUserServiceTest {
         verifyNoInteractions(passwordEncoder, credentialsNotifier);
     }
 
-    @Test void resendCredentialsRegeneratesThePasswordEndsSessionsAndNotifiesAgain() {
+    @Test
+    void resendCredentialsRegeneratesThePasswordEndsSessionsAndNotifiesAgain() {
         OrganisationUser link = new OrganisationUser();
         link.setId(5L);
         link.setOrganisationId(12L);
@@ -270,7 +293,8 @@ class MerchantUserServiceTest {
         verify(credentialsNotifier).sendCredentials(eq(99L), eq("ann@example.com"), anyString(), eq("ann@example.com"), any());
     }
 
-    @Test void resendCredentialsRefusesASuspendedMerchantUser() {
+    @Test
+    void resendCredentialsRefusesASuspendedMerchantUser() {
         OrganisationUser link = new OrganisationUser();
         link.setId(5L);
         link.setOrganisationId(12L);
@@ -282,7 +306,8 @@ class MerchantUserServiceTest {
         verifyNoInteractions(passwordEncoder, credentialsNotifier, accountSessions);
     }
 
-    @Test void refusesAStaleMerchantUserEdit() {
+    @Test
+    void refusesAStaleMerchantUserEdit() {
         OrganisationUser link = new OrganisationUser();
         link.setId(5L);
         link.setUpdatedAt(Instant.parse("2026-12-10T08:00:00Z"));
@@ -291,12 +316,14 @@ class MerchantUserServiceTest {
 
         assertThatThrownBy(() -> service.update(12L, 5L,
                 new MerchantUserUpdateRequest(List.of("MERCHANT_ADMIN"), null,
-                        Instant.parse("2026-12-10T07:00:00Z")), actor))
+                        Instant.parse("2026-12-10T07:00:00Z")),
+                actor))
                 .isInstanceOf(ConflictException.class);
         verifyNoInteractions(roleAssignmentRepository, accountSessions);
     }
 
-    @Test void listReportsTheRealSignInLockout() {
+    @Test
+    void listReportsTheRealSignInLockout() {
         OrganisationUser link = new OrganisationUser();
         link.setId(5L);
         link.setUserAccountId(99L);
@@ -317,7 +344,7 @@ class MerchantUserServiceTest {
     }
 
     private OrganisationUser listedUser(long linkId, long accountId, long personId, String status, String first, String roleCode,
-                                        String permissionCode) {
+            String permissionCode) {
         OrganisationUser link = new OrganisationUser();
         link.setId(linkId);
         link.setUserAccountId(accountId);
@@ -357,7 +384,8 @@ class MerchantUserServiceTest {
         };
     }
 
-    @Test void listShowsUsernameAndPermissionsAndTotalsEveryStatusFromOneQuery() {
+    @Test
+    void listShowsUsernameAndPermissionsAndTotalsEveryStatusFromOneQuery() {
         OrganisationUser ann = listedUser(5L, 99L, 7L, StatusCodes.ACTIVE, "Ann", "MERCHANT_ADMIN", "merchant.user.manage");
         pageOf(ann);
         when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L)).thenReturn(List.of());
@@ -374,7 +402,8 @@ class MerchantUserServiceTest {
         assertThat(result.getTotals()).containsEntry(StatusCodes.ACTIVE, 3L).containsEntry(StatusCodes.SUSPENDED, 1L);
     }
 
-    @Test void listLoadsCreatorsAndOwnersOnceForTheWholePage() {
+    @Test
+    void listLoadsCreatorsAndOwnersOnceForTheWholePage() {
         OrganisationUser ann = listedUser(5L, 99L, 7L, StatusCodes.ACTIVE, "Ann", "MERCHANT_ADMIN", "merchant.user.manage");
         OrganisationUser ben = listedUser(6L, 100L, 8L, StatusCodes.ACTIVE, "Ben", "MERCHANT_VIEWER", "merchant.view");
         pageOf(ann, ben);
@@ -387,7 +416,8 @@ class MerchantUserServiceTest {
         verify(roleAssignmentRepository).findActiveByUserAccountIdInAndOrganisationId(List.of(99L, 100L), 12L);
     }
 
-    @Test void aMerchantAdminCannotResetTheSignInOfAnAccountSharedWithAnotherMerchant() {
+    @Test
+    void aMerchantAdminCannotResetTheSignInOfAnAccountSharedWithAnotherMerchant() {
         OrganisationUser link = activeLink();
         when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account(99L)));
         when(organisationUserRepository.countByUserAccountIdAndDeletedFalse(99L)).thenReturn(2L);
@@ -401,7 +431,8 @@ class MerchantUserServiceTest {
         verifyNoInteractions(passwordEncoder, credentialsNotifier, accountSessions, auditWriter);
     }
 
-    @Test void platformStaffCanUnlockAnAccountSharedWithAnotherMerchant() {
+    @Test
+    void platformStaffCanUnlockAnAccountSharedWithAnotherMerchant() {
         OrganisationUser link = activeLink();
         UserAccount account = account(99L);
         when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account));
@@ -414,7 +445,8 @@ class MerchantUserServiceTest {
         verify(organisationUserRepository, never()).countByUserAccountIdAndDeletedFalse(anyLong());
     }
 
-    @Test void aJobTitleOnlyEditIsAuditedAsAnUpdateAndKeepsSessions() {
+    @Test
+    void aJobTitleOnlyEditIsAuditedAsAnUpdateAndKeepsSessions() {
         OrganisationUser link = activeLink();
         link.setJobTitle("Clerk");
         when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account(99L)));
@@ -430,7 +462,8 @@ class MerchantUserServiceTest {
         verifyNoInteractions(accountSessions);
     }
 
-    @Test void aRoleChangeAuditsTheRolesBeforeAndAfter() {
+    @Test
+    void aRoleChangeAuditsTheRolesBeforeAndAfter() {
         OrganisationUser link = activeLink();
         when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account(99L)));
         when(personRepository.findByIdAndDeletedFalse(7L)).thenReturn(Optional.of(person(7L)));
@@ -489,7 +522,8 @@ class MerchantUserServiceTest {
         return entry.getValue();
     }
 
-    @Test void listRefusesAnUnindexedSortBeforeQuerying() {
+    @Test
+    void listRefusesAnUnindexedSortBeforeQuerying() {
         assertThatThrownBy(() -> service.list(12L, com.stride.identity.merchant.dto.MerchantUserListFilter.builder()
                 .sort("first_name:asc").build()))
                 .isInstanceOf(ValidationException.class);

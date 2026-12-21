@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 public class KybCheckMapper {
 
     public KycCheck toNewCheck(long merchantId, KybCheckRequest request, KybCheckResult checkResult,
-                               Instant now) {
+            Instant now) {
         KycCheck check = new KycCheck();
         switch (request.getSubjectType()) {
             case ORGANISATION -> check.setOrganisationId(merchantId);

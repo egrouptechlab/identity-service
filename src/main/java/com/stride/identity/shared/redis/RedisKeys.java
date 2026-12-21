@@ -91,7 +91,7 @@ public class RedisKeys {
 
     /** Every key of one sign-in challenge, to close it in one delete. */
     public static String[] allChallengeKeys(String challengeId) {
-        return new String[] {challenge(challengeId), challengeCode(challengeId), challengeWrongCount(challengeId),
+        return new String[]{challenge(challengeId), challengeCode(challengeId), challengeWrongCount(challengeId),
                 challengeResends(challengeId), challengeResendCooldown(challengeId)};
     }
 

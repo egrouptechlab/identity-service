@@ -36,16 +36,16 @@ public class MerchantDocumentController {
     @PostMapping("/documents")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
     public ResponseEntity<ApiResponse<MerchantProfileResponse>> upload(@PathVariable long merchantId,
-                                    @AuthenticationPrincipal AccessSession actor,
-                                    @Valid @RequestBody DocumentUploadRequest body) {
+            @AuthenticationPrincipal AccessSession actor,
+            @Valid @RequestBody DocumentUploadRequest body) {
         return ApiResponses.created(documentService.upload(merchantId, body, actor));
     }
 
     @PostMapping("/documents/{documentId}/review")
     @PreAuthorize(Permissions.CAN_REVIEW_KYB)
     public ResponseEntity<ApiResponse<MerchantProfileResponse>> review(@PathVariable long merchantId, @PathVariable long documentId,
-                                    @AuthenticationPrincipal AccessSession actor,
-                                    @Valid @RequestBody DocumentReviewRequest body) {
+            @AuthenticationPrincipal AccessSession actor,
+            @Valid @RequestBody DocumentReviewRequest body) {
         return ApiResponses.ok(documentService.review(merchantId, documentId, body, actor));
     }
 
@@ -53,15 +53,15 @@ public class MerchantDocumentController {
     @GetMapping("/documents/{documentId}/file")
     @PreAuthorize(Permissions.CAN_VIEW_MERCHANT)
     public ResponseEntity<ApiResponse<DocumentFileLinkResponse>> fileLink(@PathVariable long merchantId,
-                                                                     @PathVariable long documentId) {
+            @PathVariable long documentId) {
         return ApiResponses.ok(documentService.fileLink(merchantId, documentId));
     }
 
     @PostMapping("/checks")
     @PreAuthorize(Permissions.CAN_REVIEW_KYB)
     public ResponseEntity<ApiResponse<MerchantProfileResponse>> recordCheck(@PathVariable long merchantId,
-                                         @AuthenticationPrincipal AccessSession actor,
-                                         @Valid @RequestBody KybCheckRequest body) {
+            @AuthenticationPrincipal AccessSession actor,
+            @Valid @RequestBody KybCheckRequest body) {
         return ApiResponses.created(checkService.record(merchantId, body, actor));
     }
 }

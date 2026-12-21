@@ -63,8 +63,8 @@ public class AuthSessionController {
     /** Ends the current session, or every session of the user when {@code allDevices} is true. */
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(@AuthenticationPrincipal AccessSession session,
-                                       @RequestBody @Valid RefreshTokenRequest body,
-                                       @RequestParam(defaultValue = "false") boolean allDevices) {
+            @RequestBody @Valid RefreshTokenRequest body,
+            @RequestParam(defaultValue = "false") boolean allDevices) {
         sessionService.logout(session, body.getRefreshToken(), allDevices);
         return ResponseEntity.noContent().build();
     }
@@ -72,7 +72,7 @@ public class AuthSessionController {
     /** Changes the user's password and ends all of their sessions, so every device must sign in again. */
     @PostMapping("/change-password")
     public ResponseEntity<Void> changePassword(@AuthenticationPrincipal AccessSession session,
-                                               @RequestBody @Valid ChangePasswordRequest body) {
+            @RequestBody @Valid ChangePasswordRequest body) {
         passwordChangeService.change(session, body);
         return ResponseEntity.noContent().build();
     }

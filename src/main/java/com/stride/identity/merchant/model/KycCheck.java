@@ -9,7 +9,8 @@ import lombok.Setter;
 /** {@code identity.sql}'s {@code kyc_check}: one KYB check on exactly one subject. */
 @Entity
 @Table(name = "kyc_check")
-@Getter @Setter
+@Getter
+@Setter
 public class KycCheck extends BaseEntity {
     @Column(name = "kyc_document_id")
     private Long kycDocumentId;

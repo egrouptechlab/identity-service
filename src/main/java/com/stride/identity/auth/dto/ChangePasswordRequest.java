@@ -13,8 +13,11 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 public class ChangePasswordRequest {
-    @NotBlank String currentPassword;
-    @NotBlank String newPassword;
+    @NotBlank
+    String currentPassword;
+    @NotBlank
+    String newPassword;
 
-    @Override public String toString() { return "ChangePasswordRequest[]"; }
+    @Override
+    public String toString() { return "ChangePasswordRequest[]"; }
 }

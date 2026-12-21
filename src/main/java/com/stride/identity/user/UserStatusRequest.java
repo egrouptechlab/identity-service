@@ -12,7 +12,10 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 public class UserStatusRequest {
-    @NotBlank String status;
-    @NotBlank String reason;
-    @NotNull Instant updatedAt;
+    @NotBlank
+    String status;
+    @NotBlank
+    String reason;
+    @NotNull
+    Instant updatedAt;
 }

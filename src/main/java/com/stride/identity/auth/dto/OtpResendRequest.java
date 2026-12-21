@@ -14,5 +14,7 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 public class OtpResendRequest {
-    @NotBlank(message = CHALLENGE_NOT_VALID) @Pattern(regexp = CHALLENGE_ID_PATTERN, message = CHALLENGE_NOT_VALID) String challengeId;
+    @NotBlank(message = CHALLENGE_NOT_VALID)
+    @Pattern(regexp = CHALLENGE_ID_PATTERN, message = CHALLENGE_NOT_VALID)
+    String challengeId;
 }

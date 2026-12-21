@@ -1,7 +1,5 @@
 package com.stride.identity.platform.security;
 
-import com.stride.identity.platform.accesscontrol.Permissions;
-
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.UnauthorizedException;
@@ -51,7 +49,7 @@ public class SecurityConfig {
     /** Not a {@code @Component} itself — see its class javadoc for why this has to be a plain {@code @Bean}. */
     @Bean
     public HeaderAuthFilter headerAuthFilter(RedisUtil redis, RequestAuthorityResolver authorityResolver,
-                                              ObjectMapper objectMapper) {
+            ObjectMapper objectMapper) {
         return new HeaderAuthFilter(redis, authorityResolver, objectMapper);
     }
 
@@ -59,7 +57,7 @@ public class SecurityConfig {
     @Bean
     @Order(1)
     public SecurityFilterChain onboardingFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
-                                                     ObjectMapper objectMapper) throws Exception {
+            ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, ONBOARDING_ROUTES, PUBLIC_ONBOARDING_ROUTES, headerAuthFilter, objectMapper);
     }
 
@@ -70,7 +68,7 @@ public class SecurityConfig {
     @Bean
     @Order(2)
     public SecurityFilterChain identityAuthFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
-                                                       ObjectMapper objectMapper) throws Exception {
+            ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, IDENTITY_ROUTES, PUBLIC_IDENTITY_ROUTES, headerAuthFilter, objectMapper);
     }
 
@@ -78,14 +76,14 @@ public class SecurityConfig {
     @Bean
     @Order(3)
     public SecurityFilterChain userFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
-                                               ObjectMapper objectMapper) throws Exception {
+            ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, USER_ROUTES, new String[0], headerAuthFilter, objectMapper);
     }
 
     @Bean
     @Order(4)
     public SecurityFilterChain roleFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
-                                               ObjectMapper objectMapper) throws Exception {
+            ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, ROLE_ROUTES, new String[0], headerAuthFilter, objectMapper);
     }
 
@@ -93,7 +91,7 @@ public class SecurityConfig {
     @Bean
     @Order(5)
     public SecurityFilterChain auditFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
-                                                ObjectMapper objectMapper) throws Exception {
+            ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, AUDIT_ROUTES, new String[0], headerAuthFilter, objectMapper);
     }
 
@@ -104,7 +102,7 @@ public class SecurityConfig {
     @Bean
     @Order(6)
     public SecurityFilterChain actuatorFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter,
-                                                   ObjectMapper objectMapper) throws Exception {
+            ObjectMapper objectMapper) throws Exception {
         return buildChain(httpSecurity, ACTUATOR_ROUTES, PUBLIC_ACTUATOR_ROUTES, headerAuthFilter, objectMapper);
     }
 
@@ -114,7 +112,7 @@ public class SecurityConfig {
      * before any controller, where {@code GlobalExceptionHandler} doesn't apply.
      */
     private static SecurityFilterChain buildChain(HttpSecurity httpSecurity, String routes, String[] publicRoutes,
-                                                  HeaderAuthFilter headerAuthFilter, ObjectMapper objectMapper) throws Exception {
+            HeaderAuthFilter headerAuthFilter, ObjectMapper objectMapper) throws Exception {
         return httpSecurity
                 .securityMatcher(routes)
                 .csrf(AbstractHttpConfigurer::disable)

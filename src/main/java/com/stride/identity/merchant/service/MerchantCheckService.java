@@ -105,7 +105,6 @@ public class MerchantCheckService {
         return new KybCheckResult(outcome.provider(), outcome.result(), null);
     }
 
-
     private void recordAudit(long merchantId, KycCheck check, AccessSession actor) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(AuditAction.CHECK_RECORDED)

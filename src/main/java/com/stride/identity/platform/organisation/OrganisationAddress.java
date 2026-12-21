@@ -10,7 +10,8 @@ import lombok.Setter;
 /** A soft-deletable address of a specific type, owned by an organisation and tied to a country. */
 @Entity
 @Table(name = "organisation_address")
-@Getter @Setter
+@Getter
+@Setter
 public class OrganisationAddress extends BaseEntity {
     @Column(name = "organisation_id", nullable = false)
     private Long organisationId;
@@ -26,7 +27,8 @@ public class OrganisationAddress extends BaseEntity {
     private String region;
     @Column(name = "postal_code")
     private String postalCode;
-    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "country_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "country_id", nullable = false)
     private Country country;
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted;

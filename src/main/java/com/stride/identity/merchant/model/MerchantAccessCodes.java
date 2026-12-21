@@ -1,7 +1,5 @@
 package com.stride.identity.merchant.model;
 
-import com.stride.identity.platform.accesscontrol.Role;
-
 import java.util.Set;
 import lombok.experimental.UtilityClass;
 

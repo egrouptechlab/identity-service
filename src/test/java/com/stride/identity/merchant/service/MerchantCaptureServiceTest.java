@@ -35,16 +35,26 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class MerchantCaptureServiceTest {
-    @Mock OrganisationRepository organisations;
-    @Mock OrganisationAddressRepository addresses;
-    @Mock OrganisationPersonRepository links;
-    @Mock PersonRepository people;
-    @Mock OrganisationProductRepository organisationProducts;
-    @Mock CountryRepository countries;
-    @Mock ProductRepository products;
-    @Mock MerchantProfileService profiles;
-    @Mock AuditWriter audit;
-    @Mock MerchantSyncService merchantSyncService;
+    @Mock
+    OrganisationRepository organisations;
+    @Mock
+    OrganisationAddressRepository addresses;
+    @Mock
+    OrganisationPersonRepository links;
+    @Mock
+    PersonRepository people;
+    @Mock
+    OrganisationProductRepository organisationProducts;
+    @Mock
+    CountryRepository countries;
+    @Mock
+    ProductRepository products;
+    @Mock
+    MerchantProfileService profiles;
+    @Mock
+    AuditWriter audit;
+    @Mock
+    MerchantSyncService merchantSyncService;
     MerchantCaptureService service;
 
     @BeforeEach
@@ -55,7 +65,8 @@ class MerchantCaptureServiceTest {
     }
 
     private static MerchantCaptureRequest request(List<MerchantCaptureRequest.Address> addresses) {
-        return MerchantCaptureRequest.builder().legalName("Acme Limited").tradingName("Acme").organisationType("PRIVATE_COMPANY").registrationNumber("PVT-1").countryCode("KE").addresses(addresses).people(List.of(MerchantCaptureRequest.Person.builder().relationship("DIRECTOR").firstName("Jane").lastName("Doe").build())).build();
+        return MerchantCaptureRequest.builder().legalName("Acme Limited").tradingName("Acme").organisationType("PRIVATE_COMPANY").registrationNumber("PVT-1").countryCode("KE")
+                .addresses(addresses).people(List.of(MerchantCaptureRequest.Person.builder().relationship("DIRECTOR").firstName("Jane").lastName("Doe").build())).build();
     }
 
     private static MerchantCaptureRequest.Address address() {

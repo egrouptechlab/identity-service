@@ -14,10 +14,17 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 public class UserUpdateRequest {
-    @Size(max = 80) String firstName;
-    @Size(max = 80) String middleName;
-    @Size(max = 80) String lastName;
-    @Email @Size(max = 254) String email;
-    @Pattern(regexp = "[1-9][0-9]{7,14}", message = "Use digits with the country code, e.g. 254712345678.") String phoneNumber;
-    @NotNull Instant updatedAt;
+    @Size(max = 80)
+    String firstName;
+    @Size(max = 80)
+    String middleName;
+    @Size(max = 80)
+    String lastName;
+    @Email
+    @Size(max = 254)
+    String email;
+    @Pattern(regexp = "[1-9][0-9]{7,14}", message = "Use digits with the country code, e.g. 254712345678.")
+    String phoneNumber;
+    @NotNull
+    Instant updatedAt;
 }

@@ -10,7 +10,9 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 public class CustomerVerificationRequest {
-    @NotBlank String token;
+    @NotBlank
+    String token;
 
-    @Override public String toString() { return "CustomerVerificationRequest[]"; }
+    @Override
+    public String toString() { return "CustomerVerificationRequest[]"; }
 }

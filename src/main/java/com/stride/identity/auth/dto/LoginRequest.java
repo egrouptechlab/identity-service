@@ -14,8 +14,13 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 public class LoginRequest {
-    @NotBlank(message = "Enter your username.") @Size(max = 160, message = "This value is too long.") String username;
-    @NotBlank(message = "Enter your password.") @Size(max = 256, message = "This value is too long.") String password;
+    @NotBlank(message = "Enter your username.")
+    @Size(max = 160, message = "This value is too long.")
+    String username;
+    @NotBlank(message = "Enter your password.")
+    @Size(max = 256, message = "This value is too long.")
+    String password;
 
-    @Override public String toString() { return "LoginRequest[]"; }
+    @Override
+    public String toString() { return "LoginRequest[]"; }
 }

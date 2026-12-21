@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 public class ApiClientMapper {
 
     public ApiClient toNewApiClient(long merchantId, ApiClientSettings settings,
-                                    ApiClientCredentials credentials, Instant now) {
+            ApiClientCredentials credentials, Instant now) {
         ApiClient client = new ApiClient();
         client.setClientType(MerchantCodes.MERCHANT_ROLE);
         client.setOrganisationId(merchantId);

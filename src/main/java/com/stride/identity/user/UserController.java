@@ -54,51 +54,51 @@ public class UserController {
     @PostMapping
     @PreAuthorize(Permissions.CAN_MANAGE_USERS)
     public ResponseEntity<ApiResponse<UserResponse>> create(@Valid @RequestBody UserCreateRequest body,
-                                                            @AuthenticationPrincipal AccessSession actor) {
+            @AuthenticationPrincipal AccessSession actor) {
         return ApiResponses.created(users.create(body, actor));
     }
 
     @PatchMapping("/{id}")
     @PreAuthorize(Permissions.CAN_MANAGE_USERS)
     public ResponseEntity<ApiResponse<UserResponse>> update(@PathVariable long id, @Valid @RequestBody UserUpdateRequest body,
-                                                            @AuthenticationPrincipal AccessSession actor) {
+            @AuthenticationPrincipal AccessSession actor) {
         return ApiResponses.ok(users.update(id, body, actor));
     }
 
     @PostMapping("/{id}/status")
     @PreAuthorize(Permissions.CAN_MANAGE_USERS)
     public ResponseEntity<ApiResponse<UserResponse>> changeStatus(@PathVariable long id, @Valid @RequestBody UserStatusRequest body,
-                                                                  @AuthenticationPrincipal AccessSession actor) {
+            @AuthenticationPrincipal AccessSession actor) {
         return ApiResponses.ok(users.changeStatus(id, body, actor));
     }
 
     @PostMapping("/{id}/roles")
     @PreAuthorize(Permissions.CAN_MANAGE_USERS)
     public ResponseEntity<ApiResponse<UserResponse>> assignRole(@PathVariable long id, @Valid @RequestBody UserRoleRequest body,
-                                                                @AuthenticationPrincipal AccessSession actor) {
+            @AuthenticationPrincipal AccessSession actor) {
         return ApiResponses.ok(users.assignRole(id, body.getRoleCode(), actor));
     }
 
     @DeleteMapping("/{id}/roles/{roleCode}")
     @PreAuthorize(Permissions.CAN_MANAGE_USERS)
     public ResponseEntity<ApiResponse<UserResponse>> removeRole(@PathVariable long id, @PathVariable String roleCode,
-                                                                @AuthenticationPrincipal AccessSession actor) {
+            @AuthenticationPrincipal AccessSession actor) {
         return ApiResponses.ok(users.removeRole(id, roleCode, actor));
     }
 
     @PostMapping("/{id}/channel-access")
     @PreAuthorize(Permissions.CAN_MANAGE_USERS)
     public ResponseEntity<ApiResponse<UserResponse>> setChannelAccess(@PathVariable long id,
-                                                                      @Valid @RequestBody UserChannelAccessRequest body,
-                                                                      @AuthenticationPrincipal AccessSession actor) {
+            @Valid @RequestBody UserChannelAccessRequest body,
+            @AuthenticationPrincipal AccessSession actor) {
         return ApiResponses.ok(users.setChannelAccess(id, body, actor));
     }
 
     @PostMapping("/{id}/reset-credentials")
     @PreAuthorize(Permissions.CAN_MANAGE_USERS)
     public ResponseEntity<ApiResponse<UserResponse>> resetCredentials(@PathVariable long id,
-                                                                      @Valid @RequestBody UserCredentialsResetRequest body,
-                                                                      @AuthenticationPrincipal AccessSession actor) {
+            @Valid @RequestBody UserCredentialsResetRequest body,
+            @AuthenticationPrincipal AccessSession actor) {
         return ApiResponses.ok(users.resetCredentials(id, body, actor));
     }
 }

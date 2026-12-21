@@ -1,6 +1,5 @@
 package com.stride.identity.platform.accesscontrol;
 
-
 import com.stride.identity.platform.account.AccountCodes;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.organisation.OrganisationUserRepository;

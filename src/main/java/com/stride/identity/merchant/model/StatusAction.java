@@ -40,7 +40,8 @@ public enum StatusAction {
 
     private static String describe(List<StatusAction> actions) {
         List<String> names = actions.stream().map(Enum::name).toList();
-        return names.size() == 1 ? names.getFirst()
+        return names.size() == 1
+                ? names.getFirst()
                 : names.subList(0, names.size() - 1).stream().collect(Collectors.joining(", ")) + " or " + names.getLast();
     }
 }

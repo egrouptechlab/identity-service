@@ -93,7 +93,7 @@ public class OrganisationSpecifications {
     }
 
     private static Subquery<Long> kybSubquery(jakarta.persistence.criteria.Root<Organisation> root, jakarta.persistence.criteria.CriteriaQuery<?> query,
-                                        jakarta.persistence.criteria.CriteriaBuilder cb, String kybStatus) {
+            jakarta.persistence.criteria.CriteriaBuilder cb, String kybStatus) {
         Subquery<Long> subquery = query.subquery(Long.class);
         var op = subquery.from(OrganisationProduct.class);
         var product = op.join("product");
@@ -108,7 +108,7 @@ public class OrganisationSpecifications {
     }
 
     private static Subquery<Long> documentSubquery(jakarta.persistence.criteria.Root<Organisation> root, jakarta.persistence.criteria.CriteriaQuery<?> query,
-                                             jakarta.persistence.criteria.CriteriaBuilder cb) {
+            jakarta.persistence.criteria.CriteriaBuilder cb) {
         Subquery<Long> subquery = query.subquery(Long.class);
         var kyc = subquery.from(KycDocument.class);
         Subquery<Long> personLink = subquery.subquery(Long.class);

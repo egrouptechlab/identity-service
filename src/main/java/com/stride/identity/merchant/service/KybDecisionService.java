@@ -66,7 +66,7 @@ public class KybDecisionService {
         Organisation merchant = organisationRepository.findByIdAndDeletedFalse(merchantId)
                 .orElseThrow(() -> new NotFoundException(MerchantLookup.MERCHANT_NOT_FOUND));
         OrganisationProduct kyb = organisationProductRepository.findByOrganisationIdAndProduct_CodeAndProductRoleAndDeletedFalse(
-                        merchantId, MerchantCodes.PSP_PRODUCT, MerchantCodes.MERCHANT_ROLE)
+                merchantId, MerchantCodes.PSP_PRODUCT, MerchantCodes.MERCHANT_ROLE)
                 .orElseThrow(() -> new NotFoundException("Merchant KYB record not found."));
         requirePending(kyb);
 
@@ -149,7 +149,7 @@ public class KybDecisionService {
     }
 
     private void recordAudit(long merchantId, boolean approved, String oldKybStatus, String newKybStatus,
-                             AccessSession actor) {
+            AccessSession actor) {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(approved ? AuditAction.KYB_APPROVED : AuditAction.KYB_REJECTED)
                 .aboutMerchant(merchantId)

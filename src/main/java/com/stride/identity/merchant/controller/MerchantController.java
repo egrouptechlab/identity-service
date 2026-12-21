@@ -97,7 +97,7 @@ public class MerchantController {
     @PostMapping
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
     public ResponseEntity<ApiResponse<MerchantProfileResponse>> create(@AuthenticationPrincipal AccessSession actor,
-                                    @Valid @RequestBody MerchantCaptureRequest body) {
+            @Valid @RequestBody MerchantCaptureRequest body) {
         return ApiResponses.created(captureService.create(body, actor));
     }
 
@@ -105,31 +105,31 @@ public class MerchantController {
     @PatchMapping("/{id}")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
     public ResponseEntity<ApiResponse<MerchantProfileResponse>> update(@PathVariable long id,
-                                    @AuthenticationPrincipal AccessSession actor,
-                                    @RequestBody ObjectNode body) {
+            @AuthenticationPrincipal AccessSession actor,
+            @RequestBody ObjectNode body) {
         return ApiResponses.ok(updateService.update(id, body, actor));
     }
 
     @PostMapping("/{id}/addresses")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
     public ResponseEntity<ApiResponse<MerchantProfileResponse>> saveAddress(@PathVariable long id,
-                                         @AuthenticationPrincipal AccessSession actor,
-                                         @Valid @RequestBody MerchantCaptureRequest.Address body) {
+            @AuthenticationPrincipal AccessSession actor,
+            @Valid @RequestBody MerchantCaptureRequest.Address body) {
         return ApiResponses.ok(contactService.saveAddress(id, body, actor));
     }
 
     @PostMapping("/{id}/people")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
     public ResponseEntity<ApiResponse<MerchantProfileResponse>> addPerson(@PathVariable long id,
-                                       @AuthenticationPrincipal AccessSession actor,
-                                       @Valid @RequestBody MerchantCaptureRequest.Person body) {
+            @AuthenticationPrincipal AccessSession actor,
+            @Valid @RequestBody MerchantCaptureRequest.Person body) {
         return ApiResponses.created(contactService.addPerson(id, body, actor));
     }
 
     @DeleteMapping("/{id}/people/{linkId}")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
     public ResponseEntity<Void> removePerson(@PathVariable long id, @PathVariable long linkId,
-                                             @AuthenticationPrincipal AccessSession actor) {
+            @AuthenticationPrincipal AccessSession actor) {
         contactService.removePerson(id, linkId, actor);
         return ResponseEntity.noContent().build();
     }
@@ -137,8 +137,8 @@ public class MerchantController {
     @PostMapping("/{id}/kyb")
     @PreAuthorize(Permissions.CAN_APPROVE_KYB)
     public ResponseEntity<ApiResponse<MerchantProfileResponse>> decideKyb(@PathVariable long id,
-                                       @AuthenticationPrincipal AccessSession actor,
-                                       @Valid @RequestBody KybDecisionRequest body) {
+            @AuthenticationPrincipal AccessSession actor,
+            @Valid @RequestBody KybDecisionRequest body) {
         return ApiResponses.ok(kybDecisionService.decide(id, body, actor));
     }
 }

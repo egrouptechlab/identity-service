@@ -33,10 +33,14 @@ class CurrentUserServiceTest {
 
     private static final AccessSession SESSION = new AccessSession(AccessSession.PrincipalType.USER, 7L, "family");
 
-    @Mock UserAccountRepository accounts;
-    @Mock PersonRepository people;
-    @Mock ActiveRoleAssignments assignments;
-    @InjectMocks CurrentUserService service;
+    @Mock
+    UserAccountRepository accounts;
+    @Mock
+    PersonRepository people;
+    @Mock
+    ActiveRoleAssignments assignments;
+    @InjectMocks
+    CurrentUserService service;
 
     @Test
     void returnsTheAccountAndPersonDetails() {

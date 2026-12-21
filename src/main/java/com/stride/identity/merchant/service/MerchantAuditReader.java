@@ -59,7 +59,7 @@ public class MerchantAuditReader {
 
     /** Subject id -> name of whoever last did {@code action} to it. */
     private static Map<Long, String> namesBySubject(List<AuditLog> rows, Map<Long, Person> actors,
-                                                    AuditAction action) {
+            AuditAction action) {
         return rows.stream()
                 .filter(row -> action.name().equals(row.getAction()))
                 .filter(row -> subjectId(row.getNewValues()) != null && nameOf(actors.get(row.getUserAccountId())) != null)

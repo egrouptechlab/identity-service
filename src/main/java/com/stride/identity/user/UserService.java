@@ -112,12 +112,12 @@ public class UserService {
     @Transactional(readOnly = true)
     public List<RoleCatalogueResponse> roleOptions() {
         return roleRepository.findByDeletedFalse().stream().map(role -> RoleCatalogueResponse.builder()
-                        .code(role.getCode())
-                        .name(role.getName())
-                        .description(role.getDescription())
-                        .audience(isMerchantRole(role.getCode()) ? "MERCHANT" : "STAFF")
-                        .permissions(permissionCodes(List.of(role)))
-                        .build())
+                .code(role.getCode())
+                .name(role.getName())
+                .description(role.getDescription())
+                .audience(isMerchantRole(role.getCode()) ? "MERCHANT" : "STAFF")
+                .permissions(permissionCodes(List.of(role)))
+                .build())
                 .sorted(Comparator.comparing(RoleCatalogueResponse::getCode)).toList();
     }
 
@@ -393,7 +393,7 @@ public class UserService {
     }
 
     private UserResponse toResponse(UserAccount account, Person person, List<RoleAssignment> active,
-                                    List<UserChannelAccess> access, UserResponse.Actor createdBy) {
+            List<UserChannelAccess> access, UserResponse.Actor createdBy) {
         return UserResponse.builder()
                 .id(account.getId())
                 .username(account.getUsername())

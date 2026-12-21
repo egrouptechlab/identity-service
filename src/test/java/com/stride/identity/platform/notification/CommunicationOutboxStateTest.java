@@ -15,7 +15,8 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(OutputCaptureExtension.class)
 class CommunicationOutboxStateTest {
-    @Test void terminalFailureStopsRetryAndReportsEvent(CapturedOutput output) {
+    @Test
+    void terminalFailureStopsRetryAndReportsEvent(CapturedOutput output) {
         CommunicationOutboxRepository repository = mock(CommunicationOutboxRepository.class);
         CommunicationOutboxEvent event = new CommunicationOutboxEvent();
         event.setId(7L);
@@ -33,7 +34,8 @@ class CommunicationOutboxStateTest {
         assertThat(output).contains("[IdentityOutbox][Undelivered]").contains("event-7");
     }
 
-    @Test void failedRowIsRetriedAfterTheFixedDelay() {
+    @Test
+    void failedRowIsRetriedAfterTheFixedDelay() {
         CommunicationOutboxRepository repository = mock(CommunicationOutboxRepository.class);
         CommunicationOutboxEvent event = new CommunicationOutboxEvent();
         event.setId(8L);

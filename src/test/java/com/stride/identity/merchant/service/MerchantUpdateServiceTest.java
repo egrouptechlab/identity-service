@@ -16,7 +16,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,11 +24,16 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class MerchantUpdateServiceTest {
-    @Mock OrganisationRepository organisations;
-    @Mock CountryRepository countries;
-    @Mock MerchantProfileService profiles;
-    @Mock AuditWriter audit;
-    @Mock MerchantSyncService merchantSyncService;
+    @Mock
+    OrganisationRepository organisations;
+    @Mock
+    CountryRepository countries;
+    @Mock
+    MerchantProfileService profiles;
+    @Mock
+    AuditWriter audit;
+    @Mock
+    MerchantSyncService merchantSyncService;
     MerchantUpdateService service;
     ObjectMapper mapper = new ObjectMapper();
     AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7, "family");

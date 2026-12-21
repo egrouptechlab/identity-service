@@ -40,10 +40,14 @@ class SignInChallengeServiceTest {
     private static final String CHALLENGE = "11111111-1111-1111-1111-111111111111";
     private static final String CODE_HASH = Hashing.hashSha256(CHALLENGE + ":123456");
 
-    @Mock private UserAccountRepository users;
-    @Mock private RedisUtil redis;
-    @Mock private SignInCodeNotifier notifier;
-    @Mock private SessionService sessions;
+    @Mock
+    private UserAccountRepository users;
+    @Mock
+    private RedisUtil redis;
+    @Mock
+    private SignInCodeNotifier notifier;
+    @Mock
+    private SessionService sessions;
 
     private final AuthProperties properties = new AuthProperties();
     private SignInChallengeService service;

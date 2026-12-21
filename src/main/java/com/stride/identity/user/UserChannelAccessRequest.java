@@ -10,7 +10,10 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 public class UserChannelAccessRequest {
-    @NotBlank String channel;
-    @NotBlank String status;
-    @NotBlank String reason;
+    @NotBlank
+    String channel;
+    @NotBlank
+    String status;
+    @NotBlank
+    String reason;
 }

@@ -167,12 +167,12 @@ public class MerchantListService {
     }
 
     private MerchantRowResponse toRow(Organisation organisation, List<OrganisationProduct> products,
-                                      MerchantRowCounts counts, MerchantProfileResponse.Actor createdBy) {
+            MerchantRowCounts counts, MerchantProfileResponse.Actor createdBy) {
         return merchantMapper.toMerchantRowResponse(organisation, progress(organisation, products, counts), counts, createdBy);
     }
 
     private MerchantProgress progress(Organisation organisation, List<OrganisationProduct> products,
-                                      MerchantRowCounts counts) {
+            MerchantRowCounts counts) {
         OrganisationProduct kyb = MerchantProducts.findKyb(products).orElse(null);
         String kybStatus = kyb == null ? StatusCodes.PENDING : kyb.getStatus();
         long documentCount = counts.getDocuments();

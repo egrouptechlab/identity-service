@@ -4,16 +4,22 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
 
-/** Shared customer identity attached to any verified user account type. */
+import java.time.LocalDateTime;
+
+/**
+ * Shared customer identity attached to any verified user account type.
+ */
 @Entity
 @Table(name = "customer_profile")
 @Getter
 @Setter
 public class CustomerProfile {
-    @Id @Column(name = "user_account_id") private Long userAccountId;
-    @Column(name = "registered_at", nullable = false) private LocalDateTime registeredAt;
+    @Id
+    @Column(name = "user_account_id")
+    private Long userAccountId;
+    @Column(name = "registered_at", nullable = false)
+    private LocalDateTime registeredAt;
 }

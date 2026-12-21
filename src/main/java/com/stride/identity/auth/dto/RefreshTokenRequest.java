@@ -13,7 +13,9 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 public class RefreshTokenRequest {
-    @NotBlank(message = "Enter your refresh token.") String refreshToken;
+    @NotBlank(message = "Enter your refresh token.")
+    String refreshToken;
 
-    @Override public String toString() { return "RefreshTokenRequest[]"; }
+    @Override
+    public String toString() { return "RefreshTokenRequest[]"; }
 }

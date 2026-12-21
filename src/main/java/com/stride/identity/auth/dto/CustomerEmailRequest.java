@@ -12,5 +12,8 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 public class CustomerEmailRequest {
-    @NotBlank @Email @Size(max = 160) String email;
+    @NotBlank
+    @Email
+    @Size(max = 160)
+    String email;
 }

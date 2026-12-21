@@ -35,15 +35,24 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class KybDecisionServiceTest {
-    @Mock OrganisationRepository organisations;
-    @Mock OrganisationProductRepository products;
-    @Mock OrganisationPersonRepository people;
-    @Mock KycDocumentRepository documents;
-    @Mock KycCheckRepository checks;
-    @Mock MerchantAuditReader auditReader;
-    @Mock MerchantProfileService profiles;
-    @Mock AuditWriter audit;
-    @Mock MerchantSyncService merchantSyncService;
+    @Mock
+    OrganisationRepository organisations;
+    @Mock
+    OrganisationProductRepository products;
+    @Mock
+    OrganisationPersonRepository people;
+    @Mock
+    KycDocumentRepository documents;
+    @Mock
+    KycCheckRepository checks;
+    @Mock
+    MerchantAuditReader auditReader;
+    @Mock
+    MerchantProfileService profiles;
+    @Mock
+    AuditWriter audit;
+    @Mock
+    MerchantSyncService merchantSyncService;
     KybDecisionService service;
     Instant version = Instant.parse("2026-03-10T09:00:00Z");
 

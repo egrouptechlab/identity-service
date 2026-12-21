@@ -38,7 +38,7 @@ public class MerchantUserMapper {
 
     /** An active merchant account carrying its generated initial password; it must be changed at first sign-in. */
     public UserAccount toNewUserAccount(long personId, String username, String passwordHash,
-                                        Instant createdAt) {
+            Instant createdAt) {
         UserAccount account = new UserAccount();
         account.setUserType(MerchantCodes.MERCHANT_ROLE);
         account.setPersonId(personId);
@@ -53,7 +53,7 @@ public class MerchantUserMapper {
 
     /** The link that makes an account a user of one merchant. */
     public OrganisationUser toNewOrganisationUser(long merchantId, long userAccountId, String jobTitle,
-                                                  Instant now) {
+            Instant now) {
         OrganisationUser link = new OrganisationUser();
         link.setOrganisationId(merchantId);
         link.setUserAccountId(userAccountId);
@@ -75,7 +75,7 @@ public class MerchantUserMapper {
 
     /** @param beneficialOwner whether the person is linked to the merchant as a beneficial owner */
     public MerchantUserResponse toUserResponse(MerchantUserRecord user, MerchantUserAccess access,
-                                               boolean beneficialOwner, MerchantUserResponse.CreatedBy createdBy) {
+            boolean beneficialOwner, MerchantUserResponse.CreatedBy createdBy) {
         OrganisationUser link = user.getLink();
         UserAccount account = user.getAccount();
         Person person = user.getPerson();

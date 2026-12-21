@@ -11,8 +11,13 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 public class ClientCredentialsRequest {
-    @NotBlank @Size(max = 160) String clientKey;
-    @NotBlank @Size(max = 256) String clientSecret;
+    @NotBlank
+    @Size(max = 160)
+    String clientKey;
+    @NotBlank
+    @Size(max = 256)
+    String clientSecret;
 
-    @Override public String toString() { return "ClientCredentialsRequest[]"; }
+    @Override
+    public String toString() { return "ClientCredentialsRequest[]"; }
 }

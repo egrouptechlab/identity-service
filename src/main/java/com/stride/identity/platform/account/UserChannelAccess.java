@@ -13,6 +13,8 @@ import lombok.Setter;
 @Getter
 @Setter
 public class UserChannelAccess extends BaseEntity {
-    @Column(name = "user_account_id", nullable = false) private Long userAccountId;
-    @Column(name = "channel", nullable = false) private String channel;
+    @Column(name = "user_account_id", nullable = false)
+    private Long userAccountId;
+    @Column(name = "channel", nullable = false)
+    private String channel;
 }

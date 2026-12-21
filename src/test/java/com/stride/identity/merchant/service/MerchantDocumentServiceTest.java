@@ -33,12 +33,18 @@ import static org.mockito.Mockito.lenient;
 class MerchantDocumentServiceTest {
     private static final String FILE_URL = "https://files.example.com/kyb/12/cr12.pdf";
 
-    @Mock OrganisationRepository organisations;
-    @Mock OrganisationPersonRepository people;
-    @Mock KycDocumentRepository documents;
-    @Mock MerchantOptionsService options;
-    @Mock MerchantProfileService profiles;
-    @Mock AuditWriter audit;
+    @Mock
+    OrganisationRepository organisations;
+    @Mock
+    OrganisationPersonRepository people;
+    @Mock
+    KycDocumentRepository documents;
+    @Mock
+    MerchantOptionsService options;
+    @Mock
+    MerchantProfileService profiles;
+    @Mock
+    AuditWriter audit;
     MerchantDocumentService service;
     AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7, "family");
 
@@ -51,7 +57,8 @@ class MerchantDocumentServiceTest {
     }
 
     private static DocumentUploadRequest organisationDocument(String mimeType) {
-        return DocumentUploadRequest.builder().ownerType(DocumentOwnerType.ORGANISATION).documentType("CR12").file(DocumentUploadRequest.FileReference.builder().url(FILE_URL).mimeType(mimeType).sizeBytes(182_334L).build()).build();
+        return DocumentUploadRequest.builder().ownerType(DocumentOwnerType.ORGANISATION).documentType("CR12")
+                .file(DocumentUploadRequest.FileReference.builder().url(FILE_URL).mimeType(mimeType).sizeBytes(182_334L).build()).build();
     }
 
     @Test

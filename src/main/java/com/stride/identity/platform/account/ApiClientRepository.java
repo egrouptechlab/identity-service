@@ -10,8 +10,10 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 /** Spring Data repository for API-client identities. */
-public interface ApiClientRepository extends JpaRepository<ApiClient, Long>,
-        JpaSpecificationExecutor<ApiClient> {
+public interface ApiClientRepository
+        extends
+            JpaRepository<ApiClient, Long>,
+            JpaSpecificationExecutor<ApiClient> {
     List<ApiClient> findByOrganisationIdAndDeletedFalseOrderByCreatedAtDesc(Long organisationId);
     Optional<ApiClient> findByIdAndOrganisationIdAndDeletedFalse(Long id, Long organisationId);
     Optional<ApiClient> findByClientKeyAndDeletedFalse(String clientKey);

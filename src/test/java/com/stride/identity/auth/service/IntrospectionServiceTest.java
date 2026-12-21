@@ -31,9 +31,12 @@ class IntrospectionServiceTest {
 
     @Mock
     private RoleAssignmentRepository roleAssignmentRepository;
-    @Mock private UserAccountRepository userAccountRepository;
-    @Mock private OrganisationUserRepository organisationUserRepository;
-    @Mock private ClientCredentialService clientCredentials;
+    @Mock
+    private UserAccountRepository userAccountRepository;
+    @Mock
+    private OrganisationUserRepository organisationUserRepository;
+    @Mock
+    private ClientCredentialService clientCredentials;
 
     private IntrospectionService introspectionService;
 
@@ -41,7 +44,8 @@ class IntrospectionServiceTest {
     void setUp() {
         introspectionService = new IntrospectionService(
                 new ActiveRoleAssignments(roleAssignmentRepository, userAccountRepository, organisationUserRepository,
-                        org.mockito.Mockito.mock(com.stride.identity.platform.account.UserChannelAccessRepository.class)), clientCredentials);
+                        org.mockito.Mockito.mock(com.stride.identity.platform.account.UserChannelAccessRepository.class)),
+                clientCredentials);
         var account = new UserAccount();
         account.setStatus("ACTIVE");
         org.mockito.Mockito.lenient().when(userAccountRepository.findById(7L)).thenReturn(java.util.Optional.of(account));

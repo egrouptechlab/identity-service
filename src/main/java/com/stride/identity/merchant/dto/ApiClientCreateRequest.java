@@ -13,8 +13,12 @@ import java.util.List;
 @Builder
 @Jacksonized
 public class ApiClientCreateRequest {
-    @NotBlank @Size(max = 100) String name;
-    @NotBlank String environment;
+    @NotBlank
+    @Size(max = 100)
+    String name;
+    @NotBlank
+    String environment;
     Integer accessTokenTtlSeconds;
-    @NotEmpty List<String> roles;
+    @NotEmpty
+    List<String> roles;
 }

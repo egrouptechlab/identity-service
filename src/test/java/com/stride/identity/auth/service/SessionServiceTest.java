@@ -48,8 +48,7 @@ class SessionServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-22T08:00:00Z");
     private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
-    private static final AuthProperties PROPERTIES =
-            new AuthProperties();
+    private static final AuthProperties PROPERTIES = new AuthProperties();
 
     @Mock
     private RedisUtil redis;

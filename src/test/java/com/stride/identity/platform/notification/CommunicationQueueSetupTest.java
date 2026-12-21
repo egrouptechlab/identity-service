@@ -28,19 +28,23 @@ class CommunicationQueueSetupTest {
 
     private static final String QUEUE = "local.communication.requests.v1";
 
-    @Mock AmqpAdmin rabbitAdmin;
-    @Mock RabbitTemplate rabbitTemplate;
+    @Mock
+    AmqpAdmin rabbitAdmin;
+    @Mock
+    RabbitTemplate rabbitTemplate;
 
     CommunicationQueueSetup setup;
 
-    @BeforeEach void setUp() {
+    @BeforeEach
+    void setUp() {
         CommunicationSettings settings = new CommunicationSettings();
         settings.setExchange("local.communication");
         settings.setQueue(QUEUE);
         setup = new CommunicationQueueSetup(rabbitAdmin, rabbitTemplate, settings);
     }
 
-    @Test void createsTheMissingQueueWithItsDeadLetterQueueAndBindsIt() {
+    @Test
+    void createsTheMissingQueueWithItsDeadLetterQueueAndBindsIt() {
         when(rabbitTemplate.execute(any())).thenThrow(new AmqpIOException(new IOException("NOT_FOUND")));
 
         setup.createMissingQueueOnStartup();
@@ -61,7 +65,8 @@ class CommunicationQueueSetupTest {
                 .isEqualTo(List.of("local.communication", QUEUE + ".dlx"));
     }
 
-    @Test void leavesAnExistingQueueAsItIs() {
+    @Test
+    void leavesAnExistingQueueAsItIs() {
         when(rabbitAdmin.getQueueInfo(QUEUE)).thenReturn(new QueueInformation(QUEUE, 0, 1));
 
         setup.createMissingQueueOnStartup();

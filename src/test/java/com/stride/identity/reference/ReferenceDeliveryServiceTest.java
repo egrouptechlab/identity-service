@@ -35,9 +35,12 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class ReferenceDeliveryServiceTest {
-    @Mock CountryRepository countryRepository;
-    @Mock CurrencyRepository currencyRepository;
-    @Mock AuditWriter audit;
+    @Mock
+    CountryRepository countryRepository;
+    @Mock
+    CurrencyRepository currencyRepository;
+    @Mock
+    AuditWriter audit;
     private final AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7L, "family");
     private final ObjectMapper json = new ObjectMapper();
     private final Map<String, JsonNode> bodies = new ConcurrentHashMap<>();

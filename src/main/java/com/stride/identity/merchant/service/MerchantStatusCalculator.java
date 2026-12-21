@@ -31,7 +31,7 @@ public class MerchantStatusCalculator {
     }
 
     public static EffectiveStatus effectiveStatus(boolean deleted, String organisationStatus, String kybStatus,
-                                            List<FeatureState> features) {
+            List<FeatureState> features) {
         if (deleted) {
             return EffectiveStatus.CLOSED;
         }

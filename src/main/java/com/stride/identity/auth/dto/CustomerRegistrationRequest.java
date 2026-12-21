@@ -12,11 +12,21 @@ import jakarta.validation.constraints.Size;
 @Builder
 @Jacksonized
 public class CustomerRegistrationRequest {
-    @NotBlank @Size(max = 100) String firstName;
-    @NotBlank @Size(max = 100) String lastName;
-    @NotBlank @Email @Size(max = 160) String email;
+    @NotBlank
+    @Size(max = 100)
+    String firstName;
+    @NotBlank
+    @Size(max = 100)
+    String lastName;
+    @NotBlank
+    @Email
+    @Size(max = 160)
+    String email;
     //TODO: we need fields for phoneNumber, gender
-    @NotBlank @Size(min = PasswordPolicy.MIN_LENGTH, max = PasswordPolicy.MAX_LENGTH) String password;
+    @NotBlank
+    @Size(min = PasswordPolicy.MIN_LENGTH, max = PasswordPolicy.MAX_LENGTH)
+    String password;
 
-    @Override public String toString() { return "CustomerRegistrationRequest[]"; }
+    @Override
+    public String toString() { return "CustomerRegistrationRequest[]"; }
 }

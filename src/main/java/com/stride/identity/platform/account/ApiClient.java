@@ -13,7 +13,9 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "api_client")
-@Getter @Setter @NoArgsConstructor
+@Getter
+@Setter
+@NoArgsConstructor
 public class ApiClient extends BaseEntity {
     @Column(name = "client_type", nullable = false)
     private String clientType;

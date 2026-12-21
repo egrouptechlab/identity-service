@@ -10,5 +10,6 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 public class UserRoleRequest {
-    @NotBlank String roleCode;
+    @NotBlank
+    String roleCode;
 }

@@ -11,11 +11,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * Exposes API-client sign-in and logout under {@code /identity/auth}. The credential exchange is
@@ -29,17 +25,21 @@ public class ApiClientAuthController {
     private final ClientCredentialService clientCredentials;
     private final SessionService sessionService;
 
-    /** Exchanges a merchant API client's secret for an access token; no refresh token is issued. */
+    /**
+     * Exchanges a merchant API client's secret for an access token; no refresh token is issued.
+     */
     @PostMapping("/client-token")
     public ResponseEntity<ApiResponse<ClientAccessTokenResponse>> clientToken(
             @RequestBody @Valid ClientCredentialsRequest body) {
         return ApiResponses.ok(clientCredentials.issueAccessToken(body));
     }
 
-    /** Ends the current client session, or every session of the API client when {@code allDevices} is true. */
+    /**
+     * Ends the current client session, or every session of the API client when {@code allDevices} is true.
+     */
     @PostMapping("/client-logout")
     public ResponseEntity<Void> clientLogout(@AuthenticationPrincipal AccessSession session,
-                                             @RequestParam(defaultValue = "false") boolean allDevices) {
+            @RequestParam(defaultValue = "false") boolean allDevices) {
         sessionService.logoutClient(session, allDevices);
         return ResponseEntity.noContent().build();
     }

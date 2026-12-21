@@ -22,7 +22,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 class MerchantUserIdentityMatchTest {
-    @Test void refusesToReuseAnotherPersonsPhoneWithDifferentEmail() {
+    @Test
+    void refusesToReuseAnotherPersonsPhoneWithDifferentEmail() {
         PersonRepository people = mock(PersonRepository.class);
         RoleRepository roles = mock(RoleRepository.class);
         when(roles.findByCodeInAndDeletedFalse(List.of("MERCHANT_VIEWER"))).thenReturn(List.of(mock(Role.class)));
@@ -39,7 +40,8 @@ class MerchantUserIdentityMatchTest {
                 mock(AccountSessionControl.class), new MerchantUserMapper(), mock(com.stride.identity.platform.account.AccountLockoutReader.class),
                 mock(com.stride.identity.platform.audit.AuditCreations.class),
                 mock(com.stride.identity.platform.account.AccountDirectory.class));
-        var request = MerchantUserCreateRequest.builder().firstName("Other").lastName("User").email("other@example.com").phoneNumber("254700000000").roles(List.of("MERCHANT_VIEWER")).build();
+        var request = MerchantUserCreateRequest.builder().firstName("Other").lastName("User").email("other@example.com").phoneNumber("254700000000")
+                .roles(List.of("MERCHANT_VIEWER")).build();
 
         assertThatThrownBy(() -> service.create(12L, request, null))
                 .isInstanceOf(ValidationException.class)

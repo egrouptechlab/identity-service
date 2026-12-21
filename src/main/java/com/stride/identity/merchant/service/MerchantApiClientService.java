@@ -130,7 +130,7 @@ public class MerchantApiClientService {
 
     @Transactional
     public ApiClientResponse update(long merchantId, long clientId, ApiClientUpdateRequest request,
-                                      AccessSession actor) {
+            AccessSession actor) {
         ApiClient client = requireEditableClient(merchantId, clientId);
         if (request.name() != null) {
             client.setName(validName(request.name()));
@@ -163,7 +163,7 @@ public class MerchantApiClientService {
 
     @Transactional
     public ApiClientResponse changeStatus(long merchantId, long clientId, ApiClientStatusRequest request,
-                                            AccessSession actor) {
+            AccessSession actor) {
         ApiClient client = requireEditableClient(merchantId, clientId);
         StatusAction action = StatusAction.parse(request.action(), StatusAction.SUSPEND, StatusAction.REACTIVATE, StatusAction.REVOKE);
         String reason = action.needsReason() ? ReasonValidator.requireReason("reason", request.reason()) : null;
@@ -281,7 +281,8 @@ public class MerchantApiClientService {
         }
         Map<Long, List<String>> roleCodes = roleAssignmentRepository
                 .findActiveByApiClientIdInAndOrganisationId(
-                        clients.stream().map(ApiClient::getId).toList(), merchantId).stream()
+                        clients.stream().map(ApiClient::getId).toList(), merchantId)
+                .stream()
                 .collect(Collectors.groupingBy(RoleAssignment::getApiClientId,
                         Collectors.mapping(assignment -> assignment.getRole().getCode(), Collectors.toList())));
         return clients.stream()

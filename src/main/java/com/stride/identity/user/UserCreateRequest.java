@@ -13,10 +13,22 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 public class UserCreateRequest {
-    @NotBlank @Size(max = 80) String firstName;
-    @Size(max = 80) String middleName;
-    @NotBlank @Size(max = 80) String lastName;
-    @NotBlank @Pattern(regexp = "[a-z0-9][a-z0-9._-]{2,59}") String username;
-    @NotBlank @Email @Size(max = 254) String email;
-    @NotBlank @Pattern(regexp = "[1-9][0-9]{7,14}", message = "Use digits with the country code, e.g. 254712345678.") String phoneNumber;
+    @NotBlank
+    @Size(max = 80)
+    String firstName;
+    @Size(max = 80)
+    String middleName;
+    @NotBlank
+    @Size(max = 80)
+    String lastName;
+    @NotBlank
+    @Pattern(regexp = "[a-z0-9][a-z0-9._-]{2,59}")
+    String username;
+    @NotBlank
+    @Email
+    @Size(max = 254)
+    String email;
+    @NotBlank
+    @Pattern(regexp = "[1-9][0-9]{7,14}", message = "Use digits with the country code, e.g. 254712345678.")
+    String phoneNumber;
 }

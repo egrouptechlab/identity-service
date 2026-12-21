@@ -139,7 +139,7 @@ public class ClientCredentialService {
     private static boolean hasActiveProduct(List<OrganisationProduct> merchantProducts, Set<String> productCodes) {
         return merchantProducts.stream()
                 .anyMatch(product -> productCodes.contains(product.getProduct().getCode())
-                && StatusCodes.ACTIVE.equals(product.getStatus()));
+                        && StatusCodes.ACTIVE.equals(product.getStatus()));
     }
 
     private boolean hasActiveRole(ApiClient client) {

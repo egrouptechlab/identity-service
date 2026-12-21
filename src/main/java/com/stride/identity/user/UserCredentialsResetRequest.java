@@ -12,6 +12,8 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 public class UserCredentialsResetRequest {
-    @NotBlank String reason;
-    @NotNull Instant updatedAt;
+    @NotBlank
+    String reason;
+    @NotNull
+    Instant updatedAt;
 }

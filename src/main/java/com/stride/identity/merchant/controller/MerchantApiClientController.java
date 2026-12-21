@@ -58,16 +58,16 @@ public class MerchantApiClientController {
     @PostMapping
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
     public ResponseEntity<ApiResponse<ApiClientSecretResponse>> create(@PathVariable long merchantId,
-                                    @AuthenticationPrincipal AccessSession actor,
-                                    @Valid @RequestBody ApiClientCreateRequest body) {
+            @AuthenticationPrincipal AccessSession actor,
+            @Valid @RequestBody ApiClientCreateRequest body) {
         return ApiResponses.created(apiClientService.create(merchantId, body, actor));
     }
 
     @PatchMapping("/{clientId}")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
     public ResponseEntity<ApiResponse<ApiClientResponse>> update(@PathVariable long merchantId, @PathVariable long clientId,
-                                    @AuthenticationPrincipal AccessSession actor,
-                                    @Valid @RequestBody ApiClientUpdateRequest body) {
+            @AuthenticationPrincipal AccessSession actor,
+            @Valid @RequestBody ApiClientUpdateRequest body) {
         return ApiResponses.ok(apiClientService.update(merchantId, clientId, body, actor));
     }
 
@@ -75,15 +75,15 @@ public class MerchantApiClientController {
     @PostMapping("/{clientId}/rotate")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
     public ResponseEntity<ApiResponse<ApiClientSecretResponse>> rotate(@PathVariable long merchantId, @PathVariable long clientId,
-                                    @AuthenticationPrincipal AccessSession actor) {
+            @AuthenticationPrincipal AccessSession actor) {
         return ApiResponses.ok(apiClientService.rotate(merchantId, clientId, actor));
     }
 
     @PostMapping("/{clientId}/status")
     @PreAuthorize(Permissions.CAN_EDIT_MERCHANT)
     public ResponseEntity<ApiResponse<ApiClientResponse>> changeStatus(@PathVariable long merchantId, @PathVariable long clientId,
-                                          @AuthenticationPrincipal AccessSession actor,
-                                          @Valid @RequestBody ApiClientStatusRequest body) {
+            @AuthenticationPrincipal AccessSession actor,
+            @Valid @RequestBody ApiClientStatusRequest body) {
         return ApiResponses.ok(apiClientService.changeStatus(merchantId, clientId, body, actor));
     }
 }

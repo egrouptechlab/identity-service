@@ -30,20 +30,28 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class CustomerRegistrationServiceTest {
-    @Mock PersonRepository people;
-    @Mock UserAccountRepository accounts;
-    @Mock CustomerEmailVerificationRepository verifications;
-    @Mock CustomerProfileRepository profiles;
-    @Mock CommunicationOutboxWriter communication;
-    @Mock PasswordEncoder passwords;
+    @Mock
+    PersonRepository people;
+    @Mock
+    UserAccountRepository accounts;
+    @Mock
+    CustomerEmailVerificationRepository verifications;
+    @Mock
+    CustomerProfileRepository profiles;
+    @Mock
+    CommunicationOutboxWriter communication;
+    @Mock
+    PasswordEncoder passwords;
     CustomerRegistrationService service;
 
-    @BeforeEach void setup() {
+    @BeforeEach
+    void setup() {
         service = new CustomerRegistrationService(people, accounts, verifications, profiles, communication, passwords,
                 Clock.fixed(Instant.parse("2026-12-10T08:00:00Z"), ZoneOffset.UTC));
     }
 
-    @Test void createsPendingCustomerAndQueuesVerification() {
+    @Test
+    void createsPendingCustomerAndQueuesVerification() {
         when(people.saveAndFlush(any())).thenAnswer(call -> {
             Person person = call.getArgument(0);
             person.setId(11L);
@@ -67,14 +75,17 @@ class CustomerRegistrationServiceTest {
         verify(communication).requestEmail(startsWith("customer-registration:42:"), eq("ann@example.com"), any());
     }
 
-    @Test void refusesToClaimAnExistingPersonsIdentity() {
+    @Test
+    void refusesToClaimAnExistingPersonsIdentity() {
         when(people.findFirstByEmailAndDeletedFalse("ann@example.com")).thenReturn(Optional.of(new Person()));
-        assertThatThrownBy(() -> service.register(CustomerRegistrationRequest.builder().firstName("Ann").lastName("Lee").email("ann@example.com").password("safe-password-123").build()))
+        assertThatThrownBy(
+                () -> service.register(CustomerRegistrationRequest.builder().firstName("Ann").lastName("Lee").email("ann@example.com").password("safe-password-123").build()))
                 .isInstanceOf(ValidationException.class);
         verifyNoInteractions(communication);
     }
 
-    @Test void verificationActivatesOnce() {
+    @Test
+    void verificationActivatesOnce() {
         CustomerEmailVerification code = new CustomerEmailVerification();
         code.setUserAccountId(42L);
         code.setExpiresAt(java.time.LocalDateTime.parse("2026-12-11T08:00:00"));
@@ -89,7 +100,8 @@ class CustomerRegistrationServiceTest {
         assertThatThrownBy(() -> service.verifyEmail("code")).isInstanceOf(ValidationException.class);
     }
 
-    @Test void existingMerchantUserEnrollsWithoutAnotherLoginOrPerson() {
+    @Test
+    void existingMerchantUserEnrollsWithoutAnotherLoginOrPerson() {
         UserAccount account = new UserAccount();
         account.setId(42L);
         account.setUserType("MERCHANT");
@@ -102,7 +114,8 @@ class CustomerRegistrationServiceTest {
         verifyNoInteractions(people, communication);
     }
 
-    @Test void pendingCustomerCanRequestANewCodeAfterCooldown() {
+    @Test
+    void pendingCustomerCanRequestANewCodeAfterCooldown() {
         UserAccount account = new UserAccount();
         account.setId(42L);
         account.setUserType("CUSTOMER");

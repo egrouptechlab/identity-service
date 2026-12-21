@@ -5,7 +5,6 @@ import com.stride.identity.merchant.model.DocumentOwnerType;
 import com.stride.identity.merchant.dto.DocumentUploadRequest;
 import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.model.KycDocument;
-import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.platform.reference.StatusCodes;
 import java.time.Instant;
 import org.springframework.stereotype.Component;
@@ -40,7 +39,7 @@ public class KybDocumentMapper {
      * @param reviewedBy name of whoever reviewed it, from the audit log
      */
     public MerchantProfileResponse.Document toDocumentResponse(KycDocument document, String ownerName,
-                                                     String uploadedBy, String reviewedBy) {
+            String uploadedBy, String reviewedBy) {
         return MerchantProfileResponse.Document.builder()
                 .id(document.getId())
                 .ownerType(document.getOrganisationId() == null ? DocumentOwnerType.PERSON : DocumentOwnerType.ORGANISATION)

@@ -3,7 +3,6 @@ package com.stride.identity.merchant.controller;
 import com.stride.identity.merchant.dto.MerchantUserCreateRequest;
 import com.stride.identity.merchant.dto.MerchantUserListFilter;
 import com.stride.identity.merchant.dto.MerchantUserListResponse;
-import com.stride.identity.merchant.dto.MerchantUserResponse;
 import com.stride.identity.merchant.dto.MerchantUserStatusRequest;
 import com.stride.identity.merchant.dto.MerchantUserUpdateRequest;
 
@@ -56,28 +55,28 @@ public class MerchantUserController {
     @PostMapping
     @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
     public ResponseEntity<?> create(@PathVariable long merchantId,
-                                    @AuthenticationPrincipal AccessSession actor, @Valid @RequestBody MerchantUserCreateRequest body) {
+            @AuthenticationPrincipal AccessSession actor, @Valid @RequestBody MerchantUserCreateRequest body) {
         return ApiResponses.created(merchantUserService.create(merchantId, body, actor));
     }
 
     @PatchMapping("/{linkId}")
     @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
     public ResponseEntity<?> update(@PathVariable long merchantId, @PathVariable long linkId,
-                                    @AuthenticationPrincipal AccessSession actor, @Valid @RequestBody MerchantUserUpdateRequest body) {
+            @AuthenticationPrincipal AccessSession actor, @Valid @RequestBody MerchantUserUpdateRequest body) {
         return ApiResponses.ok(merchantUserService.update(merchantId, linkId, body, actor));
     }
 
     @PostMapping("/{linkId}/status")
     @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
     public ResponseEntity<?> changeStatus(@PathVariable long merchantId, @PathVariable long linkId,
-                                          @AuthenticationPrincipal AccessSession actor, @Valid @RequestBody MerchantUserStatusRequest body) {
+            @AuthenticationPrincipal AccessSession actor, @Valid @RequestBody MerchantUserStatusRequest body) {
         return ApiResponses.ok(merchantUserService.changeStatus(merchantId, linkId, body, actor));
     }
 
     @DeleteMapping("/{linkId}")
     @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
     public ResponseEntity<?> remove(@PathVariable long merchantId, @PathVariable long linkId,
-                                    @AuthenticationPrincipal AccessSession actor) {
+            @AuthenticationPrincipal AccessSession actor) {
         merchantUserService.remove(merchantId, linkId, actor);
         return ApiResponses.ok(null);
     }
@@ -85,23 +84,23 @@ public class MerchantUserController {
     @PostMapping("/{linkId}/unlock")
     @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
     public ResponseEntity<?> unlock(@PathVariable long merchantId, @PathVariable long linkId,
-                                    @AuthenticationPrincipal AccessSession actor, Authentication authentication) {
+            @AuthenticationPrincipal AccessSession actor, Authentication authentication) {
         return ApiResponses.ok(merchantUserService.unlock(merchantId, linkId, actor, mayChangeSharedAccount(authentication)));
     }
 
     @PostMapping("/{linkId}/resend-credentials")
     @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
     public ResponseEntity<?> resendCredentials(@PathVariable long merchantId,
-                            @PathVariable long linkId, @AuthenticationPrincipal AccessSession actor,
-                            Authentication authentication) {
+            @PathVariable long linkId, @AuthenticationPrincipal AccessSession actor,
+            Authentication authentication) {
         return ApiResponses.ok(merchantUserService.resendCredentials(merchantId, linkId, actor, mayChangeSharedAccount(authentication)));
     }
 
     @PostMapping("/{linkId}/password-change")
     @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
     public ResponseEntity<?> requirePasswordChange(@PathVariable long merchantId, @PathVariable long linkId,
-                                                   @AuthenticationPrincipal AccessSession actor,
-                                                   Authentication authentication) {
+            @AuthenticationPrincipal AccessSession actor,
+            Authentication authentication) {
         return ApiResponses.ok(merchantUserService.requirePasswordChange(merchantId, linkId, actor, mayChangeSharedAccount(authentication)));
     }
 

@@ -5,8 +5,10 @@ import java.util.Optional;
 import java.util.List;
 
 /** Spring Data repository for central-authentication user accounts. */
-public interface UserAccountRepository extends JpaRepository<UserAccount, Long>,
-        org.springframework.data.jpa.repository.JpaSpecificationExecutor<UserAccount> {
+public interface UserAccountRepository
+        extends
+            JpaRepository<UserAccount, Long>,
+            org.springframework.data.jpa.repository.JpaSpecificationExecutor<UserAccount> {
 
     Optional<UserAccount> findByUsername(String username);
     Optional<UserAccount> findByUserTypeAndPersonId(String userType, Long personId);

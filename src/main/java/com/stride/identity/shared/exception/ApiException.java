@@ -30,7 +30,7 @@ public abstract class ApiException extends RuntimeException {
 
     /** @param data returned in the envelope's {@code data}; must be safe to show the caller */
     protected ApiException(HttpStatus status, ErrorCode errorCode, String message, List<FieldErrorDto> errors,
-                           Object data) {
+            Object data) {
         super(message);
         this.status = status;
         this.errorCode = errorCode;

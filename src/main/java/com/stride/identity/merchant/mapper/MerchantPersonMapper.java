@@ -15,7 +15,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class MerchantPersonMapper {
 
-
     /** The capture form's person, as the details {@code PersonService} finds or creates a person from. */
     public NewPerson toNewPersonDetails(MerchantCaptureRequest.Person input) {
         return NewPerson.builder()

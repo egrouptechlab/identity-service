@@ -7,5 +7,4 @@ import jakarta.validation.constraints.Size;
 
 /** {@code PATCH /merchants/{id}/users/{linkId}}: only the fields sent change. */
 public record MerchantUserUpdateRequest(List<String> roles, @Size(max = 80) String jobTitle,
-                                        @NotNull Instant updatedAt) {
-}
+        @NotNull Instant updatedAt) {}

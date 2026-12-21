@@ -12,7 +12,6 @@ import com.stride.identity.merchant.mapper.MerchantPersonMapper;
 import com.stride.identity.merchant.model.KybCheckCodes;
 import com.stride.identity.merchant.model.KycCheck;
 import com.stride.identity.merchant.model.KycDocument;
-import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.organisation.OrganisationPerson;
 import com.stride.identity.platform.organisation.OrganisationProduct;
@@ -74,7 +73,7 @@ public class MerchantProfileService {
 
     /** The list row, with each feature's status description added. */
     private MerchantRowResponse summary(Organisation merchant, List<OrganisationProduct> products,
-                                        MerchantProfileResponse.Actor createdBy) {
+            MerchantProfileResponse.Actor createdBy) {
         List<MerchantFeatureResponse> features = products.stream()
                 .filter(MerchantProducts::isFeature)
                 .map(merchantMapper::toFeatureDetailResponse)
@@ -88,14 +87,14 @@ public class MerchantProfileService {
     }
 
     private MerchantProfileResponse.Document toDocument(KycDocument document, Organisation merchant,
-                                                   Map<Long, String> personNames, MerchantProfileActors actors) {
+            Map<Long, String> personNames, MerchantProfileActors actors) {
         String ownerName = document.getOrganisationId() == null ? personNames.get(document.getPersonId()) : merchant.getTradingName();
         return documentMapper.toDocumentResponse(document, ownerName,
                 actors.getUploadedBy().get(document.getId()), actors.getReviewedBy().get(document.getId()));
     }
 
     private MerchantProfileResponse.Check toCheck(KycCheck check, Organisation merchant, Map<Long, String> personNames,
-                                             Map<Long, KycDocument> documentsById, MerchantProfileActors actors) {
+            Map<Long, KycDocument> documentsById, MerchantProfileActors actors) {
         String subjectName = switch (check.subjectType()) {
             case ORGANISATION -> merchant.getTradingName();
             case PERSON -> personNames.get(check.subjectId());
