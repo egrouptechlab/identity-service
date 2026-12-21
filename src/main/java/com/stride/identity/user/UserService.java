@@ -48,6 +48,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,12 +62,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Slf4j
 public class UserService {
-    static final String DEFAULT_SORT = "updated_at:desc";
-    private static final Map<String, String> SORT_PROPERTIES = Map.of(
-            "username", "username",
-            "status", "status",
-            "created_at", "createdAt",
-            "updated_at", "updatedAt");
     /** Long enough to clear {@code PasswordChangeService}'s minimum with margin. */
     private static final int TEMPORARY_PASSWORD_LENGTH = 16;
     private static final String MERCHANT_ROLE_PREFIX = "MERCHANT_";
@@ -96,7 +91,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public PagedResponse<UserResponse> list(UserListFilter filter) {
         filter.validate();
-        Page<UserAccount> page = userAccountRepository.findAll(UserSpecifications.backOfficeUsersMatching(filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
+        Page<UserAccount> page = userAccountRepository.findAll(UserSpecifications.backOfficeUsersMatching(filter), filter.pageable(Sort.by("updatedAt").descending()));
         return PagedResponse.of(toResponses(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(),
                 StatusCount.toTotals(userAccountRepository.countByStatus(AccountCodes.BACK_OFFICE_USER_TYPE)));
     }

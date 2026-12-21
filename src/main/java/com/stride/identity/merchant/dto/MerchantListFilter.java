@@ -6,7 +6,7 @@ import lombok.Getter;
 import lombok.experimental.SuperBuilder;
 
 /**
- * The merchant list's and board's filters: the shared paging, sort, creation-date range and
+ * The merchant list's and board's filters: the shared paging, creation-date range and
  * prefix search (trading name or registration number), plus stage, KYB status, country,
  * organisation status and feature.
  */

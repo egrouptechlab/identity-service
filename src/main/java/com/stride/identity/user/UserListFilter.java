@@ -5,7 +5,7 @@ import lombok.Getter;
 import lombok.experimental.SuperBuilder;
 
 /**
- * The user directory's filters: the shared paging, sort, creation-date range and username prefix
+ * The user directory's filters: the shared paging, creation-date range and username prefix
  * search, plus account status.
  */
 @Getter

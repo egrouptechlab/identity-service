@@ -37,11 +37,10 @@ public class UserController {
     @PreAuthorize(Permissions.CAN_MANAGE_USERS)
     public ResponseEntity<ApiResponse<PagedResponse<UserResponse>>> list(
             @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "25") int pageSize,
-            @RequestParam(required = false) String sort,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @RequestParam(required = false) String search, @RequestParam(required = false) String status) {
-        return ApiResponses.ok(users.list(UserListFilter.builder().page(page).pageSize(pageSize).sort(sort)
+        return ApiResponses.ok(users.list(UserListFilter.builder().page(page).pageSize(pageSize)
                 .from(from).to(to).search(search).status(status).build()));
     }
 

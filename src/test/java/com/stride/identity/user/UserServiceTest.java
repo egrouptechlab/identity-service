@@ -49,6 +49,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -229,10 +230,16 @@ class UserServiceTest {
     }
 
     @Test
-    void listRefusesAnUnindexedSortBeforeQuerying() {
-        assertThatThrownBy(() -> users.list(UserListFilter.builder().sort("name:asc").build()))
-                .isInstanceOf(ValidationException.class);
-        verifyNoInteractions(accounts);
+    void listShowsTheLatestUpdatedUsersFirst() {
+        when(accounts.findAll(org.mockito.ArgumentMatchers.<Specification<UserAccount>>any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        users.list(UserListFilter.builder().build());
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(accounts).findAll(org.mockito.ArgumentMatchers.<Specification<UserAccount>>any(), pageable.capture());
+        assertThat(pageable.getValue().getSort())
+                .isEqualTo(Sort.by("updatedAt").descending().and(Sort.by(Sort.Direction.DESC, "id")));
     }
 
     private AuditEntry auditOf(AuditAction action) {

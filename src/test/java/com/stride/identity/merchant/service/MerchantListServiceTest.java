@@ -25,7 +25,6 @@ import com.stride.identity.merchant.repository.OrganisationDocumentCount;
 import com.stride.identity.platform.organisation.OrganisationProductRepository;
 import com.stride.identity.platform.organisation.OrganisationRepository;
 import com.stride.identity.shared.dto.PagedResponse;
-import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.platform.reference.Country;
 import com.stride.identity.platform.reference.Product;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,7 +46,6 @@ import java.util.List;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.lenient;
@@ -105,9 +103,8 @@ class MerchantListServiceTest {
         lenient().when(organisationRepository.count(ArgumentMatchers.<Specification<Organisation>>any())).thenReturn(0L);
     }
 
-    private static MerchantListFilter filter(String sortField, boolean descending) {
-        return MerchantListFilter.builder().page(1).pageSize(25)
-                .sort(sortField + (descending ? ":desc" : ":asc")).build();
+    private static MerchantListFilter firstPage() {
+        return MerchantListFilter.builder().page(1).pageSize(25).build();
     }
 
     private static Organisation organisation(long id) throws Exception {
@@ -154,7 +151,7 @@ class MerchantListServiceTest {
         when(kycDocumentRepository.countByOrganisationIdIn(List.of(1L))).thenReturn(List.of(documentCount(1L, 3)));
         when(kycDocumentRepository.countLinkedPersonDocumentsByOrganisationIdIn(List.of(1L))).thenReturn(List.of(documentCount(1L, 2)));
 
-        PagedResponse<MerchantRowResponse> result = service.list(filter("created_at", true));
+        PagedResponse<MerchantRowResponse> result = service.list(firstPage());
 
         assertThat(result.items()).hasSize(1);
         MerchantRowResponse row = result.items().get(0);
@@ -178,7 +175,7 @@ class MerchantListServiceTest {
         when(organisationProductRepository.findByOrganisationIdInAndDeletedFalse(List.of(2L))).thenReturn(List.of());
         when(kycDocumentRepository.countByOrganisationIdIn(List.of(2L))).thenReturn(List.of());
 
-        MerchantRowResponse row = service.list(filter("created_at", true)).items().get(0);
+        MerchantRowResponse row = service.list(firstPage()).items().get(0);
 
         assertThat(row.getKybStatus()).isEqualTo("PENDING");
         assertThat(row.getStage()).isEqualTo(Stage.CAPTURED.name());
@@ -191,7 +188,7 @@ class MerchantListServiceTest {
         when(organisationRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 25), 0));
 
-        PagedResponse<MerchantRowResponse> result = service.list(filter("created_at", true));
+        PagedResponse<MerchantRowResponse> result = service.list(firstPage());
 
         assertThat(result.items()).isEmpty();
         verify(organisationProductRepository, org.mockito.Mockito.never()).findByOrganisationIdInAndDeletedFalse(anyList());
@@ -205,7 +202,7 @@ class MerchantListServiceTest {
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 25), 0));
         when(organisationRepository.count(ArgumentMatchers.<Specification<Organisation>>any())).thenReturn(5L, 2L, 1L, 0L);
 
-        PagedResponse<MerchantRowResponse> result = service.list(filter("created_at", true));
+        PagedResponse<MerchantRowResponse> result = service.list(firstPage());
 
         assertThat(result.totals()).containsExactly(
                 org.assertj.core.api.Assertions.entry("CAPTURED", 5L),
@@ -221,7 +218,7 @@ class MerchantListServiceTest {
         when(organisationRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 25), 0));
 
-        service.list(filter("created_at", true));
+        service.list(firstPage());
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(organisationRepository).findAll(any(Specification.class), pageable.capture());
@@ -229,18 +226,17 @@ class MerchantListServiceTest {
     }
 
     @Test
-    @DisplayName("trading_name and created_at sort to their mapped columns; an unknown field is 422 VALIDATION")
-    void sortFieldIsValidatedAndMapped() {
+    @DisplayName("merchants are listed newest first, with id as the tie-breaker")
+    void listsNewestFirst() {
         when(organisationRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 25), 0));
 
-        service.list(filter("trading_name", false));
+        service.list(firstPage());
+
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(organisationRepository).findAll(any(Specification.class), pageable.capture());
         assertThat(pageable.getValue().getSort())
-                .isEqualTo(Sort.by("tradingName").ascending().and(Sort.by(Sort.Direction.DESC, "id")));
-
-        assertThatThrownBy(() -> service.list(filter("not_a_field", false))).isInstanceOf(ValidationException.class);
+                .isEqualTo(Sort.by("createdAt").descending().and(Sort.by(Sort.Direction.DESC, "id")));
     }
 
     @Test
@@ -310,7 +306,7 @@ class MerchantListServiceTest {
                 .thenReturn(java.util.Map.of(1L, created));
         when(accountDirectory.fullNames(List.of(7L))).thenReturn(java.util.Map.of(7L, "Ann Officer"));
 
-        MerchantRowResponse row = service.list(filter("created_at", true)).items().getFirst();
+        MerchantRowResponse row = service.list(firstPage()).items().getFirst();
 
         assertThat(row.getOrganisationType()).isEqualTo("LIMITED_COMPANY");
         assertThat(row.getEmail()).isEqualTo("ops@acme.example");
@@ -336,13 +332,6 @@ class MerchantListServiceTest {
         assertThat(json.split("\"email\"", -1)).hasSize(2);
         assertThat(json.split("\"createdBy\"", -1)).hasSize(2);
         assertThat(json).contains("\"taxNumber\":\"P051\"", "\"organisationType\":\"LIMITED_COMPANY\"");
-    }
-
-    @Test
-    @DisplayName("sorting is limited to indexed columns: legal_name is a 422 before any query")
-    void refusesUnindexedSorts() {
-        assertThatThrownBy(() -> service.list(filter("legal_name", false))).isInstanceOf(ValidationException.class);
-        verify(organisationRepository, org.mockito.Mockito.never()).findAll(any(Specification.class), any(Pageable.class));
     }
 
     private static OrganisationCount organisationCount(long organisationId, long total) {

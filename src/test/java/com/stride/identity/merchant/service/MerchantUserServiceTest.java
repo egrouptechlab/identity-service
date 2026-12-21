@@ -523,11 +523,15 @@ class MerchantUserServiceTest {
     }
 
     @Test
-    void listRefusesAnUnindexedSortBeforeQuerying() {
-        assertThatThrownBy(() -> service.list(12L, com.stride.identity.merchant.dto.MerchantUserListFilter.builder()
-                .sort("first_name:asc").build()))
-                .isInstanceOf(ValidationException.class);
-        verify(organisationUserRepository, never()).findAll(any(org.springframework.data.jpa.domain.Specification.class),
-                any(org.springframework.data.domain.Pageable.class));
+    void listShowsTheOldestUsersFirst() {
+        when(organisationUserRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class),
+                any(org.springframework.data.domain.Pageable.class))).thenReturn(org.springframework.data.domain.Page.empty());
+
+        service.list(12L, com.stride.identity.merchant.dto.MerchantUserListFilter.builder().build());
+
+        ArgumentCaptor<org.springframework.data.domain.Pageable> pageable = ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+        verify(organisationUserRepository).findAll(any(org.springframework.data.jpa.domain.Specification.class), pageable.capture());
+        assertThat(pageable.getValue().getSort()).isEqualTo(org.springframework.data.domain.Sort.by("createdAt").ascending()
+                .and(org.springframework.data.domain.Sort.by("id").descending()));
     }
 }

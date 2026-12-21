@@ -113,12 +113,11 @@ page:
 ```sql
 SELECT COUNT(*) FROM organisation o WHERE o.is_deleted = 0 /* + filters */;
 SELECT * FROM organisation o WHERE o.is_deleted = 0 /* + filters */
-ORDER BY :sortColumn :sortDirection LIMIT :pageSize OFFSET :offset;
+ORDER BY o.created_at DESC, o.id DESC LIMIT :pageSize OFFSET :offset;
 ```
 
-`:sortColumn` must be validated against the route's allow-listed sort fields before interpolation —
-**never build `ORDER BY` from an unvalidated client string**; bind it from an enum/switch, not raw
-concatenation.
+The order is fixed per route and ends in `id`, so pages stay stable — **never build `ORDER BY` from a
+client string**.
 
 ## Audit row (audited merchant write)
 

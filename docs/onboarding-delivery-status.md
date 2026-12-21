@@ -16,20 +16,21 @@ customer and communication contract is in `customer-registration.md`; runnable r
 
 ## List filters, audit log and list details
 
-Every list route takes the same base parameters: `page`, `pageSize` (1-100, default 25), `sort`
-(`field:asc` or `field:desc`), `from`/`to` (ISO-8601 instants on `created_at`) and `search`.
+Every list route takes the same base parameters: `page`, `pageSize` (1-100, default 25),
+`from`/`to` (ISO-8601 instants on `created_at`) and `search`. The order is fixed per list, with `id`
+descending as the tie-breaker; there is no `sort` parameter, and one that is sent is ignored.
 `search` is a prefix match (`term%`) on one or two indexed columns, never a contains match. Beyond
 that, a list filters only on ids and statuses that its indexes serve, and is filtered, sorted and
 paged in SQL. The SQL patch adds the indexes these filters need when no index already starts with
 the same columns.
 
-| List | Search prefix on | Extra filters | Sorts |
+| List | Search prefix on | Extra filters | Fixed order |
 | --- | --- | --- | --- |
-| `GET /audit-logs` | none | `user_account_id`, `api_client_id`, `organisation_id`, `action`, `entity_type`, `entity_id` | `created_at` (default desc), `action`, `id` |
-| `GET /merchants` | trading name, registration number | `stage`, `kyb_status`, `country_code`, `status`, `feature` | `created_at` (default desc), `trading_name`, `stage` |
-| `GET /users` | username | `status` | `updated_at` (default desc), `created_at`, `username`, `status` |
-| `GET /merchants/{id}/users` | username | `status` | `created_at` (default asc), `updated_at`, `status` |
-| `GET /merchants/{id}/api-clients` | name, client key | `status`, `environment` | `created_at` (default desc), `name`, `status` |
+| `GET /audit-logs` | none | `user_account_id`, `api_client_id`, `organisation_id`, `action`, `entity_type`, `entity_id` | newest `created_at` first |
+| `GET /merchants` | trading name, registration number | `stage`, `kyb_status`, `country_code`, `status`, `feature` | newest `created_at` first |
+| `GET /users` | username | `status` | newest `updated_at` first |
+| `GET /merchants/{id}/users` | username | `status` | oldest `created_at` first |
+| `GET /merchants/{id}/api-clients` | name, client key | `status`, `environment` | newest `created_at` first |
 
 Every paged response carries `items`, `page`, `pageSize`, `totalItems`, `totalPages` and `totals`.
 Totals count by status over the whole list, not the filtered set (stage for merchants). The user
@@ -49,8 +50,8 @@ Rows carry the details their tables show:
 - **Merchant users:** `username`, `accountStatusDescription` and the `permissions` their roles grant.
 - **Staff:** `locked`, `passwordChangeRequired`, the `permissions` their roles grant and `createdBy`.
 
-The portal's staff screen still sends `role_code` and sorts by `name`; neither is offered now
-(`name:asc` is a 422), so the screen should sort by `username` and drop the role filter.
+The portal's staff screen still sends `role_code` and `sort`; neither is offered now, so the screen
+should drop the role filter and its sort control.
 
 ## Integration decisions and gaps
 

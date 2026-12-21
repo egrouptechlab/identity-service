@@ -31,7 +31,6 @@ public class AuditLogController {
     public ResponseEntity<ApiResponse<PagedResponse<AuditLogResponse>>> list(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "25") int pageSize,
-            @RequestParam(required = false) String sort,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @RequestParam(name = "user_account_id", required = false) Long userAccountId,
@@ -41,7 +40,7 @@ public class AuditLogController {
             @RequestParam(name = "entity_type", required = false) String entityType,
             @RequestParam(name = "entity_id", required = false) Long entityId) {
         return ApiResponses.ok(auditLogs.list(AuditLogFilter.builder()
-                .page(page).pageSize(pageSize).sort(sort).from(from).to(to)
+                .page(page).pageSize(pageSize).from(from).to(to)
                 .userAccountId(userAccountId).apiClientId(apiClientId).organisationId(organisationId)
                 .action(action).entityType(entityType).entityId(entityId).build()));
     }

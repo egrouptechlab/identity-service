@@ -132,6 +132,9 @@ class MerchantApiClientServiceTest {
         assertThat(result.getItems()).singleElement().satisfies(client -> assertThat(client.getEnvironment()).isEqualTo("LIVE"));
         assertThat(result.getTotalItems()).isEqualTo(1);
         assertThat(result.getTotals()).containsEntry("ACTIVE", 2L).containsEntry("REVOKED", 1L);
+        var pageable = org.mockito.ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+        verify(clients).findAll(org.mockito.ArgumentMatchers.<org.springframework.data.jpa.domain.Specification<ApiClient>>any(), pageable.capture());
+        assertThat(pageable.getValue().getSort()).isEqualTo(org.springframework.data.domain.Sort.by("createdAt", "id").descending());
         verify(clients, never()).findByOrganisationIdAndDeletedFalseOrderByCreatedAtDesc(12L);
         verify(assignments).findActiveByApiClientIdInAndOrganisationId(org.mockito.ArgumentMatchers.anyCollection(), org.mockito.ArgumentMatchers.eq(12L));
         verify(assignments, never()).findActiveByApiClientIdAndOrganisationId(

@@ -61,6 +61,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -77,11 +78,6 @@ public class MerchantUserService {
     private static final String USER_NOT_FOUND = "User not found.";
     private static final String PERSON_NOT_FOUND = "Person not found.";
     private static final String STALE_USER = "This user changed since you loaded it. Refresh and try again.";
-    static final String DEFAULT_SORT = "created_at:asc";
-    private static final Map<String, String> SORT_PROPERTIES = Map.of(
-            "created_at", "createdAt",
-            "updated_at", "updatedAt",
-            "status", "status");
     /** Long enough to clear {@code PasswordChangeService}'s minimum with margin. */
     private static final int INITIAL_PASSWORD_LENGTH = 16;
 
@@ -117,7 +113,7 @@ public class MerchantUserService {
         merchantLookup.require(merchantId);
         filter.validate();
         Page<OrganisationUser> page = organisationUserRepository.findAll(
-                MerchantUserSpecifications.forMerchant(merchantId, filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
+                MerchantUserSpecifications.forMerchant(merchantId, filter), filter.pageable(Sort.by("createdAt").ascending()));
         return MerchantUserListResponse.builder()
                 .items(toResponses(merchantId, page.getContent()))
                 .page(filter.getPage())

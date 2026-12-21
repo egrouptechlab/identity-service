@@ -63,7 +63,7 @@ a reproducible failure scenario drops to INFORMATIONAL.
   silently.
 - A query missing `is_deleted = 0` (or the ORM filter is missing it) so a soft-deleted row leaks
   into a response.
-- `ORDER BY`/`sort` built from an unvalidated client string instead of an allow-listed field.
+- `ORDER BY`/`sort` built from a client string; each list's order is fixed in its service.
 
 ### Transactions and concurrency
 

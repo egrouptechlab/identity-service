@@ -5,7 +5,7 @@ import lombok.Getter;
 import lombok.experimental.SuperBuilder;
 
 /**
- * A merchant's user list filters: the shared paging, sort, creation-date range and username prefix
+ * A merchant's user list filters: the shared paging, creation-date range and username prefix
  * search, plus membership status.
  */
 @Getter

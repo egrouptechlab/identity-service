@@ -53,17 +53,6 @@ import static java.util.stream.Collectors.toMap;
 @RequiredArgsConstructor
 public class MerchantListService {
 
-    /** Sort fields a client may ask for, mapped to the entity property they sort on. */
-    public static final String SORT_TRADING_NAME = "trading_name";
-    public static final String SORT_CREATED_AT = "created_at";
-    public static final String DEFAULT_SORT = SORT_CREATED_AT + ":desc";
-    /** Stage isn't a column; sorting by it falls back to creation date until ONB-07/08 exist. */
-    public static final String SORT_STAGE = "stage";
-    private static final Map<String, String> SORT_PROPERTIES = Map.of(
-            SORT_TRADING_NAME, "tradingName",
-            SORT_CREATED_AT, "createdAt",
-            SORT_STAGE, "createdAt");
-
     /** How many of the newest merchants each board column shows. */
     static final int BOARD_COLUMN_SIZE = 20;
 
@@ -83,7 +72,7 @@ public class MerchantListService {
                 ? filters
                 : filters.and(merchantsInStage(Stage.fromQueryValue(filter.getStage())));
 
-        Pageable pageable = filter.pageable(SORT_PROPERTIES, DEFAULT_SORT);
+        Pageable pageable = filter.pageable(Sort.by("createdAt").descending());
         Page<Organisation> page = organisationRepository.findAll(filtersAndStage, pageable);
         return PagedResponse.of(toRows(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(),
                 totalsByStage(filters));
@@ -93,7 +82,7 @@ public class MerchantListService {
     public MerchantBoardResponse board(String search, String countryCode) {
         Specification<Organisation> filters = merchantsMatching(MerchantListFilter.forBoard(search, countryCode));
         Map<String, Long> totals = totalsByStage(filters);
-        Pageable newestFirst = PageRequest.of(0, BOARD_COLUMN_SIZE, Sort.by(SORT_PROPERTIES.get(SORT_CREATED_AT)).descending());
+        Pageable newestFirst = PageRequest.of(0, BOARD_COLUMN_SIZE, Sort.by("createdAt").descending());
         List<MerchantBoardResponse.StageColumn> columns = java.util.Arrays.stream(Stage.values())
                 .map(stage -> new MerchantBoardResponse.StageColumn(stage.name(), totals.get(stage.name()),
                         toRows(organisationRepository.findAll(filters.and(merchantsInStage(stage)), newestFirst).getContent())))

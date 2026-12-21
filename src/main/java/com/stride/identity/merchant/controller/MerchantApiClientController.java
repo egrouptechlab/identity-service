@@ -43,14 +43,13 @@ public class MerchantApiClientController {
             @PathVariable long merchantId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "25") int pageSize,
-            @RequestParam(required = false) String sort,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String environment) {
         return ApiResponses.ok(apiClientService.list(merchantId, ApiClientListFilter.builder()
-                .page(page).pageSize(pageSize).sort(sort).from(from).to(to).search(search)
+                .page(page).pageSize(pageSize).from(from).to(to).search(search)
                 .status(status).environment(environment).build()));
     }
 

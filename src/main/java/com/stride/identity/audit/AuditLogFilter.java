@@ -5,7 +5,7 @@ import lombok.Getter;
 import lombok.experimental.SuperBuilder;
 
 /**
- * The audit log's filters: the shared paging, sort and date range, plus the actor, merchant and
+ * The audit log's filters: the shared paging and date range, plus the actor, merchant and
  * entity ids and the action, each served by an {@code audit_log} index. The log has no text search.
  */
 @Getter

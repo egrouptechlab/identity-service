@@ -5,7 +5,7 @@ import lombok.Getter;
 import lombok.experimental.SuperBuilder;
 
 /**
- * A merchant's API client list filters: the shared paging, sort, creation-date range and prefix
+ * A merchant's API client list filters: the shared paging, creation-date range and prefix
  * search (name or client key), plus status and environment.
  */
 @Getter

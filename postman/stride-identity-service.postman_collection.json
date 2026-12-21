@@ -587,7 +587,7 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/merchants?page=1&pageSize=25&sort=&from=&to=&search=&stage=&kyb_status=&country_code=&status=&feature=",
+              "raw": "{{base_url}}/merchants?page=1&pageSize=25&from=&to=&search=&stage=&kyb_status=&country_code=&status=&feature=",
               "host": [
                 "{{base_url}}"
               ],
@@ -602,12 +602,6 @@
                 {
                   "key": "pageSize",
                   "value": "25"
-                },
-                {
-                  "key": "sort",
-                  "value": "",
-                  "disabled": true,
-                  "description": "field:asc or field:desc"
                 },
                 {
                   "key": "from",
@@ -1092,7 +1086,7 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/merchants/{{merchant_id}}/users?page=1&pageSize=25&sort=&from=&to=&search=&status=",
+              "raw": "{{base_url}}/merchants/{{merchant_id}}/users?page=1&pageSize=25&from=&to=&search=&status=",
               "host": [
                 "{{base_url}}"
               ],
@@ -1109,12 +1103,6 @@
                 {
                   "key": "pageSize",
                   "value": "25"
-                },
-                {
-                  "key": "sort",
-                  "value": "",
-                  "disabled": true,
-                  "description": "field:asc or field:desc"
                 },
                 {
                   "key": "from",
@@ -1382,7 +1370,7 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/merchants/{{merchant_id}}/api-clients?page=1&pageSize=25&sort=&from=&to=&search=&status=&environment=",
+              "raw": "{{base_url}}/merchants/{{merchant_id}}/api-clients?page=1&pageSize=25&from=&to=&search=&status=&environment=",
               "host": [
                 "{{base_url}}"
               ],
@@ -1399,12 +1387,6 @@
                 {
                   "key": "pageSize",
                   "value": "25"
-                },
-                {
-                  "key": "sort",
-                  "value": "",
-                  "disabled": true,
-                  "description": "field:asc or field:desc"
                 },
                 {
                   "key": "from",
@@ -1657,7 +1639,7 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/users?page=1&pageSize=25&sort=&from=&to=&search=&status=",
+              "raw": "{{base_url}}/users?page=1&pageSize=25&from=&to=&search=&status=",
               "host": [
                 "{{base_url}}"
               ],
@@ -1672,12 +1654,6 @@
                 {
                   "key": "pageSize",
                   "value": "25"
-                },
-                {
-                  "key": "sort",
-                  "value": "",
-                  "disabled": true,
-                  "description": "field:asc or field:desc"
                 },
                 {
                   "key": "from",
@@ -2037,7 +2013,7 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{base_url}}/audit-logs?page=1&pageSize=25&sort=&from=&to=&user_account_id=&api_client_id=&organisation_id=&action=&entity_type=&entity_id=",
+              "raw": "{{base_url}}/audit-logs?page=1&pageSize=25&from=&to=&user_account_id=&api_client_id=&organisation_id=&action=&entity_type=&entity_id=",
               "host": [
                 "{{base_url}}"
               ],
@@ -2052,12 +2028,6 @@
                 {
                   "key": "pageSize",
                   "value": "25"
-                },
-                {
-                  "key": "sort",
-                  "value": "",
-                  "disabled": true,
-                  "description": "field:asc or field:desc"
                 },
                 {
                   "key": "from",

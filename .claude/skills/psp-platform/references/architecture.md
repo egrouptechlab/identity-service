@@ -73,7 +73,8 @@ fields are classes, not records: responses and values are `@Value @Builder` (or 
 @Builder`), request bodies add `@Jacksonized` so Jackson binds through the builder and the strict
 settings (unknown field, scalar coercion) still apply. Validation annotations go on the fields.
 List filters extend `shared/dto/ListFilter` (`@SuperBuilder`) and add only the id and status
-filters an index serves; `search` is a prefix match and sorts are limited to indexed columns.
+filters an index serves; `search` is a prefix match, and each list has one fixed order on an
+indexed column.
 
 **Audit is AOP, not a hand-written insert.** A service method that changes rows is annotated
 `@Auditable`; it records one `audit_log` row through `AuditWriter` inside the same transaction

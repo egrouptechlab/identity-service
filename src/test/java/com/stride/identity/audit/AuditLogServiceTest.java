@@ -136,26 +136,22 @@ class AuditLogServiceTest {
     }
 
     @Test
-    @DisplayName("newest first by default, with id as the tie-breaker; action:asc sorts by action")
-    void sortsByTheRequestedField() {
+    @DisplayName("newest first, with id as the tie-breaker")
+    void listsNewestFirst() {
         when(auditLogs.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 25), 0));
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
 
         service.list(query().build());
-        service.list(query().sort("action:asc").build());
 
-        verify(auditLogs, org.mockito.Mockito.times(2)).findAll(any(Specification.class), pageable.capture());
-        assertThat(pageable.getAllValues().get(0).getSort())
+        verify(auditLogs).findAll(any(Specification.class), pageable.capture());
+        assertThat(pageable.getValue().getSort())
                 .isEqualTo(Sort.by("createdAt").descending().and(Sort.by(Sort.Direction.DESC, "id")));
-        assertThat(pageable.getAllValues().get(1).getSort().getOrderFor("action").isAscending()).isTrue();
     }
 
     @Test
-    @DisplayName("an unknown sort, a page size over 100 or a start after the end is a 422 before any query")
+    @DisplayName("a page size over 100 or a start after the end is a 422 before any query")
     void rejectsBadQueries() {
-        assertThatThrownBy(() -> service.list(query().sort("user_agent:asc").build()))
-                .isInstanceOf(ValidationException.class);
         assertThatThrownBy(() -> service.list(query().pageSize(101).build()))
                 .isInstanceOf(ValidationException.class);
         assertThatThrownBy(() -> service.list(query().from(Instant.parse("2026-12-12T00:00:00Z"))

@@ -2,7 +2,6 @@ package com.stride.identity.shared.dto;
 
 import com.stride.identity.shared.exception.ValidationException;
 import java.time.Instant;
-import java.util.Map;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.experimental.SuperBuilder;
@@ -11,7 +10,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
 /**
- * Paging, sort, creation-date range and search shared by every list route. A list adds only the
+ * Paging, creation-date range and search shared by every list route. A list adds only the
  * filters its indexes serve (ids and statuses) in a subclass.
  *
  * <p>{@code search} is a prefix match ({@code term%}) on one or two indexed columns per list, never
@@ -32,8 +31,6 @@ public class ListFilter {
     private final int page = 1;
     @Builder.Default
     private final int pageSize = DEFAULT_PAGE_SIZE;
-    /** {@code field:asc} or {@code field:desc}; {@code null} means the list's default. */
-    private final String sort;
     /** Created at or after this instant. */
     private final Instant from;
     /** Created before this instant. */
@@ -69,24 +66,10 @@ public class ListFilter {
     }
 
     /**
-     * This page, sorted by {@code sort} (or {@code defaultSort}) and then by id, newest first, so
-     * rows with equal sort values keep a stable order across pages.
-     *
-     * @param sortProperties API sort field -> entity property; any other field is a 422
+     * This page in the list's fixed order and then by id, newest first, so rows with equal sort
+     * values keep a stable order across pages.
      */
-    public Pageable pageable(Map<String, String> sortProperties, String defaultSort) {
-        String requested = sort == null || sort.isBlank() ? defaultSort : sort.trim();
-        String[] fieldAndDirection = requested.split(":", -1);
-        String property = fieldAndDirection.length == 2 ? sortProperties.get(fieldAndDirection[0]) : null;
-        String direction = fieldAndDirection.length == 2 ? fieldAndDirection[1] : "";
-        if (property == null || !("asc".equals(direction) || "desc".equals(direction))) {
-            throw ValidationException.field("sort", "Use one of " + String.join(", ", sortProperties.keySet().stream().sorted().toList())
-                    + ", followed by :asc or :desc.");
-        }
-        Sort order = "asc".equals(direction) ? Sort.by(property).ascending() : Sort.by(property).descending();
-        if (!"id".equals(property)) {
-            order = order.and(Sort.by(Sort.Direction.DESC, "id"));
-        }
-        return PageRequest.of(page - 1, pageSize, order);
+    public Pageable pageable(Sort order) {
+        return PageRequest.of(page - 1, pageSize, order.and(Sort.by(Sort.Direction.DESC, "id")));
     }
 }

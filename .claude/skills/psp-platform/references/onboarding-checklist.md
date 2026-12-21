@@ -10,7 +10,7 @@ requirement. Collection and Payout setup belong to their own services.
 - [ ] No `Idempotency-Key` and no `updated_at` in requests (decided 2026-11-24); a client that still sends `updated_at` gets 422 `UNKNOWN_FIELD`
 - [ ] Money fields are decimal strings of whole units in and out; `"12,500"`, `"12500.50"`, `"1e3"` → 422
 - [ ] Response never carries `*_hash`, `*_enc`, a secret, or a raw phone/account number
-- [ ] List `sort` only accepts the route's named fields; anything else → 422
+- [ ] Lists have one fixed order ending in `id`; there is no `sort` parameter
 - [ ] `totals` in a paged list is a separate query over the whole filtered set, never summed from one page
 - [ ] `from`/`to` are UTC instants, `from` inclusive, `to` exclusive
 - [ ] An audited merchant write inserts an `audit_log` row in the same transaction; a failed call writes none

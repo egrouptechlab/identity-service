@@ -6,6 +6,7 @@ import com.stride.identity.merchant.dto.ApiClientListFilter;
 import com.stride.identity.merchant.repository.ApiClientSpecifications;
 import com.stride.identity.shared.dto.StatusCount;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 import com.stride.identity.merchant.model.MerchantFeature;
 
 import com.stride.identity.merchant.dto.ApiClientCreateRequest;
@@ -69,12 +70,6 @@ public class MerchantApiClientService {
     private static final int CLIENT_KEY_SUFFIX_BYTES = 8;
     private static final String CLIENT_NOT_FOUND = "API client not found.";
 
-    static final String DEFAULT_SORT = "created_at:desc";
-    private static final Map<String, String> SORT_PROPERTIES = Map.of(
-            "created_at", "createdAt",
-            "name", "name",
-            "status", "status");
-
     private final ApiClientRepository apiClientRepository;
     private final RoleRepository roleRepository;
     private final RoleAssignmentRepository roleAssignmentRepository;
@@ -97,7 +92,7 @@ public class MerchantApiClientService {
         merchantLookup.require(merchantId);
         filter.validate();
         Page<ApiClient> page = apiClientRepository.findAll(ApiClientSpecifications.forMerchant(merchantId, filter),
-                filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
+                filter.pageable(Sort.by("createdAt").descending()));
         return ApiClientListResponse.builder()
                 .items(toResponses(merchantId, page.getContent()))
                 .page(filter.getPage())

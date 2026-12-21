@@ -27,6 +27,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,12 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class AuditLogService {
 
-    static final String DEFAULT_SORT = "created_at:desc";
     static final ZoneId NAIROBI = ZoneId.of("Africa/Nairobi");
-    private static final Map<String, String> SORT_PROPERTIES = Map.of(
-            "created_at", "createdAt",
-            "action", "action",
-            "id", "id");
 
     /** Totals over the last seven days for the screen's attention cards, keyed as the response sends them. */
     static final Map<String, List<String>> GROUPS = Map.of(
@@ -71,7 +67,7 @@ public class AuditLogService {
 
     public PagedResponse<AuditLogResponse> list(AuditLogFilter filter) {
         filter.validate();
-        Page<AuditLog> page = auditLogRepository.findAll(auditLogsMatching(filter), filter.pageable(SORT_PROPERTIES, DEFAULT_SORT));
+        Page<AuditLog> page = auditLogRepository.findAll(auditLogsMatching(filter), filter.pageable(Sort.by("createdAt").descending()));
         return PagedResponse.of(toResponses(page.getContent()), filter.getPage(), filter.getPageSize(), page.getTotalElements(), totals());
     }
 

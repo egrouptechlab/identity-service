@@ -59,7 +59,6 @@ public class MerchantController {
     public ResponseEntity<ApiResponse<PagedResponse<MerchantRowResponse>>> list(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = DEFAULT_PAGE_SIZE) int pageSize,
-            @RequestParam(required = false) String sort,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @RequestParam(required = false) String search,
@@ -69,7 +68,7 @@ public class MerchantController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) MerchantFeature feature) {
         return ApiResponses.ok(listService.list(MerchantListFilter.builder()
-                .page(page).pageSize(pageSize).sort(sort).from(from).to(to).search(search)
+                .page(page).pageSize(pageSize).from(from).to(to).search(search)
                 .stage(stage).kybStatus(kybStatus).countryCode(countryCode).status(status).feature(feature)
                 .build()));
     }
