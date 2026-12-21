@@ -51,8 +51,8 @@ a reproducible failure scenario drops to INFORMATIONAL.
 - Two writes that can clash on one row without a JPA `@Version` check inside a transaction, or
   an explicit row lock where the versioned pattern should be used.
 - A required reason field accepted blank or unvalidated after trimming.
-- A hand-rolled `audit_log` insert instead of the `@Auditable`/`AuditAspect` pattern (or its
-  confirmed replacement), especially one written in a separate transaction from the business write.
+- A write with no `AuditWriter.record` call, an `AuditLog` row saved directly, or an audit call outside
+  the business write's `@Transactional` method.
 
 ### Schema and contract fidelity
 

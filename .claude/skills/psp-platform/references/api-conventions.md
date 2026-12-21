@@ -87,10 +87,9 @@ KYC and product grants remain separate work.
 
 Audited merchant writes insert an `audit_log` row in the **same transaction**, with an action from
 `AuditAction` (`references/onboarding-checklist.md` records historical merchant rules),
-`old_values`/`new_values` as JSON. Implement this as the `@Auditable` AOP aspect the build already
-depends on (`AuditAspect`, per `build.gradle.kts`'s AOP starter) — a controller or service method
-should never hand-roll an `audit_log` insert next to its business write; that's how a failure path
-ends up writing an audit row for nothing.
+`old_values`/`new_values` as JSON. Call `AuditWriter.record` from the `@Transactional` service method
+that makes the change, so a failure rolls both back. Never save an `AuditLog` row directly or audit
+from a controller, and never put a secret, hash or password in the old or new values.
 
 ## What the portal (frontend) assumes, so this service must guarantee
 

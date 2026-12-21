@@ -10,7 +10,7 @@ rule: `psp-platform/references/architecture.md`.
 |---|---|---|
 | Response envelope and errors | `shared/dto/ApiResponse`, `shared/exception/*`, `GlobalExceptionHandler` | `{ resultCode, success, message, data, errorCode?, errors? }`; strict JSON; unknown route 404, wrong method 405, wrong content type 415, all as envelopes |
 | Envelope outside controllers | `shared/web/ApiExceptionWriter` | 401/403/503 written by the security chain and `HeaderAuthFilter` |
-| Audit | `platform/audit` | `@Auditable` service methods; `AuditWriter` writes one `audit_log` row in the caller's transaction |
+| Audit | `platform/audit` | `@Transactional` service methods call `AuditWriter.record`, which writes one `audit_log` row in the caller's transaction |
 | Authentication | `auth` + `platform/security` | Opaque bearer tokens in Redis, refresh-token rotation, lockout, `/identity/auth/*`, signed grants for Collection/Payout |
 | Authorization | `platform/accesscontrol` | `role_assignment -> role -> role_permission -> permission`; merchant roles count only on that merchant's routes |
 | Redis | `shared/redis/RedisUtil`, `RedisKeys` | Every key name in one place; token values are always hashed |

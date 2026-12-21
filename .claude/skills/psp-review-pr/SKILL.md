@@ -71,7 +71,7 @@ From the spec:
 
 | Finding | Action |
 |---|---|
-| Mechanical, local, behaviour-preserving (a missing `@PreAuthorize`, an unmasked field in a DTO, a hand-rolled audit insert instead of `@Auditable`, a missing test for a stated rule) | Fix it, test first where behaviour is involved |
+| Mechanical, local, behaviour-preserving (a missing `@PreAuthorize`, an unmasked field in a DTO, an `AuditLog` row saved directly instead of through `AuditWriter`, a missing test for a stated rule) | Fix it, test first where behaviour is involved |
 | Changes behaviour, the spec's contract, a schema migration, or shared infrastructure | Ask, one question per finding, with your recommendation |
 | User declines a CRITICAL fix | Record under Deferred → result `ISSUES DEFERRED` |
 | User declines an INFORMATIONAL fix | Record under Skipped |

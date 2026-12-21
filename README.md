@@ -48,7 +48,7 @@ the KYB maker/checker decision, audit logging, and more, each with a diagram —
 
 ## Tech stack
 
-- Java 25, Spring Boot 3.5 (Web, Security, Validation, Data JPA, Data Redis, AMQP, AOP, Actuator)
+- Java 25, Spring Boot 3.5 (Web, Security, Validation, Data JPA, Data Redis, AMQP, Actuator)
 - SQL Server (`identity`), Redis, RabbitMQ
 - Spring Cloud Config Client (dev/prod settings), Micrometer + Prometheus (metrics)
 - Gradle (Kotlin DSL) with the wrapper, Lombok

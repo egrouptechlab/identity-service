@@ -77,9 +77,9 @@ and permission checks. This service **is** the one thing in the whole platform t
 6. **Never invent a value the schema or another service owns.** A status, a fee, a limit or a route
    this service doesn't compute is read from where it's computed — never calculated here as a
    convenience.
-7. **Audited merchant writes record an audit row in the same transaction with an exact action name.** Use the
-   `@Auditable`/`AuditAspect` pattern already in the codebase (`references/architecture.md`) rather
-   than a hand-rolled insert beside the write; a failed call writes nothing.
+7. **Audited merchant writes record an audit row in the same transaction with an exact action name.** Call
+   `AuditWriter.record` inside the write's `@Transactional` method (`references/architecture.md`);
+   never save an `AuditLog` row directly. A failed call writes nothing.
 8. **A schema gap is a migration to propose, never a column to repurpose.** `references/schema.md`
    lists what's missing (`role_assignment.organisation_id`, three `api_client` columns); raise and
    write the Flyway script, don't work around the gap.

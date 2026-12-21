@@ -37,9 +37,8 @@ self-attach. CI: `./gradlew --no-daemon test`.
   the check in a custom validator).
 - Masking: a response DTO never serialises `*_hash`, `*_enc`, or a client secret outside the
   one-time creation/rotation response.
-- Audit: the service call results in exactly one `audit_log` row (or, if `@Auditable`/`AuditAspect`
-  is reused, that the annotation and its `payloadIndex` point at the right argument) and a failed
-  call writes none.
+- Audit: the service call results in exactly one `AuditWriter.record` call with the right action, ids and
+  old/new values, and a refused call makes none.
 
 ## What these tests cannot prove
 

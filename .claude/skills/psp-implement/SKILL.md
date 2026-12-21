@@ -82,7 +82,7 @@ In this order, running the relevant tests after each:
 2. **Entity/DTO:** JPA entity matching `identity.sql` exactly (column names, nullability); request
    and response DTOs matching the spec's JSON example exactly (field names, types, optionality).
 3. **Repository:** Spring Data JPA, excluding `is_deleted = 1` at the query, never after.
-4. **Service:** the rule logic and `@Auditable` where it writes. No idempotency key or client-supplied version (`psp-platform` rule 5); use
+4. **Service:** the rule logic, in a `@Transactional` method that calls `AuditWriter.record` where it writes. No idempotency key or client-supplied version (`psp-platform` rule 5); use
    `@Version` on rows with competing writes.
 5. **Controller:** `@PreAuthorize` with the exact permission code, `@Valid` on the request DTO,
    mapping to the response DTO.
@@ -117,7 +117,7 @@ unrelated → show it and ask.
 Then read your own diff (`git diff origin/development...HEAD`) once for: a route without its
 permission check, a money field held as `double`/`float`, a computed value another service owns, an
 unmasked field in a response DTO, an idempotency key or `updated_at` check added back, a
-hand-rolled audit insert instead of `@Auditable`, a dependency `ArchitectureTest` forbids, dead code.
+write that skips `AuditWriter.record`, a dependency `ArchitectureTest` forbids, dead code.
 
 ## Step 8: Commit, push, draft PR
 
@@ -152,7 +152,7 @@ schema migration beyond what the issue names; anything the brief lists under *Ra
 
 | Thought | Reality |
 |---|---|
-| "I'll add the audit insert myself here" | Use `@Auditable`/`AuditAspect`; a hand-rolled insert in the wrong transaction writes the row for a failed call |
+| "I'll save the `AuditLog` row myself here" | Call `AuditWriter.record` in the write's `@Transactional` method; a row in another transaction survives a failed call |
 | "`double amount` is fine, it's just a sum" | Money is `BigDecimal`/decimal string end to end; a `double` loses cents silently |
 | "I'll compute the fee here for now" | The collection/payout service computes it; this service shows what it returns |
 | "The column doesn't exist, I'll store it in `status_description`" | That's a migration to propose, not a column to repurpose |

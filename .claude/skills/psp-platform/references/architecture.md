@@ -2,8 +2,7 @@
 
 Spring Boot 3.5, Java 25 (`build.gradle.kts`): JPA/Hibernate (`ddl-auto: none` — Hibernate never
 touches the schema), Redis (opaque sessions; short-lived signed peer grants are JWTs), RabbitMQ,
-Spring Security, AOP
-(for `@Auditable`), Actuator + Micrometer/Prometheus. Lombok 1.18.46 (pinned above Boot's managed
+Spring Security, Actuator + Micrometer/Prometheus. Lombok 1.18.46 (pinned above Boot's managed
 version for JDK 25). One runnable jar (`bootJar`, main class `com.stride.identity.StrideIdentityApplication`);
 `docker/Dockerfile` copies it as `app.jar`. Every class lives under `com.stride.identity`.
 
@@ -76,7 +75,7 @@ filters. `platform` packages stay flat.
 - Technical, with no business meaning → `shared`.
 
 **Naming:** one class per file. A body the app sends in ends in `Request`, what it gets back ends
-in `Response`; internal value records (e.g. `KybRecords`, `AuditActor`) have neither suffix and live
+in `Response`; internal value records (e.g. `KybRecords`, `MerchantUserRecord`) have neither suffix and live
 in `model` or `service`. A mapper is `<Record>Mapper` with `toNew<Entity>(...)` (request → entity)
 and `to<Thing>Response(...)` (entity → response) methods, and no repository calls or rules.
 
@@ -88,9 +87,11 @@ List filters extend `shared/dto/ListFilter` (`@SuperBuilder`) and add only the i
 filters an index serves; `search` is a prefix match, and each list has one fixed order on an
 indexed column.
 
-**Audit is AOP, not a hand-written insert.** A service method that changes rows is annotated
-`@Auditable`; it records one `audit_log` row through `AuditWriter` inside the same transaction
-(`AuditEntry.performedBy(actor).action(...).aboutMerchant(id)...`).
+**Audit goes through `AuditWriter`.** A `@Transactional` service method that changes rows calls
+`AuditWriter.record(AuditEntry.performedBy(actor).action(...).aboutMerchant(id)...build())` after the
+change. The row joins that transaction, so it commits or rolls back with the change, and a failed
+audit write fails the whole call. Without `@Transactional` on the service method, the row gets its
+own transaction and can outlive a failed change. Never save an `AuditLog` row directly.
 
 ## Auth: this service is the platform's Central Authentication (decided 2026-11-18)
 
@@ -113,7 +114,7 @@ says in places. See `references/api-conventions.md` → Secrets and passwords.
 
 1. `@RestController` method → `@PreAuthorize` (permission code from `references/api-conventions.md`)
    → `@Valid` request DTO (Jakarta Validation; a failure becomes 422 `VALIDATION` via the shared
-   `@RestControllerAdvice`) → service method (`@Auditable` where it writes) → repository
+   `@RestControllerAdvice`) → service method (`@Transactional`, with `AuditWriter.record`, where it writes) → repository
    (Spring Data JPA) → response DTO, mapped to the spec's exact JSON shape.
 2. No idempotency keys or client-supplied versions; concurrent writes to versioned entities use
    JPA `@Version` within `@Transactional` service methods — see `references/api-conventions.md`.
