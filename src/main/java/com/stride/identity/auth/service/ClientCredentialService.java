@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -65,14 +66,15 @@ public class ClientCredentialService {
         String subject = lockout.subjectForIdentifier("client:" + request.getClientKey());
         lockout.requireNotLocked(subject);
 
+        String secret = request.getClientSecret();
         // Always compared, even for an unknown client, so the response time doesn't reveal which client keys exist.
         String currentHash = registeredClient.map(ApiClient::getClientSecretHash).orElse(TimingSafeHash.NO_MATCH);
-        boolean secretMatches = passwordEncoder.matches(request.getClientSecret(), currentHash)
-                || registeredClient
-                .filter(candidate -> matchesPreviousSecret(candidate, request.getClientSecret()))
-                .isPresent();
+        boolean matchesCurrent = passwordEncoder.matches(secret, currentHash);
+        boolean matchesPrevious = registeredClient.map(candidate -> matchesPreviousSecret(candidate, secret)).orElse(false);
+
         ApiClient client = registeredClient
-                .filter(candidate -> secretMatches && isActive(candidate) && hasActiveRole(candidate))
+                .filter(candidate -> matchesCurrent || matchesPrevious)
+                .filter(candidate -> isActive(candidate) && hasActiveRole(candidate))
                 .orElseThrow(() -> lockout.recordFailure(subject));
 
         lockout.clearFailures(subject);
@@ -93,7 +95,7 @@ public class ClientCredentialService {
         if (grants.isEmpty()) {
             throw new UnauthorizedException(UserMessages.SESSION_ENDED);
         }
-        return new IntrospectionSnapshot(grants.stream().map(RoleGrant::getRole).collect(java.util.stream.Collectors.toUnmodifiableSet()),
+        return new IntrospectionSnapshot(grants.stream().map(RoleGrant::getRole).collect(Collectors.toUnmodifiableSet()),
                 new UserGrants(client.getOrganisationId(), grants));
     }
 
@@ -133,7 +135,8 @@ public class ClientCredentialService {
     }
 
     private static boolean hasActiveProduct(List<OrganisationProduct> merchantProducts, Set<String> productCodes) {
-        return merchantProducts.stream().anyMatch(product -> productCodes.contains(product.getProduct().getCode())
+        return merchantProducts.stream()
+                .anyMatch(product -> productCodes.contains(product.getProduct().getCode())
                 && StatusCodes.ACTIVE.equals(product.getStatus()));
     }
 
