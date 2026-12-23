@@ -67,7 +67,10 @@ public class MerchantSyncService {
                 .aboutMerchant(merchantId)
                 .newValues(Map.of("identityStatus", request.getIdentityStatus()))
                 .build());
-        return new MerchantSyncResult(merchantId, dispatch(request));
+        Map<String, String> results = dispatch(request);
+        log.info("[MerchantSync][Resync] merchant resynced on demand: organisationId={}, identityStatus={}, results={}",
+                merchantId, request.getIdentityStatus(), results);
+        return new MerchantSyncResult(merchantId, results);
     }
 
     private Map<String, String> dispatch(MerchantSyncRequest request) {
