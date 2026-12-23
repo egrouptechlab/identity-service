@@ -22,14 +22,14 @@ class MerchantLookupTest {
     void requireWithCountryReturnsTheMerchantWhenFound() {
         Organisation merchant = new Organisation();
         merchant.setId(12L);
-        when(organisationRepository.findByIdAndDeletedFalseWithCountry(12L)).thenReturn(Optional.of(merchant));
+        when(organisationRepository.findWithCountryByIdAndDeletedFalse(12L)).thenReturn(Optional.of(merchant));
 
         assertThat(new MerchantLookup(organisationRepository).requireWithCountry(12L)).isSameAs(merchant);
     }
 
     @Test
     void requireWithCountryThrowsWhenMissingOrDeleted() {
-        when(organisationRepository.findByIdAndDeletedFalseWithCountry(12L)).thenReturn(Optional.empty());
+        when(organisationRepository.findWithCountryByIdAndDeletedFalse(12L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> new MerchantLookup(organisationRepository).requireWithCountry(12L))
                 .isInstanceOf(NotFoundException.class)

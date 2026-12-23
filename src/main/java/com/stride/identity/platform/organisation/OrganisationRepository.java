@@ -11,7 +11,7 @@ public interface OrganisationRepository extends JpaRepository<Organisation, Long
 
     /** The merchant with its country and the country's currency loaded, for use outside a transaction. */
     @EntityGraph(attributePaths = "country.currency")
-    Optional<Organisation> findByIdAndDeletedFalseWithCountry(Long id);
+    Optional<Organisation> findWithCountryByIdAndDeletedFalse(Long id);
 
     Optional<Organisation> findFirstByCountry_IdAndRegistrationNumberAndDeletedFalse(Long countryId, String registrationNumber);
 

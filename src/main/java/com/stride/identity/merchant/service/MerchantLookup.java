@@ -22,7 +22,7 @@ public class MerchantLookup {
 
     /** The merchant with its country and currency loaded, for a caller with no open transaction. */
     public Organisation requireWithCountry(long merchantId) {
-        return organisationRepository.findByIdAndDeletedFalseWithCountry(merchantId)
+        return organisationRepository.findWithCountryByIdAndDeletedFalse(merchantId)
                 .orElseThrow(() -> new NotFoundException(MERCHANT_NOT_FOUND));
     }
 
