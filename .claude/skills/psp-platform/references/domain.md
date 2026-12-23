@@ -25,7 +25,7 @@ repo, only through whatever call or outbox event reaches those services.
 | `psp.merchant.edit` | Capture, edit, documents, users, API keys, collection and payout setup | Onboarding officer and approver |
 | `psp.kyb.review` | Document review, checks | Onboarding officer and approver |
 | `psp.kyb.approve` | KYB decision | Onboarding approver |
-| `psp.merchant.sync` | Resend a merchant to the services on demand | Onboarding officer and approver, CBO |
+| `psp.merchant.sync` | Resend a merchant to the services on demand | Onboarding officer and approver |
 | `psp.feature.manage` | Enable, suspend, reactivate features | Onboarding approver |
 | `psp.fee.manage` | Collection fee plan windows | Collections supervisor |
 | `psp.payout.fee_manage` | Payout fee plan windows | Payout approver |
@@ -81,4 +81,4 @@ place these sets are enforced; validate against the spec's exact list, not again
 | `MERCHANT_USER_CREATED`, `MERCHANT_USER_CREDENTIALS_RESENT`, `MERCHANT_USER_ROLES_CHANGED`, `MERCHANT_USER_UPDATED`, `MERCHANT_USER_SUSPENDED`, `MERCHANT_USER_REACTIVATED`, `MERCHANT_USER_REMOVED`, `MERCHANT_USER_UNLOCKED`, `MERCHANT_USER_PASSWORD_CHANGE_REQUIRED` | Merchant users |
 | `API_CLIENT_CREATED`, `API_CLIENT_CHANGED`, `API_CLIENT_SECRET_ROTATED`, `API_CLIENT_SUSPENDED`, `API_CLIENT_REACTIVATED`, `API_CLIENT_REVOKED` | API keys |
 | `REFERENCE_DELIVERY_REQUESTED` | Identity catalogue row delivery |
-| `MERCHANT_SYNC_REQUESTED` | Back office forces one merchant's resync to Collection, Payout and Finance |
+| `MERCHANT_SYNC_REQUESTED` | Merchant resync |
