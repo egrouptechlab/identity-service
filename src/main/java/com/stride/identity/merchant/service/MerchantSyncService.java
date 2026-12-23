@@ -4,7 +4,6 @@ import com.stride.identity.merchant.dto.MerchantSyncRequest;
 import com.stride.identity.merchant.dto.MerchantSyncResult;
 import com.stride.identity.merchant.mapper.MerchantMapper;
 import com.stride.identity.platform.audit.AuditAction;
-import com.stride.identity.platform.audit.AuditEntityType;
 import com.stride.identity.platform.audit.AuditEntry;
 import com.stride.identity.platform.audit.AuditWriter;
 import com.stride.identity.platform.organisation.Organisation;
@@ -65,8 +64,7 @@ public class MerchantSyncService {
         MerchantSyncRequest request = merchantMapper.toSyncRequest(merchant);
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(AuditAction.MERCHANT_SYNC_REQUESTED)
-                .entityType(AuditEntityType.ORGANISATION)
-                .entityId(merchantId)
+                .aboutMerchant(merchantId)
                 .newValues(Map.of("identityStatus", request.getIdentityStatus()))
                 .build());
         return new MerchantSyncResult(merchantId, dispatch(request));

@@ -128,7 +128,8 @@ class MerchantSyncServiceTest {
         assertThat(result.getResults()).containsEntry("collection", "DELIVERED")
                 .containsEntry("payout", "HTTP_422").containsEntry("finance", "NOT_CONFIGURED");
         verify(auditWriter).record(argThat(entry -> entry.getAction() == AuditAction.MERCHANT_SYNC_REQUESTED
-                && AuditEntityType.ORGANISATION.equals(entry.getEntityType()) && entry.getEntityId() == 12L));
+                && AuditEntityType.ORGANISATION.equals(entry.getEntityType()) && entry.getEntityId() == 12L
+                && entry.getOrganisationId() == 12L));
     }
 
     @Test
