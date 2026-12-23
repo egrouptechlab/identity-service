@@ -4,12 +4,18 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.stride.identity.platform.reference.OrganisationStatus;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stride.identity.merchant.dto.MerchantSyncRequest;
+import com.stride.identity.merchant.dto.MerchantSyncResult;
 import com.stride.identity.merchant.mapper.MerchantMapper;
+import com.stride.identity.platform.audit.AuditAction;
+import com.stride.identity.platform.audit.AuditEntityType;
+import com.stride.identity.platform.audit.AuditWriter;
 import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.paymentservice.PaymentServiceClient;
 import com.stride.identity.platform.paymentservice.PaymentServiceSettings;
 import com.stride.identity.platform.reference.Country;
 import com.stride.identity.platform.reference.Currency;
+import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.shared.exception.NotFoundException;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.util.List;
@@ -29,14 +35,20 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(OutputCaptureExtension.class)
 class MerchantSyncServiceTest {
     private final ObjectMapper json = new ObjectMapper();
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final PaymentServiceSettings paymentServices = new PaymentServiceSettings();
+    private final MerchantLookup merchantLookup = mock(MerchantLookup.class);
+    private final AuditWriter auditWriter = mock(AuditWriter.class);
     private final List<String> requests = new CopyOnWriteArrayList<>();
     private final Map<String, JsonNode> bodies = new ConcurrentHashMap<>();
     private HttpServer server;
@@ -53,7 +65,7 @@ class MerchantSyncServiceTest {
             exchange.close();
         });
         server.start();
-        service = new MerchantSyncService(new MerchantMapper(), paymentServices, new PaymentServiceClient(), events);
+        service = new MerchantSyncService(new MerchantMapper(), merchantLookup, paymentServices, new PaymentServiceClient(), events, auditWriter);
     }
 
     @AfterEach
@@ -101,6 +113,31 @@ class MerchantSyncServiceTest {
         assertThat(output).contains("[MerchantSync][Send] merchant not sent to every service")
                 .contains("payout=HTTP_422").contains("collection=DELIVERED").contains("finance=NOT_CONFIGURED")
                 .doesNotContain("ops@acme.example");
+    }
+
+    @Test
+    void resyncLooksUpTheMerchantAndSendsItToEachConfiguredService() {
+        configure(paymentServices.getCollection(), "collection-test-token");
+        configure(paymentServices.getPayout(), "payout-test-token");
+        when(merchantLookup.requireWithCountry(12L)).thenReturn(merchant());
+        AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7L, "family");
+
+        MerchantSyncResult result = service.resync(12L, actor);
+
+        assertThat(result.getOrganisationId()).isEqualTo(12L);
+        assertThat(result.getResults()).containsEntry("collection", "DELIVERED")
+                .containsEntry("payout", "HTTP_422").containsEntry("finance", "NOT_CONFIGURED");
+        verify(auditWriter).record(argThat(entry -> entry.getAction() == AuditAction.MERCHANT_SYNC_REQUESTED
+                && AuditEntityType.ORGANISATION.equals(entry.getEntityType()) && entry.getEntityId() == 12L));
+    }
+
+    @Test
+    void resyncThrowsWhenTheMerchantIsNotFound() {
+        when(merchantLookup.requireWithCountry(99L)).thenThrow(new NotFoundException(MerchantLookup.MERCHANT_NOT_FOUND));
+        AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7L, "family");
+
+        assertThatThrownBy(() -> service.resync(99L, actor)).isInstanceOf(NotFoundException.class);
+        verifyNoInteractions(auditWriter);
     }
 
     private void configure(PaymentServiceSettings.Endpoint endpoint, String token) {
