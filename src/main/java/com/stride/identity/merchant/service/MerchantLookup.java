@@ -20,4 +20,10 @@ public class MerchantLookup {
                 .orElseThrow(() -> new NotFoundException(MERCHANT_NOT_FOUND));
     }
 
+    /** The merchant with its country and currency loaded, for a caller with no open transaction. */
+    public Organisation requireWithCountry(long merchantId) {
+        return organisationRepository.findByIdAndDeletedFalseWithCountry(merchantId)
+                .orElseThrow(() -> new NotFoundException(MERCHANT_NOT_FOUND));
+    }
+
 }
