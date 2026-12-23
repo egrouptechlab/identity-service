@@ -1,6 +1,8 @@
 package com.stride.identity.user.repository;
 
 import com.stride.identity.platform.account.AccountCodes;
+import com.stride.identity.shared.util.StatusFilters;
+import com.stride.identity.platform.reference.AccountStatus;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.shared.dto.ListFilter;
 import com.stride.identity.user.dto.UserListFilter;
@@ -21,7 +23,7 @@ public class UserSpecifications {
             conditions.add(cb.equal(account.get("userType"), AccountCodes.BACK_OFFICE_USER_TYPE));
 
             if (filter.getStatus() != null && !filter.getStatus().isBlank()) {
-                conditions.add(cb.equal(account.get("status"), filter.getStatus().trim()));
+                conditions.add(StatusFilters.statusEquals(cb, account.get("status"), AccountStatus.class, filter.getStatus()));
             }
             if (filter.getFrom() != null) {
                 conditions.add(cb.greaterThanOrEqualTo(account.get("createdAt"), filter.getFrom()));

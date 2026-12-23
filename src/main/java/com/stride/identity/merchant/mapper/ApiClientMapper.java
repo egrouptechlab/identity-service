@@ -1,6 +1,7 @@
 package com.stride.identity.merchant.mapper;
 
 import com.stride.identity.merchant.dto.ApiClientResponse;
+import com.stride.identity.platform.reference.ApiClientStatus;
 
 import com.stride.identity.platform.account.ApiClient;
 import com.stride.identity.platform.accesscontrol.Role;
@@ -8,7 +9,6 @@ import com.stride.identity.platform.accesscontrol.RoleAssignment;
 import com.stride.identity.merchant.model.ApiClientCredentials;
 import com.stride.identity.merchant.model.ApiClientSettings;
 import com.stride.identity.merchant.model.MerchantCodes;
-import com.stride.identity.platform.reference.StatusCodes;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Component;
@@ -29,7 +29,7 @@ public class ApiClientMapper {
         client.setClientKey(credentials.getClientKey());
         client.setClientSecretHash(credentials.getSecretHash());
         client.setAccessTokenTtlSeconds(settings.getAccessTokenTtlSeconds());
-        client.setStatus(StatusCodes.ACTIVE);
+        client.setStatus(ApiClientStatus.ACTIVE);
         client.setCreatedAt(now);
         client.setUpdatedAt(now);
         return client;
@@ -53,7 +53,7 @@ public class ApiClientMapper {
                 .clientKey(client.getClientKey())
                 .accessTokenTtlSeconds(client.getAccessTokenTtlSeconds())
                 .roles(roleCodes)
-                .status(client.getStatus())
+                .status(client.getStatus().name())
                 .statusDescription(client.getStatusDescription())
                 .previousSecretExpiresAt(client.getPreviousSecretExpiresAt())
                 .lastUsedAt(client.getLastUsedAt())

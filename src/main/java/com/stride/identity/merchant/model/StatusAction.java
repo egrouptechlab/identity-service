@@ -1,26 +1,15 @@
 package com.stride.identity.merchant.model;
 
 import com.stride.identity.shared.exception.ValidationException;
-import com.stride.identity.platform.reference.StatusCodes;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/** The {@code action} sent to a {@code .../status} route, and the status it leads to. */
+/** The {@code action} sent to a {@code .../status} route; each service maps it to its own entity's status. */
 public enum StatusAction {
-    SUSPEND(StatusCodes.SUSPENDED),
-    REACTIVATE(StatusCodes.ACTIVE),
-    REVOKE(StatusCodes.REVOKED);
-
-    private final String resultingStatus;
-
-    StatusAction(String resultingStatus) {
-        this.resultingStatus = resultingStatus;
-    }
-
-    public String resultingStatus() {
-        return resultingStatus;
-    }
+    SUSPEND,
+    REACTIVATE,
+    REVOKE;
 
     /** Every action except {@code REACTIVATE} must say why. */
     public boolean needsReason() {

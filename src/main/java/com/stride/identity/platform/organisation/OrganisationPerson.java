@@ -1,7 +1,7 @@
 package com.stride.identity.platform.organisation;
 
-import com.stride.identity.platform.reference.StatusCodes;
-import com.stride.identity.shared.persistence.BaseEntity;
+import com.stride.identity.shared.persistence.StatusEntity;
+import com.stride.identity.platform.reference.ActiveStatus;
 import com.stride.identity.platform.person.Person;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -12,7 +12,7 @@ import lombok.Setter;
 @Table(name = "organisation_person")
 @Getter
 @Setter
-public class OrganisationPerson extends BaseEntity {
+public class OrganisationPerson extends StatusEntity<ActiveStatus> {
     @Column(name = "organisation_id", nullable = false)
     private Long organisationId;
     @ManyToOne(fetch = FetchType.LAZY)
@@ -27,6 +27,6 @@ public class OrganisationPerson extends BaseEntity {
 
     /** A new row starts {@code ACTIVE}. */
     public OrganisationPerson() {
-        setStatus(StatusCodes.ACTIVE);
+        setStatus(ActiveStatus.ACTIVE);
     }
 }

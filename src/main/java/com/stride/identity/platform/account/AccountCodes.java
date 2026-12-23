@@ -12,6 +12,4 @@ public class AccountCodes {
     public static final String BACK_OFFICE_USER_TYPE = "STAFF";
     /** The back-office dashboard channel, the only channel a back-office user's access is set for. */
     public static final String BACK_OFFICE_CHANNEL = "BACK_OFFICE";
-    /** Channel access status that keeps a back-office user out of the channel; their roles then grant nothing. */
-    public static final String CHANNEL_BLOCKED = "BLOCKED";
 }

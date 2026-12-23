@@ -1,6 +1,7 @@
 package com.stride.identity.merchant.repository;
 
 import com.stride.identity.merchant.model.KycDocument;
+import com.stride.identity.platform.reference.DocumentStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import java.util.List;
@@ -43,7 +44,7 @@ public interface KycDocumentRepository extends JpaRepository<KycDocument, Long> 
             where kd.organisationId in :organisationIds and kd.status = :status and kd.deleted = false
             group by kd.organisationId
             """)
-    List<OrganisationDocumentCount> countByOrganisationIdInAndStatus(List<Long> organisationIds, String status);
+    List<OrganisationDocumentCount> countByOrganisationIdInAndStatus(List<Long> organisationIds, DocumentStatus status);
 
     @Query("""
             select op.organisationId as organisationId, count(distinct kd.id) as documentCount
@@ -52,5 +53,5 @@ public interface KycDocumentRepository extends JpaRepository<KycDocument, Long> 
               and kd.personId = op.person.id and kd.status = :status and kd.deleted = false
             group by op.organisationId
             """)
-    List<OrganisationDocumentCount> countLinkedPersonDocumentsByOrganisationIdInAndStatus(List<Long> organisationIds, String status);
+    List<OrganisationDocumentCount> countLinkedPersonDocumentsByOrganisationIdInAndStatus(List<Long> organisationIds, DocumentStatus status);
 }

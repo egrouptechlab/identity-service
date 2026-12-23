@@ -1,6 +1,8 @@
 package com.stride.identity.merchant.repository;
 
 import com.stride.identity.merchant.dto.ApiClientListFilter;
+import com.stride.identity.shared.util.StatusFilters;
+import com.stride.identity.platform.reference.ApiClientStatus;
 import com.stride.identity.platform.account.ApiClient;
 import com.stride.identity.shared.dto.ListFilter;
 import jakarta.persistence.criteria.Predicate;
@@ -19,7 +21,7 @@ public class ApiClientSpecifications {
             conditions.add(cb.equal(client.get("organisationId"), merchantId));
             conditions.add(cb.isFalse(client.get("deleted")));
             if (filter.getStatus() != null && !filter.getStatus().isBlank()) {
-                conditions.add(cb.equal(client.get("status"), filter.getStatus().trim()));
+                conditions.add(StatusFilters.statusEquals(cb, client.get("status"), ApiClientStatus.class, filter.getStatus()));
             }
             if (filter.getEnvironment() != null && !filter.getEnvironment().isBlank()) {
                 conditions.add(cb.equal(client.get("environment"), filter.getEnvironment().trim()));

@@ -1,6 +1,7 @@
 package com.stride.identity.auth.service;
 
 import com.stride.identity.auth.dto.CustomerRegistrationRequest;
+import com.stride.identity.platform.reference.AccountStatus;
 import com.stride.identity.auth.dto.CustomerRegistrationResponse;
 import com.stride.identity.auth.model.CustomerEmailVerification;
 import com.stride.identity.auth.model.CustomerProfile;
@@ -14,7 +15,6 @@ import com.stride.identity.platform.person.Person;
 import com.stride.identity.platform.person.PersonIdTypes;
 import com.stride.identity.platform.person.PersonService;
 import com.stride.identity.platform.reference.CountryRepository;
-import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.UnauthorizedException;
@@ -74,7 +74,7 @@ public class CustomerRegistrationService {
         account.setPersonId(person.getId());
         account.setUsername(email);
         account.setPasswordHash(passwords.encode(request.getPassword()));
-        account.setStatus(StatusCodes.PENDING);
+        account.setStatus(AccountStatus.PENDING);
         account.setCreatedAt(clock.instant());
         account.setUpdatedAt(account.getCreatedAt());
         account = userAccountRepository.saveAndFlush(account);
@@ -88,7 +88,7 @@ public class CustomerRegistrationService {
         verification.setUserAccountId(account.getId());
         issueVerificationCode(verification, email);
         customerEmailVerificationRepository.save(verification);
-        return new CustomerRegistrationResponse(account.getId(), account.getStatus());
+        return new CustomerRegistrationResponse(account.getId(), account.getStatus().name());
     }
 
     /** Adds a customer profile to an existing signed-in merchant or operations account. */
@@ -106,7 +106,7 @@ public class CustomerRegistrationService {
             profile.setRegisteredAt(now());
             customerProfileRepository.save(profile);
         }
-        return new CustomerRegistrationResponse(account.getId(), account.getStatus());
+        return new CustomerRegistrationResponse(account.getId(), account.getStatus().name());
     }
 
     /**
@@ -136,7 +136,7 @@ public class CustomerRegistrationService {
         if (!isPendingCustomer(account)) {
             throw invalidVerificationCode();
         }
-        account.setStatus(StatusCodes.ACTIVE);
+        account.setStatus(AccountStatus.ACTIVE);
         account.setUpdatedAt(RowVersions.nextUpdatedAt(account.getUpdatedAt(), clock));
         verification.setConsumedAt(now());
         verification.setUpdatedAt(DbTime.now(clock));
@@ -168,7 +168,7 @@ public class CustomerRegistrationService {
     }
 
     private static boolean isPendingCustomer(UserAccount account) {
-        return CUSTOMER.equals(account.getUserType()) && StatusCodes.PENDING.equals(account.getStatus());
+        return CUSTOMER.equals(account.getUserType()) && account.getStatus() == AccountStatus.PENDING;
     }
 
     private void issueVerificationCode(CustomerEmailVerification verification, String email) {

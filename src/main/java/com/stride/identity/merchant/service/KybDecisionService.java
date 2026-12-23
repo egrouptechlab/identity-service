@@ -1,6 +1,9 @@
 package com.stride.identity.merchant.service;
 
 import java.util.Optional;
+import com.stride.identity.platform.reference.DocumentStatus;
+import com.stride.identity.platform.reference.OrganisationProductStatus;
+import com.stride.identity.platform.reference.OrganisationStatus;
 import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.merchant.model.KybDecision;
 
@@ -22,7 +25,6 @@ import com.stride.identity.shared.exception.ErrorCode;
 import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.exception.ValidationException;
-import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.shared.util.DbTime;
 import com.stride.identity.shared.validation.ReasonValidator;
 import java.time.Clock;
@@ -72,7 +74,7 @@ public class KybDecisionService {
         requirePending(kyb);
 
         boolean approve = request.decision() == KybDecision.APPROVE;
-        String oldKybStatus = kyb.getStatus();
+        String oldKybStatus = kyb.getStatus().name();
         if (approve) {
             requireNothingBlocksApproval(merchantId);
             approve(merchant, kyb);
@@ -80,7 +82,7 @@ public class KybDecisionService {
         } else {
             reject(kyb, ReasonValidator.requireReason("reason", request.reason()));
         }
-        recordAudit(merchantId, approve, oldKybStatus, kyb.getStatus(), actor);
+        recordAudit(merchantId, approve, oldKybStatus, kyb.getStatus().name(), actor);
         return profileService.get(merchantId);
     }
 
@@ -96,7 +98,7 @@ public class KybDecisionService {
     }
 
     private static void requirePending(OrganisationProduct kyb) {
-        if (!StatusCodes.PENDING.equals(kyb.getStatus())) {
+        if (kyb.getStatus() != OrganisationProductStatus.PENDING) {
             throw ValidationException.field("decision", "KYB has already been decided.");
         }
     }
@@ -113,7 +115,7 @@ public class KybDecisionService {
 
     private static List<FieldErrorDto> unreviewedDocuments(KybRecords records) {
         return records.documents().stream()
-                .filter(document -> StatusCodes.UPLOADED.equals(document.getStatus()))
+                .filter(document -> document.getStatus() == DocumentStatus.UPLOADED)
                 .map(document -> new FieldErrorDto("documents." + document.getId(), FieldErrorDto.INVALID, "Review this document."))
                 .toList();
     }
@@ -132,18 +134,18 @@ public class KybDecisionService {
     }
 
     private void approve(Organisation merchant, OrganisationProduct kyb) {
-        kyb.setStatus(StatusCodes.ACTIVE);
+        kyb.setStatus(OrganisationProductStatus.ACTIVE);
         kyb.setStatusDescription(null);
         kyb.setUpdatedAt(DbTime.now(clock));
         organisationProductRepository.save(kyb);
 
-        merchant.setStatus(StatusCodes.ACTIVE);
+        merchant.setStatus(OrganisationStatus.ACTIVE);
         merchant.setUpdatedAt(DbTime.now(clock));
         organisationRepository.save(merchant);
     }
 
     private void reject(OrganisationProduct kyb, String reason) {
-        kyb.setStatus(StatusCodes.REJECTED);
+        kyb.setStatus(OrganisationProductStatus.REJECTED);
         kyb.setStatusDescription(reason);
         kyb.setUpdatedAt(DbTime.now(clock));
         organisationProductRepository.save(kyb);

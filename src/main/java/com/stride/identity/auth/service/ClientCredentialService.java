@@ -1,6 +1,9 @@
 package com.stride.identity.auth.service;
 
 import com.stride.identity.auth.config.AuthProperties;
+import com.stride.identity.platform.reference.OrganisationProductStatus;
+import com.stride.identity.platform.reference.OrganisationStatus;
+import com.stride.identity.platform.reference.ApiClientStatus;
 import com.stride.identity.auth.dto.ClientAccessTokenResponse;
 import com.stride.identity.auth.dto.ClientCredentialsRequest;
 import com.stride.identity.auth.model.SessionGrants;
@@ -13,7 +16,6 @@ import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.organisation.OrganisationProduct;
 import com.stride.identity.platform.organisation.OrganisationProductRepository;
 import com.stride.identity.platform.organisation.OrganisationRepository;
-import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.shared.exception.LockedException;
 import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.util.UserMessages;
@@ -116,7 +118,7 @@ public class ClientCredentialService {
     }
 
     private boolean isEnabledHere(ApiClient client) {
-        return !client.isDeleted() && StatusCodes.ACTIVE.equals(client.getStatus()) && client.getOrganisationId() != null
+        return !client.isDeleted() && client.getStatus() == ApiClientStatus.ACTIVE && client.getOrganisationId() != null
                 && properties.getClientEnvironment().equals(client.getEnvironment());
     }
 
@@ -124,7 +126,7 @@ public class ClientCredentialService {
      * A live client needs an active merchant with approved KYB and at least one active feature.
      */
     private boolean mayUseLive(ApiClient client, Organisation merchant) {
-        if (!LIVE.equals(client.getEnvironment()) || !StatusCodes.ACTIVE.equals(merchant.getStatus())) {
+        if (!LIVE.equals(client.getEnvironment()) || merchant.getStatus() != OrganisationStatus.ACTIVE) {
             return false;
         }
         List<OrganisationProduct> merchantProducts = organisationProductRepository.findByOrganisationIdInAndDeletedFalse(List.of(client.getOrganisationId()));
@@ -133,7 +135,7 @@ public class ClientCredentialService {
 
     private static boolean hasActiveProduct(List<OrganisationProduct> merchantProducts, Set<String> productCodes) {
         return merchantProducts.stream()
-                .anyMatch(product -> productCodes.contains(product.getProduct().getCode()) && StatusCodes.ACTIVE.equals(product.getStatus()));
+                .anyMatch(product -> productCodes.contains(product.getProduct().getCode()) && product.getStatus() == OrganisationProductStatus.ACTIVE);
     }
 
     private boolean hasActiveRole(ApiClient client) {

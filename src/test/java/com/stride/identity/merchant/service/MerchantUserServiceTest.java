@@ -1,6 +1,8 @@
 package com.stride.identity.merchant.service;
 
 import com.stride.identity.merchant.dto.MerchantUserCreateRequest;
+import com.stride.identity.platform.reference.MerchantUserStatus;
+import com.stride.identity.platform.reference.AccountStatus;
 import com.stride.identity.merchant.dto.MerchantUserUpdateRequest;
 import com.stride.identity.merchant.mapper.MerchantUserMapper;
 import com.stride.identity.platform.account.AccountSessionControl;
@@ -27,7 +29,6 @@ import com.stride.identity.platform.organisation.OrganisationUser;
 import com.stride.identity.platform.organisation.OrganisationUserRepository;
 import com.stride.identity.platform.person.Person;
 import com.stride.identity.platform.person.PersonRepository;
-import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.shared.exception.ConflictException;
@@ -146,7 +147,7 @@ class MerchantUserServiceTest {
             UserAccount account = new UserAccount();
             account.setId(99L);
             account.setPersonId(7L);
-            account.setStatus(StatusCodes.ACTIVE);
+            account.setStatus(AccountStatus.ACTIVE);
             return Optional.of(account);
         });
         when(organisationUserRepository.saveAndFlush(any())).thenAnswer(call -> {
@@ -169,7 +170,7 @@ class MerchantUserServiceTest {
 
         ArgumentCaptor<UserAccount> savedAccount = ArgumentCaptor.forClass(UserAccount.class);
         verify(userAccountRepository).saveAndFlush(savedAccount.capture());
-        assertThat(savedAccount.getValue().getStatus()).isEqualTo(StatusCodes.ACTIVE);
+        assertThat(savedAccount.getValue().getStatus()).isEqualTo(AccountStatus.ACTIVE);
         assertThat(savedAccount.getValue().isPasswordChangeRequired()).isTrue();
         assertThat(savedAccount.getValue().getPasswordHash()).isEqualTo("bcrypt-hash");
 
@@ -203,7 +204,7 @@ class MerchantUserServiceTest {
             UserAccount account = new UserAccount();
             account.setId(99L);
             account.setPersonId(7L);
-            account.setStatus(StatusCodes.ACTIVE);
+            account.setStatus(AccountStatus.ACTIVE);
             return Optional.of(account);
         });
         when(organisationUserRepository.saveAndFlush(any())).thenAnswer(call -> {
@@ -237,7 +238,7 @@ class MerchantUserServiceTest {
         when(personRepository.findFirstByEmailAndDeletedFalse("ann@example.com")).thenReturn(Optional.of(existing));
         UserAccount existingAccount = new UserAccount();
         existingAccount.setId(99L);
-        existingAccount.setStatus(StatusCodes.ACTIVE);
+        existingAccount.setStatus(AccountStatus.ACTIVE);
         existingAccount.setPersonId(7L);
         when(userAccountRepository.findByUserTypeAndPersonId("MERCHANT", 7L)).thenReturn(Optional.of(existingAccount));
         when(userAccountRepository.findById(99L)).thenReturn(Optional.of(existingAccount));
@@ -265,12 +266,13 @@ class MerchantUserServiceTest {
         link.setId(5L);
         link.setOrganisationId(12L);
         link.setUserAccountId(99L);
-        link.setStatus(StatusCodes.ACTIVE);
+        link.setStatus(MerchantUserStatus.ACTIVE);
         when(organisationUserRepository.findByIdAndOrganisationIdAndDeletedFalse(5L, 12L)).thenReturn(Optional.of(link));
         UserAccount account = new UserAccount();
         account.setId(99L);
         account.setUsername("ann@example.com");
         account.setPersonId(7L);
+        account.setStatus(AccountStatus.ACTIVE);
         when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account));
         Person person = new Person();
         person.setId(7L);
@@ -295,7 +297,7 @@ class MerchantUserServiceTest {
         OrganisationUser link = new OrganisationUser();
         link.setId(5L);
         link.setOrganisationId(12L);
-        link.setStatus(StatusCodes.SUSPENDED);
+        link.setStatus(MerchantUserStatus.SUSPENDED);
         when(organisationUserRepository.findByIdAndOrganisationIdAndDeletedFalse(5L, 12L)).thenReturn(Optional.of(link));
 
         assertThatThrownBy(() -> service.resendCredentials(12L, 5L, actor, false))
@@ -321,11 +323,13 @@ class MerchantUserServiceTest {
         OrganisationUser link = new OrganisationUser();
         link.setId(5L);
         link.setUserAccountId(99L);
+        link.setStatus(MerchantUserStatus.ACTIVE);
         pageOf(link);
         UserAccount account = new UserAccount();
         account.setId(99L);
         account.setUsername("ann@example.com");
         account.setPersonId(7L);
+        account.setStatus(AccountStatus.ACTIVE);
         when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account));
         Person person = new Person();
         person.setId(7L);
@@ -341,12 +345,12 @@ class MerchantUserServiceTest {
         OrganisationUser link = new OrganisationUser();
         link.setId(linkId);
         link.setUserAccountId(accountId);
-        link.setStatus(status);
+        link.setStatus(MerchantUserStatus.valueOf(status));
         UserAccount account = new UserAccount();
         account.setId(accountId);
         account.setPersonId(personId);
         account.setUsername(first.toLowerCase() + "@example.com");
-        account.setStatus(StatusCodes.ACTIVE);
+        account.setStatus(AccountStatus.ACTIVE);
         when(userAccountRepository.findById(accountId)).thenReturn(Optional.of(account));
         Person person = new Person();
         person.setId(personId);
@@ -370,33 +374,33 @@ class MerchantUserServiceTest {
 
     private static com.stride.identity.shared.dto.StatusCount statusCount(String status, long total) {
         return new com.stride.identity.shared.dto.StatusCount() {
-            public String getStatus() { return status; }
+            public Enum<?> getStatus() { return MerchantUserStatus.valueOf(status); }
             public long getTotal() { return total; }
         };
     }
 
     @Test
     void listShowsUsernameAndPermissionsAndTotalsEveryStatusFromOneQuery() {
-        OrganisationUser ann = listedUser(5L, 99L, 7L, StatusCodes.ACTIVE, "Ann", "MERCHANT_ADMIN", "merchant.user.manage");
+        OrganisationUser ann = listedUser(5L, 99L, 7L, "ACTIVE", "Ann", "MERCHANT_ADMIN", "merchant.user.manage");
         pageOf(ann);
         when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L)).thenReturn(List.of());
         when(organisationUserRepository.countByStatus(12L))
-                .thenReturn(List.of(statusCount(StatusCodes.ACTIVE, 3), statusCount(StatusCodes.SUSPENDED, 1)));
+                .thenReturn(List.of(statusCount("ACTIVE", 3), statusCount("SUSPENDED", 1)));
 
-        var result = service.list(12L, com.stride.identity.merchant.dto.MerchantUserListFilter.builder().status(StatusCodes.ACTIVE).build());
+        var result = service.list(12L, com.stride.identity.merchant.dto.MerchantUserListFilter.builder().status("ACTIVE").build());
 
         assertThat(result.getItems()).singleElement().satisfies(user -> {
             assertThat(user.getUsername()).isEqualTo("ann@example.com");
             assertThat(user.getPermissions()).containsExactly("merchant.user.manage");
         });
         assertThat(result.getTotalItems()).isEqualTo(1);
-        assertThat(result.getTotals()).containsEntry(StatusCodes.ACTIVE, 3L).containsEntry(StatusCodes.SUSPENDED, 1L);
+        assertThat(result.getTotals()).containsEntry("ACTIVE", 3L).containsEntry("SUSPENDED", 1L);
     }
 
     @Test
     void listLoadsCreatorsAndOwnersOnceForTheWholePage() {
-        OrganisationUser ann = listedUser(5L, 99L, 7L, StatusCodes.ACTIVE, "Ann", "MERCHANT_ADMIN", "merchant.user.manage");
-        OrganisationUser ben = listedUser(6L, 100L, 8L, StatusCodes.ACTIVE, "Ben", "MERCHANT_VIEWER", "merchant.view");
+        OrganisationUser ann = listedUser(5L, 99L, 7L, "ACTIVE", "Ann", "MERCHANT_ADMIN", "merchant.user.manage");
+        OrganisationUser ben = listedUser(6L, 100L, 8L, "ACTIVE", "Ben", "MERCHANT_VIEWER", "merchant.view");
         pageOf(ann, ben);
         when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L)).thenReturn(List.of());
 
@@ -483,7 +487,7 @@ class MerchantUserServiceTest {
         link.setId(5L);
         link.setOrganisationId(12L);
         link.setUserAccountId(99L);
-        link.setStatus(StatusCodes.ACTIVE);
+        link.setStatus(MerchantUserStatus.ACTIVE);
         link.setUpdatedAt(Instant.parse("2026-12-09T08:00:00Z"));
         when(organisationUserRepository.findByIdAndOrganisationIdAndDeletedFalse(5L, 12L)).thenReturn(Optional.of(link));
         return link;
@@ -494,7 +498,7 @@ class MerchantUserServiceTest {
         account.setId(id);
         account.setUsername("ann@example.com");
         account.setPersonId(7L);
-        account.setStatus(StatusCodes.ACTIVE);
+        account.setStatus(AccountStatus.ACTIVE);
         return account;
     }
 

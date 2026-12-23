@@ -1,6 +1,7 @@
 package com.stride.identity.merchant.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.stride.identity.platform.reference.OrganisationStatus;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stride.identity.merchant.dto.MerchantSyncRequest;
 import com.stride.identity.merchant.mapper.MerchantMapper;
@@ -126,7 +127,7 @@ class MerchantSyncServiceTest {
         merchant.setTradingName("Acme");
         merchant.setEmail("ops@acme.example");
         merchant.setCountry(kenya);
-        merchant.setStatus("ACTIVE");
+        merchant.setStatus(OrganisationStatus.ACTIVE);
         return merchant;
     }
 }

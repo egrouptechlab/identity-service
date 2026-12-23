@@ -1,6 +1,7 @@
 package com.stride.identity.platform.accesscontrol;
 
-import com.stride.identity.shared.persistence.BaseEntity;
+import com.stride.identity.shared.persistence.StatusEntity;
+import com.stride.identity.platform.reference.ActiveStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -17,8 +18,7 @@ import org.hibernate.annotations.SQLRestriction;
 @SQLRestriction("is_deleted = 0 and status = 'ACTIVE'")
 @Getter
 @NoArgsConstructor
-public class Permission extends BaseEntity {
-
+public class Permission extends StatusEntity<ActiveStatus> {
     @Column(name = "code", nullable = false)
     private String code;
 }

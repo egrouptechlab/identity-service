@@ -1,6 +1,7 @@
 package com.stride.identity.auth.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import com.stride.identity.platform.reference.AccountStatus;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -172,7 +173,7 @@ class SignInChallengeServiceTest {
         UserAccount account = new UserAccount();
         ReflectionTestUtils.setField(account, "id", 7L);
         ReflectionTestUtils.setField(account, "personId", 3L);
-        ReflectionTestUtils.setField(account, "status", "ACTIVE");
+        account.setStatus(AccountStatus.ACTIVE);
         return account;
     }
 

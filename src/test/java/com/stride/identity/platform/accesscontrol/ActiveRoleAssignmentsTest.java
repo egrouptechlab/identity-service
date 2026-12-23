@@ -1,6 +1,8 @@
 package com.stride.identity.platform.accesscontrol;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import com.stride.identity.platform.reference.ChannelAccessStatus;
+import com.stride.identity.platform.reference.AccountStatus;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -22,10 +24,10 @@ class ActiveRoleAssignmentsTest {
         UserAccount user = new UserAccount();
         user.setId(7L);
         user.setUserType("STAFF");
-        user.setStatus("ACTIVE");
+        user.setStatus(AccountStatus.ACTIVE);
         when(accounts.findById(7L)).thenReturn(Optional.of(user));
         UserChannelAccess access = new UserChannelAccess();
-        access.setStatus("BLOCKED");
+        access.setStatus(ChannelAccessStatus.BLOCKED);
         when(channels.findByUserAccountIdAndChannel(7L, "BACK_OFFICE")).thenReturn(Optional.of(access));
 
         var active = new ActiveRoleAssignments(assignments, accounts, mock(OrganisationUserRepository.class), channels);
@@ -41,7 +43,7 @@ class ActiveRoleAssignmentsTest {
         UserAccount user = new UserAccount();
         user.setId(7L);
         user.setUserType("STAFF");
-        user.setStatus("ACTIVE");
+        user.setStatus(AccountStatus.ACTIVE);
         user.setPasswordChangeRequired(true);
         when(accounts.findById(7L)).thenReturn(Optional.of(user));
 

@@ -49,7 +49,7 @@ public class CurrentUserService {
                 .lastName(person.getLastName())
                 .email(person.getEmail())
                 .phoneNumber(person.getPhoneNumber())
-                .status(account.getStatus())
+                .status(account.getStatus().name())
                 .passwordChangeRequired(account.isPasswordChangeRequired())
                 .build();
     }

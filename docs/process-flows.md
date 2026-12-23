@@ -364,9 +364,9 @@ Implementation notes that matter if you touch this method:
 - **"Latest check" is positional, not timestamp-compared.** `KybRecordLoader` returns checks newest
   first, so `subjectsWhoseLatestCheckDidNotPass` just takes the first check seen per
   `subjectType:subjectId` pair as authoritative and ignores any earlier ones for that subject.
-- **Concurrent writes use JPA versions.** The KYB and merchant rows have `@Version` fields;
-  if another transaction changes one after this decision loads it, this transaction rolls back
-  and the API returns 409. There are no explicit repository row locks.
+- **Concurrent decisions are serialised by a row lock.** The decision loads the KYB row with
+  `PESSIMISTIC_WRITE`, so a second decision on the same merchant waits, then finds the row no
+  longer `PENDING` and is refused. There are no JPA `@Version` fields.
 - Approving does **two** writes in the same transaction: the KYB product row and the merchant
   (`Organisation`) row both flip to `ACTIVE`.
 

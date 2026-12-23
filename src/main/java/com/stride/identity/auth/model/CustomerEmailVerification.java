@@ -1,11 +1,10 @@
 package com.stride.identity.auth.model;
 
-import com.stride.identity.platform.reference.StatusCodes;
-import com.stride.identity.shared.persistence.BaseEntity;
+import com.stride.identity.shared.persistence.StatusEntity;
+import com.stride.identity.platform.reference.ActiveStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
-import jakarta.persistence.Version;
 
 import java.time.LocalDateTime;
 
@@ -14,19 +13,13 @@ import lombok.Setter;
 
 /**
  * One customer's current email-verification challenge. Only the token hash is stored; expiry,
- * consumption, and optimistic versioning protect one-time redemption and concurrent resends.
+ * consumption, and a row lock on load (see the repository) protect one-time redemption and concurrent resends.
  */
 @Entity
 @Table(name = "customer_email_verification")
 @Getter
 @Setter
-public class CustomerEmailVerification extends BaseEntity {
-    /**
-     * Prevents concurrent code redemption or resend from silently overwriting each other.
-     */
-    @Version
-    @Column(name = "version_number", nullable = false)
-    private long versionNumber;
+public class CustomerEmailVerification extends StatusEntity<ActiveStatus> {
     @Column(name = "user_account_id", nullable = false)
     private Long userAccountId;
     @Column(name = "token_hash", nullable = false)
@@ -42,6 +35,6 @@ public class CustomerEmailVerification extends BaseEntity {
      * A new row starts {@code ACTIVE}.
      */
     public CustomerEmailVerification() {
-        setStatus(StatusCodes.ACTIVE);
+        setStatus(ActiveStatus.ACTIVE);
     }
 }

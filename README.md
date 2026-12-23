@@ -87,7 +87,8 @@ for where a new class goes and the naming rules.
   `review`, and `approve`; extract a helper when it gives a business rule a useful name.
 - Keep controllers thin, business rules in services, and persistence in repositories. Put
   `@Transactional` on the service method that owns the complete write, including audit and outbox
-  records. Use JPA `@Version` for rows that can receive concurrent updates.
+  records. There is no JPA `@Version`: a one-time transition (KYB decision, email-code redemption) locks
+  its row on load (`@Lock(PESSIMISTIC_WRITE)`), and portal edits are checked with `RowVersions`.
 - Prefer Spring Data derived methods for simple predicates. Use `@Query` when joins, grouping, or
   several alternatives make a derived method harder to understand.
 - Write JavaDocs for non-obvious behavior, especially authorization, retry, and transaction rules.
@@ -150,7 +151,12 @@ the old `api_client.allowed_ips` column. It also adds JPA version columns to mut
 rows; apply it before deploying this code. Then run
 [`database/identity_common_columns.sql`](database/identity_common_columns.sql), which gives every
 business table the `created_at`, `updated_at`, `status` and `status_description` columns that
-`BaseEntity` maps: without them this code's queries fail. Last,
+`BaseEntity` maps: without them this code's queries fail. Then run
+[`database/identity_base_entity_alignment.sql`](database/identity_base_entity_alignment.sql) **before**
+deploying the build that maps each table's `status` as an enum (`StatusEntity`): it stops, changing
+nothing, if any table holds a status its enum doesn't allow (fix those rows first, or a load of them
+fails), and gives `audit_log`, `identity_outbox_event` and `customer_profile` the `created_at`/`updated_at`
+columns every table now has. Last,
 [`database/identity_client_key_rename.sql`](database/identity_client_key_rename.sql) renames
 `api_client.client_id` to `client_key`; run it together with the deploy, as older code needs the old name. The imported
 schema uses `decimal(20,0)` for MySQL unsigned IDs, so Hibernate's `Long` type validator cannot

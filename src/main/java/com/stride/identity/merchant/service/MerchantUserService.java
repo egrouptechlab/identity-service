@@ -1,6 +1,7 @@
 package com.stride.identity.merchant.service;
 
 import com.stride.identity.merchant.model.MerchantUserAccess;
+import com.stride.identity.platform.reference.MerchantUserStatus;
 import com.stride.identity.merchant.model.MerchantUserRecord;
 import com.stride.identity.merchant.dto.MerchantUserCreateRequest;
 import com.stride.identity.merchant.dto.MerchantUserListFilter;
@@ -37,7 +38,6 @@ import com.stride.identity.platform.organisation.OrganisationUserRepository;
 import com.stride.identity.platform.person.Person;
 import com.stride.identity.platform.person.PersonRepository;
 import com.stride.identity.platform.person.PersonService;
-import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.dto.StatusCount;
 import com.stride.identity.shared.exception.ForbiddenException;
@@ -139,7 +139,7 @@ public class MerchantUserService {
         OrganisationUser link = createLink(merchantId, account, request.getJobTitle());
         replaceRoles(merchantId, account.getId(), roles);
         recordAudit(AuditAction.MERCHANT_USER_CREATED, link, actor, null,
-                Map.of(AuditFields.USER_ACCOUNT_ID, account.getId(), AuditFields.STATUS, StatusCodes.ACTIVE,
+                Map.of(AuditFields.USER_ACCOUNT_ID, account.getId(), AuditFields.STATUS, MerchantUserStatus.ACTIVE.name(),
                         AuditFields.ROLES, roles.stream().map(Role::getCode).sorted().toList()));
         return toResponse(merchantId, link);
     }
@@ -175,20 +175,20 @@ public class MerchantUserService {
         RowVersions.requireCurrent(link.getUpdatedAt(), request.updatedAt(), STALE_USER);
         StatusAction action = StatusAction.parse(request.action(), StatusAction.SUSPEND, StatusAction.REACTIVATE);
         String reason = ReasonValidator.requireReason("reason", request.reason());
-        if (action == StatusAction.SUSPEND && StatusCodes.SUSPENDED.equals(link.getStatus())) {
+        if (action == StatusAction.SUSPEND && link.getStatus() == MerchantUserStatus.SUSPENDED) {
             throw ValidationException.field("action", "This user is already suspended.");
         }
-        if (action == StatusAction.REACTIVATE && !StatusCodes.SUSPENDED.equals(link.getStatus())) {
+        if (action == StatusAction.REACTIVATE && link.getStatus() != MerchantUserStatus.SUSPENDED) {
             throw ValidationException.field("action", "Only a suspended user can be reactivated.");
         }
 
-        String previous = link.getStatus();
-        link.setStatus(action.resultingStatus());
+        String previous = link.getStatus().name();
+        link.setStatus(action == StatusAction.SUSPEND ? MerchantUserStatus.SUSPENDED : MerchantUserStatus.ACTIVE);
         link.setStatusDescription(action == StatusAction.SUSPEND ? reason : null);
         markUpdatedAndSave(link);
         accountSessions.endAllSessions(link.getUserAccountId());
         AuditAction auditAction = action == StatusAction.SUSPEND ? AuditAction.MERCHANT_USER_SUSPENDED : AuditAction.MERCHANT_USER_REACTIVATED;
-        recordAudit(auditAction, link, actor, Map.of(AuditFields.STATUS, previous), Map.of(AuditFields.STATUS, link.getStatus(), AuditFields.REASON, reason));
+        recordAudit(auditAction, link, actor, Map.of(AuditFields.STATUS, previous), Map.of(AuditFields.STATUS, link.getStatus().name(), AuditFields.REASON, reason));
         return toResponse(merchantId, link);
     }
 
@@ -243,7 +243,7 @@ public class MerchantUserService {
     @Transactional
     public MerchantUserResponse resendCredentials(long merchantId, long linkId, AccessSession actor, boolean mayChangeSharedAccount) {
         OrganisationUser link = requireLink(merchantId, linkId);
-        if (!StatusCodes.ACTIVE.equals(link.getStatus())) {
+        if (link.getStatus() != MerchantUserStatus.ACTIVE) {
             throw ValidationException.field("status", "Reactivate the merchant user before resending credentials.");
         }
         UserAccount account = requireAccountChangeableHere(link, mayChangeSharedAccount);

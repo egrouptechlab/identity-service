@@ -1,10 +1,11 @@
 package com.stride.identity.merchant.service;
 
 import com.stride.identity.merchant.model.Stage;
+import com.stride.identity.platform.reference.OrganisationProductStatus;
+import com.stride.identity.platform.reference.OrganisationStatus;
 import com.stride.identity.merchant.model.EffectiveStatus;
 
 import com.stride.identity.merchant.model.FeatureState;
-import com.stride.identity.platform.reference.StatusCodes;
 import java.util.List;
 import lombok.experimental.UtilityClass;
 
@@ -22,28 +23,28 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public class MerchantStatusCalculator {
 
-    public static Stage stage(String kybStatus, int documentCount, List<FeatureState> features) {
-        if (StatusCodes.PENDING.equals(kybStatus)) {
+    public static Stage stage(OrganisationProductStatus kybStatus, int documentCount, List<FeatureState> features) {
+        if (kybStatus == OrganisationProductStatus.PENDING) {
             return documentCount > 0 ? Stage.KYB_IN_REVIEW : Stage.CAPTURED;
         }
-        boolean anyLive = features.stream().anyMatch(f -> StatusCodes.ACTIVE.equals(f.status()) && f.synced() && f.liveInService());
+        boolean anyLive = features.stream().anyMatch(f -> f.status() == OrganisationProductStatus.ACTIVE && f.synced() && f.liveInService());
         return anyLive ? Stage.LIVE : Stage.CONFIGURING;
     }
 
-    public static EffectiveStatus effectiveStatus(boolean deleted, String organisationStatus, String kybStatus, List<FeatureState> features) {
+    public static EffectiveStatus effectiveStatus(boolean deleted, OrganisationStatus organisationStatus, OrganisationProductStatus kybStatus, List<FeatureState> features) {
         if (deleted) {
             return EffectiveStatus.CLOSED;
         }
-        if (StatusCodes.PENDING.equals(organisationStatus)) {
+        if (organisationStatus == OrganisationStatus.PENDING) {
             return EffectiveStatus.KYB_PENDING;
         }
-        if (!StatusCodes.ACTIVE.equals(organisationStatus)) {
-            return EffectiveStatus.valueOf(organisationStatus);
+        if (organisationStatus != OrganisationStatus.ACTIVE) {
+            return EffectiveStatus.valueOf(organisationStatus.name());
         }
-        if (!StatusCodes.ACTIVE.equals(kybStatus)) {
+        if (kybStatus != OrganisationProductStatus.ACTIVE) {
             return EffectiveStatus.KYB_PENDING;
         }
-        boolean everyFeatureSuspended = !features.isEmpty() && features.stream().allMatch(f -> StatusCodes.SUSPENDED.equals(f.status()));
+        boolean everyFeatureSuspended = !features.isEmpty() && features.stream().allMatch(f -> f.status() == OrganisationProductStatus.SUSPENDED);
         return everyFeatureSuspended ? EffectiveStatus.SUSPENDED : EffectiveStatus.ACTIVE;
     }
 }

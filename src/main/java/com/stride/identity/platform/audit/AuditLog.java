@@ -1,13 +1,10 @@
 package com.stride.identity.platform.audit;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.stride.identity.shared.persistence.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.time.Instant;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -20,11 +17,7 @@ import org.hibernate.type.SqlTypes;
 @Getter
 @Setter
 @NoArgsConstructor
-public class AuditLog {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
+public class AuditLog extends BaseEntity {
     @Column(name = "user_account_id")
     private Long userAccountId;
 
@@ -63,6 +56,4 @@ public class AuditLog {
     @Column(name = "user_agent")
     private String userAgent;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
 }

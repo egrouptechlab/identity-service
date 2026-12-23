@@ -1,6 +1,7 @@
 package com.stride.identity.merchant.service;
 
 import com.stride.identity.merchant.model.DocumentOwnerType;
+import com.stride.identity.platform.reference.DocumentStatus;
 
 import com.stride.identity.merchant.dto.DocumentUploadRequest;
 import com.stride.identity.merchant.mapper.KybDocumentMapper;
@@ -99,7 +100,7 @@ class MerchantDocumentServiceTest {
         verify(documents).saveAndFlush(saved.capture());
         assertThat(saved.getValue().getFileUrl()).isEqualTo(FILE_URL);
         assertThat(saved.getValue().getOrganisationId()).isEqualTo(12L);
-        assertThat(saved.getValue().getStatus()).isEqualTo("UPLOADED");
+        assertThat(saved.getValue().getStatus()).isEqualTo(DocumentStatus.UPLOADED);
         verify(audit).record(any());
     }
 

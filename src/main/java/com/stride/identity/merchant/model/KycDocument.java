@@ -1,10 +1,10 @@
 package com.stride.identity.merchant.model;
 
-import com.stride.identity.shared.persistence.BaseEntity;
+import com.stride.identity.shared.persistence.StatusEntity;
+import com.stride.identity.platform.reference.DocumentStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
-import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -16,12 +16,7 @@ import java.time.Instant;
 @Getter
 @Setter
 @NoArgsConstructor
-public class KycDocument extends BaseEntity {
-
-    @Version
-    @Column(name = "version_number", nullable = false)
-    private long versionNumber;
-
+public class KycDocument extends StatusEntity<DocumentStatus> {
     @Column(name = "organisation_id")
     private Long organisationId;
 

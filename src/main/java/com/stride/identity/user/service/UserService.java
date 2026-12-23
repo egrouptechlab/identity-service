@@ -1,6 +1,8 @@
 package com.stride.identity.user.service;
 
 import com.stride.identity.platform.accesscontrol.Role;
+import com.stride.identity.platform.reference.ChannelAccessStatus;
+import com.stride.identity.platform.reference.AccountStatus;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
 import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
 import com.stride.identity.platform.accesscontrol.RoleRepository;
@@ -19,7 +21,6 @@ import com.stride.identity.platform.person.NewPerson;
 import com.stride.identity.platform.person.Person;
 import com.stride.identity.platform.person.PersonRepository;
 import com.stride.identity.platform.person.PersonService;
-import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.dto.PagedResponse;
 import com.stride.identity.shared.dto.StatusCount;
@@ -120,7 +121,7 @@ public class UserService {
         String password = RandomTokens.password(TEMPORARY_PASSWORD_LENGTH);
         UserAccount account = userAccountRepository.saveAndFlush(newAccount(person.getId(), username, passwords.encode(password)));
         emailInitialPassword(account, person, password);
-        recordAudit(AuditAction.STAFF_CREATED, account.getId(), actor, Map.of("username", username, "status", account.getStatus()));
+        recordAudit(AuditAction.STAFF_CREATED, account.getId(), actor, Map.of("username", username, "status", account.getStatus().name()));
         log.info("[Users][Create] account created: accountId={}, actorId={}", account.getId(), actor.getPrincipalId());
         return userResponseAssembler.toResponse(account);
     }
@@ -149,16 +150,16 @@ public class UserService {
         UserAccount account = requireUser(id);
         requireOtherUser(account, actor);
         RowVersions.requireCurrent(account.getUpdatedAt(), request.getUpdatedAt(), STALE_USER);
-        if (!List.of(StatusCodes.ACTIVE, StatusCodes.SUSPENDED).contains(request.getStatus())) {
+        if (!List.of(AccountStatus.ACTIVE.name(), AccountStatus.SUSPENDED.name()).contains(request.getStatus())) {
             throw ValidationException.field("status", "Use ACTIVE or SUSPENDED.");
         }
         String reason = ReasonValidator.requireReason("reason", request.getReason());
-        String previous = account.getStatus();
-        account.setStatus(request.getStatus());
+        String previous = account.getStatus().name();
+        account.setStatus(AccountStatus.valueOf(request.getStatus()));
         account.setStatusDescription(reason);
         saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
-        recordAudit(AuditAction.STAFF_STATUS_CHANGED, id, actor, Map.of("status", previous), Map.of("status", account.getStatus(), "reason", reason));
+        recordAudit(AuditAction.STAFF_STATUS_CHANGED, id, actor, Map.of("status", previous), Map.of("status", account.getStatus().name(), "reason", reason));
         log.info("[Users][Status] status changed: accountId={}, status={}, actorId={}", id, account.getStatus(), actor.getPrincipalId());
         return userResponseAssembler.toResponse(account);
     }
@@ -202,7 +203,7 @@ public class UserService {
         requireOtherUser(account, actor);
         requireSupportedChannelChange(request);
         String reason = ReasonValidator.requireReason("reason", request.getReason());
-        saveBackOfficeChannel(id, request.getStatus(), reason);
+        saveBackOfficeChannel(id, ChannelAccessStatus.valueOf(request.getStatus()), reason);
         saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
         recordAudit(AuditAction.STAFF_CHANNEL_CHANGED, id, actor, Map.of("channel", AccountCodes.BACK_OFFICE_CHANNEL, "status", request.getStatus(), "reason", reason));
@@ -246,7 +247,7 @@ public class UserService {
     }
 
     private static void requireActive(UserAccount account) {
-        if (!StatusCodes.ACTIVE.equals(account.getStatus())) {
+        if (account.getStatus() != AccountStatus.ACTIVE) {
             throw ValidationException.field("status", "Reactivate the account before resetting its credentials.");
         }
     }
@@ -255,7 +256,7 @@ public class UserService {
         if (!AccountCodes.BACK_OFFICE_CHANNEL.equals(request.getChannel())) {
             throw ValidationException.field("channel", "Use BACK_OFFICE.");
         }
-        if (!List.of(StatusCodes.ACTIVE, AccountCodes.CHANNEL_BLOCKED).contains(request.getStatus())) {
+        if (!List.of(ChannelAccessStatus.ACTIVE.name(), ChannelAccessStatus.BLOCKED.name()).contains(request.getStatus())) {
             throw ValidationException.field("status", "Use ACTIVE or BLOCKED.");
         }
     }
@@ -297,7 +298,7 @@ public class UserService {
         return changedFields;
     }
 
-    private void saveBackOfficeChannel(long accountId, String status, String reason) {
+    private void saveBackOfficeChannel(long accountId, ChannelAccessStatus status, String reason) {
         UserChannelAccess access = userChannelAccessRepository
                 .findByUserAccountIdAndChannel(accountId, AccountCodes.BACK_OFFICE_CHANNEL)
                 .orElseGet(UserChannelAccess::new);
@@ -322,7 +323,8 @@ public class UserService {
     }
 
     private void emailTemporaryPassword(UserAccount account, Person person, String password) {
-        communication.requestEmail("staff-credentials-reset:" + account.getId() + ":" + account.getVersionNumber(),
+        // updatedAt moves on every edit (RowVersions.nextUpdatedAt), so each reset gets its own reference.
+        communication.requestEmail("staff-credentials-reset:" + account.getId() + ":" + account.getUpdatedAt().getEpochSecond(),
                 person.getEmail(), "Your Stride username is " + account.getUsername() + " and your new temporary password is " + password + ". Change it when you sign in.");
     }
 
@@ -333,7 +335,7 @@ public class UserService {
         account.setUsername(username);
         account.setPasswordHash(passwordHash);
         account.setPasswordChangeRequired(true);
-        account.setStatus(StatusCodes.ACTIVE);
+        account.setStatus(AccountStatus.ACTIVE);
         account.setCreatedAt(DbTime.now(clock));
         account.setUpdatedAt(account.getCreatedAt());
         return account;

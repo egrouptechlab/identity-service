@@ -1,6 +1,7 @@
 package com.stride.identity.auth.service;
 
 import com.stride.identity.auth.dto.CustomerRegistrationRequest;
+import com.stride.identity.platform.reference.AccountStatus;
 import com.stride.identity.auth.model.CustomerEmailVerification;
 import com.stride.identity.auth.model.CustomerProfile;
 import com.stride.identity.auth.repository.CustomerEmailVerificationRepository;
@@ -143,11 +144,11 @@ class CustomerRegistrationServiceTest {
         code.setExpiresAt(java.time.LocalDateTime.parse("2026-12-11T08:00:00"));
         UserAccount account = new UserAccount();
         account.setUserType("CUSTOMER");
-        account.setStatus("PENDING");
+        account.setStatus(AccountStatus.PENDING);
         when(verifications.findByTokenHash(Sha256Hasher.hashSha256("code"))).thenReturn(Optional.of(code));
         when(accounts.findById(42L)).thenReturn(Optional.of(account));
         service.verifyEmail("code");
-        assertThat(account.getStatus()).isEqualTo("ACTIVE");
+        assertThat(account.getStatus()).isEqualTo(AccountStatus.ACTIVE);
         assertThat(code.getConsumedAt()).isNotNull();
         assertThatThrownBy(() -> service.verifyEmail("code")).isInstanceOf(ValidationException.class);
     }
@@ -170,7 +171,7 @@ class CustomerRegistrationServiceTest {
         UserAccount account = new UserAccount();
         account.setId(42L);
         account.setUserType("CUSTOMER");
-        account.setStatus("PENDING");
+        account.setStatus(AccountStatus.PENDING);
         CustomerEmailVerification code = new CustomerEmailVerification();
         code.setLastIssuedAt(LocalDateTime.parse("2026-12-10T07:58:00"));
         when(accounts.findByUsername("nobody@example.com")).thenReturn(Optional.empty());
@@ -188,7 +189,7 @@ class CustomerRegistrationServiceTest {
         UserAccount account = new UserAccount();
         account.setId(42L);
         account.setUserType("MERCHANT");
-        account.setStatus("ACTIVE");
+        account.setStatus(AccountStatus.ACTIVE);
         when(accounts.findById(42L)).thenReturn(Optional.of(account));
         var actor = new AccessSession(AccessSession.PrincipalType.USER, 42L, "family");
         var result = service.enroll(actor);
@@ -202,7 +203,7 @@ class CustomerRegistrationServiceTest {
         UserAccount account = new UserAccount();
         account.setId(42L);
         account.setUserType("CUSTOMER");
-        account.setStatus("PENDING");
+        account.setStatus(AccountStatus.PENDING);
         CustomerEmailVerification code = new CustomerEmailVerification();
         code.setUserAccountId(42L);
         code.setLastIssuedAt(LocalDateTime.parse("2026-12-10T07:54:00"));
