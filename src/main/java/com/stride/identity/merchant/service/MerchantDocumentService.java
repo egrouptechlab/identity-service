@@ -1,6 +1,7 @@
 package com.stride.identity.merchant.service;
 
 import com.stride.identity.merchant.model.DocumentOwnerType;
+import com.stride.identity.platform.reference.DocumentStatus;
 
 import com.stride.identity.merchant.dto.DocumentFileLinkResponse;
 import com.stride.identity.merchant.dto.DocumentReviewRequest;
@@ -16,7 +17,6 @@ import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.platform.audit.AuditEntry;
 import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.exception.ValidationException;
-import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.shared.util.DbTime;
 import com.stride.identity.shared.validation.ReasonValidator;
 import java.time.Clock;
@@ -39,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MerchantDocumentService {
 
     public static final Set<String> ALLOWED_MIME_TYPES = Set.of("application/pdf", "image/jpeg", "image/png");
-    private static final Set<String> REVIEW_DECISIONS = Set.of(StatusCodes.ACCEPTED, StatusCodes.REJECTED);
+    private static final Set<String> REVIEW_DECISIONS = Set.of(DocumentStatus.ACCEPTED.name(), DocumentStatus.REJECTED.name());
     private static final String DOCUMENT_NOT_FOUND = "Document not found.";
 
     private final MerchantLookup merchantLookup;
@@ -61,28 +61,28 @@ public class MerchantDocumentService {
         KycDocument document = documentMapper.toNewDocument(merchantId, request, DbTime.now(clock));
         requireNewFileUrl(document.getFileUrl());
         document = kycDocumentRepository.saveAndFlush(document);
-        recordAudit(AuditAction.DOCUMENT_UPLOADED, merchantId, document.getId(), document.getStatus(), actor);
+        recordAudit(AuditAction.DOCUMENT_UPLOADED, merchantId, document.getId(), document.getStatus().name(), actor);
         return profileService.get(merchantId);
     }
 
     @Transactional
     public MerchantProfileResponse review(long merchantId, long documentId, DocumentReviewRequest request, AccessSession actor) {
         KycDocument document = requireMerchantDocument(merchantId, documentId);
-        if (!StatusCodes.UPLOADED.equals(document.getStatus())) {
+        if (document.getStatus() != DocumentStatus.UPLOADED) {
             throw ValidationException.field("decision", "This document has already been reviewed.");
         }
         if (!REVIEW_DECISIONS.contains(request.decision())) {
-            throw ValidationException.field("decision", "Use " + StatusCodes.ACCEPTED + " or " + StatusCodes.REJECTED + ".");
+            throw ValidationException.field("decision", "Use " + DocumentStatus.ACCEPTED + " or " + DocumentStatus.REJECTED + ".");
         }
-        boolean rejected = StatusCodes.REJECTED.equals(request.decision());
+        boolean rejected = DocumentStatus.REJECTED.name().equals(request.decision());
         String reason = rejected ? ReasonValidator.requireReason("reason", request.reason()) : null;
 
-        document.setStatus(request.decision());
+        document.setStatus(DocumentStatus.valueOf(request.decision()));
         document.setStatusDescription(reason);
         document.setReviewedAt(DbTime.now(clock));
         document.setUpdatedAt(DbTime.now(clock));
         kycDocumentRepository.save(document);
-        recordAudit(AuditAction.DOCUMENT_REVIEWED, merchantId, documentId, document.getStatus(), actor);
+        recordAudit(AuditAction.DOCUMENT_REVIEWED, merchantId, documentId, document.getStatus().name(), actor);
         return profileService.get(merchantId);
     }
 

@@ -1,6 +1,8 @@
 package com.stride.identity.merchant.service;
 
 import com.stride.identity.merchant.model.Stage;
+import com.stride.identity.platform.reference.DocumentStatus;
+import com.stride.identity.platform.reference.OrganisationProductStatus;
 import com.stride.identity.merchant.model.EffectiveStatus;
 
 import com.stride.identity.merchant.model.FeatureState;
@@ -27,7 +29,6 @@ import com.stride.identity.platform.organisation.OrganisationProductRepository;
 import com.stride.identity.platform.organisation.OrganisationRepository;
 import com.stride.identity.merchant.repository.OrganisationSpecifications;
 import com.stride.identity.shared.dto.PagedResponse;
-import com.stride.identity.platform.reference.StatusCodes;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -130,9 +131,9 @@ public class MerchantListService {
     /** Organisation id -> documents, its own and its people's, still waiting for review. */
     private Map<Long, Long> documentsAwaitingReview(List<Long> organisationIds) {
         Map<Long, Long> counts = new HashMap<>();
-        kycDocumentRepository.countByOrganisationIdInAndStatus(organisationIds, StatusCodes.UPLOADED)
+        kycDocumentRepository.countByOrganisationIdInAndStatus(organisationIds, DocumentStatus.UPLOADED)
                 .forEach(count -> counts.merge(count.getOrganisationId(), count.getDocumentCount(), Long::sum));
-        kycDocumentRepository.countLinkedPersonDocumentsByOrganisationIdInAndStatus(organisationIds, StatusCodes.UPLOADED)
+        kycDocumentRepository.countLinkedPersonDocumentsByOrganisationIdInAndStatus(organisationIds, DocumentStatus.UPLOADED)
                 .forEach(count -> counts.merge(count.getOrganisationId(), count.getDocumentCount(), Long::sum));
         return counts;
     }
@@ -158,7 +159,7 @@ public class MerchantListService {
 
     private MerchantProgress progress(Organisation organisation, List<OrganisationProduct> products, MerchantRowCounts counts) {
         OrganisationProduct kyb = MerchantProducts.findKyb(products).orElse(null);
-        String kybStatus = kyb == null ? StatusCodes.PENDING : kyb.getStatus();
+        OrganisationProductStatus kybStatus = kyb == null ? OrganisationProductStatus.PENDING : kyb.getStatus();
         long documentCount = counts.getDocuments();
         List<OrganisationProduct> features = MerchantProducts.features(products);
         // Whether a feature is synced and live in its own service isn't known here yet (ONB-07/08).
@@ -170,7 +171,7 @@ public class MerchantListService {
         EffectiveStatus effectiveStatus = MerchantStatusCalculator.effectiveStatus(organisation.isDeleted(), organisation.getStatus(), kybStatus, featureStates);
 
         return MerchantProgress.builder()
-                .kybStatus(kybStatus)
+                .kybStatus(kybStatus.name())
                 .kybStatusDescription(kyb == null ? null : kyb.getStatusDescription())
                 .stage(stage)
                 .effectiveStatus(effectiveStatus)
@@ -197,7 +198,7 @@ public class MerchantListService {
             spec = spec.and(OrganisationSpecifications.kybStatus(filter.getKybStatus()));
         }
         if (filter.getStatus() != null && !filter.getStatus().isBlank()) {
-            spec = spec.and(OrganisationSpecifications.status(filter.getStatus().trim()));
+            spec = spec.and(OrganisationSpecifications.status(filter.getStatus()));
         }
         if (filter.getFeature() != null) {
             spec = spec.and(OrganisationSpecifications.hasFeature(filter.getFeature()));

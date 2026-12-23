@@ -1,6 +1,8 @@
 package com.stride.identity.merchant.service;
 
 import com.stride.identity.merchant.model.ApiClientCredentials;
+import com.stride.identity.platform.reference.OrganisationProductStatus;
+import com.stride.identity.platform.reference.ApiClientStatus;
 import com.stride.identity.merchant.model.ApiClientSettings;
 import com.stride.identity.merchant.dto.ApiClientListFilter;
 import com.stride.identity.merchant.repository.ApiClientSpecifications;
@@ -36,7 +38,6 @@ import com.stride.identity.platform.audit.AuditEntry;
 import com.stride.identity.shared.exception.ErrorCode;
 import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.exception.ValidationException;
-import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.shared.util.DbTime;
 import com.stride.identity.shared.util.RandomTokens;
 import com.stride.identity.shared.validation.ReasonValidator;
@@ -161,8 +162,8 @@ public class MerchantApiClientService {
             requireActiveFeature(merchantId);
         }
 
-        String oldStatus = client.getStatus();
-        client.setStatus(action.resultingStatus());
+        String oldStatus = client.getStatus().name();
+        client.setStatus(resultingStatus(action));
         client.setStatusDescription(reason);
         markUpdatedAndSave(client);
         if (action != StatusAction.REACTIVATE) {
@@ -170,6 +171,14 @@ public class MerchantApiClientService {
         }
         recordAudit(auditActionFor(action), client, oldStatus, actor);
         return toResponse(client);
+    }
+
+    private static ApiClientStatus resultingStatus(StatusAction action) {
+        return switch (action) {
+            case SUSPEND -> ApiClientStatus.SUSPENDED;
+            case REACTIVATE -> ApiClientStatus.ACTIVE;
+            case REVOKE -> ApiClientStatus.REVOKED;
+        };
     }
 
     /** e.g. {@code live_m12_9f2c4a1b0d3e5f67}: environment, merchant id and a random suffix. */
@@ -182,7 +191,7 @@ public class MerchantApiClientService {
         merchantLookup.require(merchantId);
         ApiClient client = apiClientRepository.findByIdAndOrganisationIdAndDeletedFalse(clientId, merchantId)
                 .orElseThrow(() -> new NotFoundException(CLIENT_NOT_FOUND));
-        if (StatusCodes.REVOKED.equals(client.getStatus())) {
+        if (client.getStatus() == ApiClientStatus.REVOKED) {
             throw ValidationException.field("status", "A revoked API client cannot be changed.");
         }
         return client;
@@ -205,7 +214,7 @@ public class MerchantApiClientService {
     /** A live client is only useful once the merchant has at least one feature (Collection, Payout) active. */
     private void requireActiveFeature(long merchantId) {
         boolean hasActiveFeature = organisationProductRepository.findByOrganisationIdInAndDeletedFalse(List.of(merchantId)).stream()
-                .anyMatch(product -> MerchantFeature.fromProductCode(product.getProduct().getCode()).isPresent() && StatusCodes.ACTIVE.equals(product.getStatus()));
+                .anyMatch(product -> MerchantFeature.fromProductCode(product.getProduct().getCode()).isPresent() && product.getStatus() == OrganisationProductStatus.ACTIVE);
         if (!hasActiveFeature) {
             throw new ValidationException(ErrorCode.LIVE_NOT_ALLOWED, "Enable a merchant feature before creating a live API client.", null);
         }
@@ -289,7 +298,7 @@ public class MerchantApiClientService {
                 .action(action)
                 .aboutMerchant(client.getOrganisationId())
                 .oldValues(oldStatus == null ? null : Map.of(AuditFields.CLIENT_ID, client.getId(), AuditFields.STATUS, oldStatus))
-                .newValues(Map.of(AuditFields.CLIENT_ID, client.getId(), AuditFields.STATUS, client.getStatus()))
+                .newValues(Map.of(AuditFields.CLIENT_ID, client.getId(), AuditFields.STATUS, client.getStatus().name()))
                 .build());
     }
 }

@@ -1,6 +1,8 @@
 package com.stride.identity.user.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import com.stride.identity.platform.reference.ChannelAccessStatus;
+import com.stride.identity.platform.reference.AccountStatus;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -234,7 +236,7 @@ class UserServiceTest {
         verify(channels).save(saved.capture());
         assertThat(saved.getValue().getUserAccountId()).isEqualTo(8L);
         assertThat(saved.getValue().getChannel()).isEqualTo("BACK_OFFICE");
-        assertThat(saved.getValue().getStatus()).isEqualTo("BLOCKED");
+        assertThat(saved.getValue().getStatus()).isEqualTo(ChannelAccessStatus.BLOCKED);
         assertThat(saved.getValue().getStatusDescription()).isEqualTo("Security review");
         verify(sessions).endAllSessions(8L);
         assertThat(auditOf(AuditAction.STAFF_CHANNEL_CHANGED).getNewValues())
@@ -271,7 +273,7 @@ class UserServiceTest {
 
     @Test
     void resetCredentialsRefusesASuspendedAccount() {
-        loadedAccount().setStatus("SUSPENDED");
+        loadedAccount().setStatus(AccountStatus.SUSPENDED);
 
         assertThatThrownBy(() -> users.resetCredentials(8L, resetRequest(LOADED), admin)).isInstanceOf(ValidationException.class);
         verifyNoInteractions(passwords, communication, sessions, audit);
@@ -304,7 +306,7 @@ class UserServiceTest {
         when(accounts.findAll(org.mockito.ArgumentMatchers.<Specification<UserAccount>>any(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(locked, open), PageRequest.of(0, 25), 2));
         when(accounts.countByStatus("STAFF")).thenReturn(List.of(new StatusCount() {
-            public String getStatus() { return "ACTIVE"; }
+            public Enum<?> getStatus() { return AccountStatus.ACTIVE; }
             public long getTotal() { return 2; }
         }));
         when(people.findAllById(List.of(5L, 6L))).thenReturn(List.of(person(5L, "Ann"), person(6L, "Ben")));
@@ -393,7 +395,7 @@ class UserServiceTest {
         account.setPersonId(personId);
         account.setUserType("STAFF");
         account.setUsername(username);
-        account.setStatus("ACTIVE");
+        account.setStatus(AccountStatus.ACTIVE);
         account.setPasswordChangeRequired(passwordChangeRequired);
         account.setCreatedAt(Instant.parse("2026-12-01T08:00:00Z"));
         account.setUpdatedAt(LOADED);

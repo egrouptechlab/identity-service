@@ -1,6 +1,7 @@
 package com.stride.identity.platform.organisation;
 
-import com.stride.identity.shared.persistence.BaseEntity;
+import com.stride.identity.shared.persistence.StatusEntity;
+import com.stride.identity.platform.reference.OrganisationStatus;
 import com.stride.identity.platform.reference.Country;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -8,7 +9,6 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -23,12 +23,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class Organisation extends BaseEntity {
-
-    @Version
-    @Column(name = "version_number", nullable = false)
-    private long versionNumber;
-
+public class Organisation extends StatusEntity<OrganisationStatus> {
     @Column(name = "legal_name", nullable = false)
     private String legalName;
 

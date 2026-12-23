@@ -16,7 +16,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.core.MethodParameter;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -187,13 +186,6 @@ public class GlobalExceptionHandler {
             return respond(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCode.DUPLICATE, "A record with these values already exists.", null);
         }
         return handleUnexpected(exception, request);
-    }
-
-    /** A concurrent write changed the row after this request loaded it. */
-    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
-    public ResponseEntity<ApiResponse<Object>> handleConcurrentUpdate(HttpServletRequest request) {
-        log.info("[API][Error] status=409, concurrent update: method={}, route={}", request.getMethod(), routeOf(request));
-        return respond(HttpStatus.CONFLICT, null, "This record changed. Reload it and try again.", null);
     }
 
     /** The catch-all: a generic 500, with only the exception class name logged, never its message. */

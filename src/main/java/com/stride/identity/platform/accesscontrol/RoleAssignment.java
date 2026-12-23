@@ -1,7 +1,7 @@
 package com.stride.identity.platform.accesscontrol;
 
-import com.stride.identity.platform.reference.StatusCodes;
-import com.stride.identity.shared.persistence.BaseEntity;
+import com.stride.identity.shared.persistence.StatusEntity;
+import com.stride.identity.platform.reference.ActiveStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -18,8 +18,7 @@ import lombok.Setter;
 @Table(name = "role_assignment")
 @Getter
 @Setter
-public class RoleAssignment extends BaseEntity {
-
+public class RoleAssignment extends StatusEntity<ActiveStatus> {
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "role_id", nullable = false)
     private Role role;
@@ -38,7 +37,7 @@ public class RoleAssignment extends BaseEntity {
 
     /** A new row starts {@code ACTIVE}. */
     public RoleAssignment() {
-        setStatus(StatusCodes.ACTIVE);
+        setStatus(ActiveStatus.ACTIVE);
     }
 
     /** {@code true} for a platform-wide role (no merchant). */

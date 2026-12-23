@@ -1,6 +1,8 @@
 package com.stride.identity.merchant.repository;
 
 import com.stride.identity.merchant.dto.MerchantUserListFilter;
+import com.stride.identity.shared.util.StatusFilters;
+import com.stride.identity.platform.reference.MerchantUserStatus;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.organisation.OrganisationUser;
 import com.stride.identity.shared.dto.ListFilter;
@@ -21,7 +23,7 @@ public class MerchantUserSpecifications {
             conditions.add(cb.equal(link.get("organisationId"), merchantId));
             conditions.add(cb.isFalse(link.get("deleted")));
             if (filter.getStatus() != null && !filter.getStatus().isBlank()) {
-                conditions.add(cb.equal(link.get("status"), filter.getStatus().trim()));
+                conditions.add(StatusFilters.statusEquals(cb, link.get("status"), MerchantUserStatus.class, filter.getStatus()));
             }
             if (filter.getFrom() != null) conditions.add(cb.greaterThanOrEqualTo(link.get("createdAt"), filter.getFrom()));
             if (filter.getTo() != null) conditions.add(cb.lessThan(link.get("createdAt"), filter.getTo()));

@@ -1,12 +1,14 @@
 package com.stride.identity.merchant.repository;
 
 import com.stride.identity.shared.dto.ListFilter;
+import com.stride.identity.shared.util.StatusFilters;
+import com.stride.identity.platform.reference.OrganisationProductStatus;
+import com.stride.identity.platform.reference.OrganisationStatus;
 import com.stride.identity.merchant.model.KycDocument;
 import com.stride.identity.merchant.model.MerchantCodes;
 import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.organisation.OrganisationPerson;
 import com.stride.identity.platform.organisation.OrganisationProduct;
-import com.stride.identity.platform.reference.StatusCodes;
 import jakarta.persistence.criteria.Subquery;
 import java.time.Instant;
 import lombok.experimental.UtilityClass;
@@ -42,8 +44,9 @@ public class OrganisationSpecifications {
                 cb.like(root.get("registrationNumber"), pattern, ListFilter.LIKE_ESCAPE));
     }
 
+    /** An unknown status matches no merchant. */
     public static Specification<Organisation> status(String status) {
-        return (root, query, cb) -> cb.equal(root.get("status"), status);
+        return (root, query, cb) -> StatusFilters.statusEquals(cb, root.get("status"), OrganisationStatus.class, status);
     }
 
     /** The merchant has a live row for this feature's product, whatever its status. */
@@ -70,21 +73,24 @@ public class OrganisationSpecifications {
 
     /** The merchant's `psp`/`MERCHANT` KYB row has this exact status. */
     public static Specification<Organisation> kybStatus(String kybStatus) {
-        return (root, query, cb) -> cb.exists(kybSubquery(root, query, cb, kybStatus));
+        return (root, query, cb) -> {
+            OrganisationProductStatus wanted = parseKybStatus(kybStatus);
+            return wanted == null ? cb.disjunction() : cb.exists(kybSubquery(root, query, cb, wanted));
+        };
     }
 
     /** `CAPTURED`: KYB `PENDING`, no document. `KYB_IN_REVIEW`: KYB `PENDING`, at least one document. */
     public static Specification<Organisation> stageCaptured() {
-        return (root, query, cb) -> cb.and(cb.exists(kybSubquery(root, query, cb, StatusCodes.PENDING)), cb.not(cb.exists(documentSubquery(root, query, cb))));
+        return (root, query, cb) -> cb.and(cb.exists(kybSubquery(root, query, cb, OrganisationProductStatus.PENDING)), cb.not(cb.exists(documentSubquery(root, query, cb))));
     }
 
     public static Specification<Organisation> stageKybInReview() {
-        return (root, query, cb) -> cb.and(cb.exists(kybSubquery(root, query, cb, StatusCodes.PENDING)), cb.exists(documentSubquery(root, query, cb)));
+        return (root, query, cb) -> cb.and(cb.exists(kybSubquery(root, query, cb, OrganisationProductStatus.PENDING)), cb.exists(documentSubquery(root, query, cb)));
     }
 
     /** `CONFIGURING`: KYB decided, not `PENDING`. Stands in for `LIVE` too until ONB-07/08 exist (see class javadoc). */
     public static Specification<Organisation> stageConfiguring() {
-        return (root, query, cb) -> cb.not(cb.exists(kybSubquery(root, query, cb, StatusCodes.PENDING)));
+        return (root, query, cb) -> cb.not(cb.exists(kybSubquery(root, query, cb, OrganisationProductStatus.PENDING)));
     }
 
     /** No merchant can be `LIVE` without a feature live in its own service — unknowable here yet. */
@@ -93,7 +99,7 @@ public class OrganisationSpecifications {
     }
 
     private static Subquery<Long> kybSubquery(jakarta.persistence.criteria.Root<Organisation> root, jakarta.persistence.criteria.CriteriaQuery<?> query,
-            jakarta.persistence.criteria.CriteriaBuilder cb, String kybStatus) {
+            jakarta.persistence.criteria.CriteriaBuilder cb, OrganisationProductStatus kybStatus) {
         Subquery<Long> subquery = query.subquery(Long.class);
         var op = subquery.from(OrganisationProduct.class);
         var product = op.join("product");
@@ -105,6 +111,14 @@ public class OrganisationSpecifications {
                 cb.equal(op.get("status"), kybStatus),
                 cb.isFalse(op.get("deleted"))));
         return subquery;
+    }
+
+    /** {@code null} when the filter names no KYB status, so it matches no merchant. */
+    private static OrganisationProductStatus parseKybStatus(String value) {
+        for (OrganisationProductStatus status : OrganisationProductStatus.values()) {
+            if (status.name().equals(value.trim())) return status;
+        }
+        return null;
     }
 
     private static Subquery<Long> documentSubquery(jakarta.persistence.criteria.Root<Organisation> root, jakarta.persistence.criteria.CriteriaQuery<?> query,

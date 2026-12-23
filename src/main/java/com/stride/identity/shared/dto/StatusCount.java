@@ -7,7 +7,8 @@ import java.util.TreeMap;
 /** Projection: how many rows have one status, for a list's {@code totals}. */
 public interface StatusCount {
 
-    String getStatus();
+    /** The status enum value; each entity has its own status type. */
+    Enum<?> getStatus();
 
     long getTotal();
 
@@ -15,7 +16,7 @@ public interface StatusCount {
     static Map<String, Long> toTotals(Collection<? extends StatusCount> counts) {
         Map<String, Long> totals = new TreeMap<>();
         counts.stream().filter(count -> count.getStatus() != null)
-                .forEach(count -> totals.merge(count.getStatus(), count.getTotal(), Long::sum));
+                .forEach(count -> totals.merge(count.getStatus().name(), count.getTotal(), Long::sum));
         return totals;
     }
 }

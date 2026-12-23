@@ -1,5 +1,6 @@
 package com.stride.identity.platform.notification;
 
+import com.stride.identity.shared.util.DbTime;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -38,6 +39,7 @@ public class CommunicationOutboxState {
         row.setAttemptCount(row.getAttemptCount() + 1);
         row.setNextAttemptAt(null);
         row.setLastError(null);
+        row.setUpdatedAt(DbTime.now(clock));
     }
 
     @Transactional
@@ -47,6 +49,7 @@ public class CommunicationOutboxState {
         int attempts = row.getAttemptCount() + 1;
         row.setAttemptCount(attempts);
         row.setLastError(reason);
+        row.setUpdatedAt(DbTime.now(clock));
         if (attempts >= MAX_ATTEMPTS) {
             row.setNextAttemptAt(null);
             if (attempts == MAX_ATTEMPTS) {

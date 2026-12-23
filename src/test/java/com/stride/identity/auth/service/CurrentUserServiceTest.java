@@ -1,6 +1,7 @@
 package com.stride.identity.auth.service;
 
 import com.stride.identity.auth.dto.CurrentUserResponse;
+import com.stride.identity.platform.reference.AccountStatus;
 import com.stride.identity.platform.accesscontrol.ActiveRoleAssignments;
 import com.stride.identity.platform.accesscontrol.Permission;
 import com.stride.identity.platform.accesscontrol.Role;
@@ -95,7 +96,7 @@ class CurrentUserServiceTest {
         account.setPersonId(3L);
         account.setUserType("STAFF");
         account.setUsername("ann");
-        account.setStatus("ACTIVE");
+        account.setStatus(AccountStatus.ACTIVE);
         account.setPasswordChangeRequired(true);
         var person = new Person();
         person.setFirstName("Ann");

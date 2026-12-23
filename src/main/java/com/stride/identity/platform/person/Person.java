@@ -1,7 +1,7 @@
 package com.stride.identity.platform.person;
 
-import com.stride.identity.platform.reference.StatusCodes;
-import com.stride.identity.shared.persistence.BaseEntity;
+import com.stride.identity.shared.persistence.StatusEntity;
+import com.stride.identity.platform.reference.ActiveStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -14,7 +14,7 @@ import lombok.Setter;
 @Table(name = "person")
 @Getter
 @Setter
-public class Person extends BaseEntity {
+public class Person extends StatusEntity<ActiveStatus> {
     @Column(name = "first_name", nullable = false)
     private String firstName;
     @Column(name = "middle_name")
@@ -39,7 +39,7 @@ public class Person extends BaseEntity {
 
     /** A new row starts {@code ACTIVE}. */
     public Person() {
-        setStatus(StatusCodes.ACTIVE);
+        setStatus(ActiveStatus.ACTIVE);
     }
 
     /** "First Last", as shown wherever a person is named. */

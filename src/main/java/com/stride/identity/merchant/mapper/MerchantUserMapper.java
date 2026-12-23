@@ -1,6 +1,8 @@
 package com.stride.identity.merchant.mapper;
 
 import com.stride.identity.merchant.dto.MerchantUserCreateRequest;
+import com.stride.identity.platform.reference.MerchantUserStatus;
+import com.stride.identity.platform.reference.AccountStatus;
 import com.stride.identity.merchant.dto.MerchantUserResponse;
 
 import com.stride.identity.platform.organisation.OrganisationUser;
@@ -12,7 +14,6 @@ import com.stride.identity.merchant.model.MerchantUserAccess;
 import com.stride.identity.merchant.model.MerchantUserRecord;
 import com.stride.identity.platform.person.NewPerson;
 import com.stride.identity.platform.person.Person;
-import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.shared.util.TextNormaliser;
 import java.time.Instant;
 import org.springframework.stereotype.Component;
@@ -44,7 +45,7 @@ public class MerchantUserMapper {
         account.setUsername(username);
         account.setPasswordHash(passwordHash);
         account.setPasswordChangeRequired(true);
-        account.setStatus(StatusCodes.ACTIVE);
+        account.setStatus(AccountStatus.ACTIVE);
         account.setCreatedAt(createdAt);
         account.setUpdatedAt(createdAt);
         return account;
@@ -56,7 +57,7 @@ public class MerchantUserMapper {
         link.setOrganisationId(merchantId);
         link.setUserAccountId(userAccountId);
         link.setJobTitle(TextNormaliser.trimOrNull(jobTitle));
-        link.setStatus(StatusCodes.ACTIVE);
+        link.setStatus(MerchantUserStatus.ACTIVE);
         link.setCreatedAt(now);
         link.setUpdatedAt(now);
         return link;
@@ -87,9 +88,9 @@ public class MerchantUserMapper {
                 .email(person.getEmail())
                 .phoneNumber(person.getPhoneNumber())
                 .jobTitle(link.getJobTitle())
-                .status(link.getStatus())
+                .status(link.getStatus().name())
                 .statusDescription(link.getStatusDescription())
-                .accountStatus(account.getStatus())
+                .accountStatus(account.getStatus().name())
                 .accountStatusDescription(account.getStatusDescription())
                 .locked(access.isLocked())
                 .passwordChangeRequired(account.isPasswordChangeRequired())

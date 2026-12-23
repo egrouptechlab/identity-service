@@ -1,6 +1,7 @@
 package com.stride.identity.auth.service;
 
 import com.stride.identity.auth.dto.TokenPairResponse;
+import com.stride.identity.platform.reference.AccountStatus;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.shared.exception.LockedException;
@@ -123,7 +124,7 @@ class SignInServiceTest {
         ReflectionTestUtils.setField(account, "id", 7L);
         ReflectionTestUtils.setField(account, "username", username);
         ReflectionTestUtils.setField(account, "passwordHash", passwordHash);
-        ReflectionTestUtils.setField(account, "status", status);
+        account.setStatus(AccountStatus.valueOf(status));
         return account;
     }
 

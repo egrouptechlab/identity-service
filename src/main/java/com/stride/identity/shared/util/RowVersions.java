@@ -7,8 +7,8 @@ import lombok.experimental.UtilityClass;
 
 /**
  * Optimistic checks for rows the portal edits by echoing the {@code updatedAt} it loaded. The
- * portal contract sends that value, so it is compared here; JPA {@code @Version} still guards the
- * write itself against a concurrent update between this check and the commit.
+ * portal contract sends that value, so it is compared here. There is no JPA {@code @Version}: two
+ * edits arriving within the same moment can still both pass this check, and the later write wins.
  */
 @UtilityClass
 public class RowVersions {

@@ -1,7 +1,7 @@
 package com.stride.identity.platform.account;
 
-import com.stride.identity.shared.persistence.BaseEntity;
-import com.stride.identity.platform.reference.StatusCodes;
+import com.stride.identity.shared.persistence.StatusEntity;
+import com.stride.identity.platform.reference.AccountStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -21,12 +21,7 @@ import org.hibernate.annotations.SQLRestriction;
 @Getter
 @Setter
 @NoArgsConstructor
-public class UserAccount extends BaseEntity {
-
-    @jakarta.persistence.Version
-    @Column(name = "version_number", nullable = false)
-    private long versionNumber;
-
+public class UserAccount extends StatusEntity<AccountStatus> {
     @Column(name = "user_type", nullable = false)
     private String userType;
 
@@ -53,7 +48,7 @@ public class UserAccount extends BaseEntity {
 
     /** Only an {@code ACTIVE} account may sign in. */
     public boolean canSignIn() {
-        return StatusCodes.ACTIVE.equals(getStatus());
+        return getStatus() == AccountStatus.ACTIVE;
     }
 
     /** A back-office (staff) account, which signs in with a password and then a code. */

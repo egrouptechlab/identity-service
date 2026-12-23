@@ -1,7 +1,7 @@
 package com.stride.identity.merchant.model;
 
-import com.stride.identity.platform.reference.StatusCodes;
-import com.stride.identity.shared.persistence.BaseEntity;
+import com.stride.identity.shared.persistence.StatusEntity;
+import com.stride.identity.platform.reference.ActiveStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -11,7 +11,7 @@ import lombok.Setter;
 @Table(name = "kyc_check")
 @Getter
 @Setter
-public class KycCheck extends BaseEntity {
+public class KycCheck extends StatusEntity<ActiveStatus> {
     @Column(name = "kyc_document_id")
     private Long kycDocumentId;
     @Column(name = "person_id")
@@ -31,7 +31,7 @@ public class KycCheck extends BaseEntity {
 
     /** A new row starts {@code ACTIVE}. */
     public KycCheck() {
-        setStatus(StatusCodes.ACTIVE);
+        setStatus(ActiveStatus.ACTIVE);
     }
 
     /** What this check is about: {@code ORGANISATION}, {@code PERSON} or {@code DOCUMENT}. */

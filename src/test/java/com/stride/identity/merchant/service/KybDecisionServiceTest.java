@@ -1,6 +1,9 @@
 package com.stride.identity.merchant.service;
 
 import com.stride.identity.merchant.model.KybDecision;
+import com.stride.identity.platform.reference.OrganisationStatus;
+import com.stride.identity.platform.reference.DocumentStatus;
+import com.stride.identity.platform.reference.OrganisationProductStatus;
 
 import com.stride.identity.merchant.model.MerchantProfileActors;
 import com.stride.identity.merchant.dto.KybDecisionRequest;
@@ -99,10 +102,10 @@ class KybDecisionServiceTest {
         Organisation merchant = new Organisation();
         merchant.setUpdatedAt(version);
         OrganisationProduct kyb = new OrganisationProduct();
-        kyb.setStatus("PENDING");
+        kyb.setStatus(OrganisationProductStatus.PENDING);
         KycDocument document = new KycDocument();
         document.setId(44L);
-        document.setStatus("UPLOADED");
+        document.setStatus(DocumentStatus.UPLOADED);
         when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(merchant));
         when(products.findByOrganisationIdAndProduct_CodeAndProductRoleAndDeletedFalse(12L, "psp", "MERCHANT")).thenReturn(Optional.of(kyb));
         when(people.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L)).thenReturn(List.of());
@@ -125,7 +128,7 @@ class KybDecisionServiceTest {
         creator(7);
         Organisation merchant = new Organisation();
         OrganisationProduct kyb = new OrganisationProduct();
-        kyb.setStatus("PENDING");
+        kyb.setStatus(OrganisationProductStatus.PENDING);
         when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(merchant));
         when(products.findByOrganisationIdAndProduct_CodeAndProductRoleAndDeletedFalse(12L, "psp", "MERCHANT")).thenReturn(Optional.of(kyb));
         when(people.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L)).thenReturn(List.of());
@@ -134,7 +137,7 @@ class KybDecisionServiceTest {
 
         service.decide(12, new KybDecisionRequest(KybDecision.APPROVE, null), actor(8));
 
-        assertThat(merchant.getStatus()).isEqualTo("ACTIVE");
+        assertThat(merchant.getStatus()).isEqualTo(OrganisationStatus.ACTIVE);
         verify(merchantSyncService).sendAfterCommit(merchant);
     }
 
@@ -142,7 +145,7 @@ class KybDecisionServiceTest {
     void rejectionLeavesTheMerchantPendingAndSendsNothing() {
         creator(7);
         OrganisationProduct kyb = new OrganisationProduct();
-        kyb.setStatus("PENDING");
+        kyb.setStatus(OrganisationProductStatus.PENDING);
         when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(new Organisation()));
         when(products.findByOrganisationIdAndProduct_CodeAndProductRoleAndDeletedFalse(12L, "psp", "MERCHANT")).thenReturn(Optional.of(kyb));
 

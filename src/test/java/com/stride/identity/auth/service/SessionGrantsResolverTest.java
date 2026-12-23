@@ -1,6 +1,8 @@
 package com.stride.identity.auth.service;
 
 import com.stride.identity.platform.accesscontrol.ActiveRoleAssignments;
+import com.stride.identity.platform.reference.MerchantUserStatus;
+import com.stride.identity.platform.reference.AccountStatus;
 
 import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
@@ -47,7 +49,7 @@ class SessionGrantsResolverTest {
                         org.mockito.Mockito.mock(com.stride.identity.platform.account.UserChannelAccessRepository.class)),
                 clientCredentials);
         var account = new UserAccount();
-        account.setStatus("ACTIVE");
+        account.setStatus(AccountStatus.ACTIVE);
         org.mockito.Mockito.lenient().when(userAccountRepository.findById(7L)).thenReturn(java.util.Optional.of(account));
     }
 
@@ -91,7 +93,7 @@ class SessionGrantsResolverTest {
         RoleAssignment merchant = assignmentFor(role);
         merchant.setOrganisationId(81L);
         OrganisationUser membership = new OrganisationUser();
-        membership.setStatus("ACTIVE");
+        membership.setStatus(MerchantUserStatus.ACTIVE);
         when(roleAssignmentRepository.findActiveByUserAccountId(7L))
                 .thenReturn(List.of(global, merchant));
         when(organisationUserRepository.findByOrganisationIdAndUserAccountIdAndDeletedFalse(81L, 7L))
@@ -126,7 +128,7 @@ class SessionGrantsResolverTest {
     @Test
     void passwordChangeRequiredSuppressesDownstreamGrants() throws Exception {
         var account = new UserAccount();
-        account.setStatus("ACTIVE");
+        account.setStatus(AccountStatus.ACTIVE);
         account.setPasswordChangeRequired(true);
         when(userAccountRepository.findById(7L)).thenReturn(java.util.Optional.of(account));
 

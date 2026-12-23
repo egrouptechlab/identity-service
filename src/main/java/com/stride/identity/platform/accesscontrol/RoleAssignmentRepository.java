@@ -13,7 +13,8 @@ import org.springframework.data.jpa.repository.Query;
  */
 public interface RoleAssignmentRepository extends JpaRepository<RoleAssignment, Long> {
 
-    String IS_ACTIVE = " and ra.deleted = false and ra.status = 'ACTIVE' and ra.role.deleted = false and ra.role.status = 'ACTIVE'";
+    String ACTIVE = "com.stride.identity.platform.reference.ActiveStatus.ACTIVE";
+    String IS_ACTIVE = " and ra.deleted = false and ra.status = " + ACTIVE + " and ra.role.deleted = false and ra.role.status = " + ACTIVE;
 
     /** Every active assignment of a user, global and merchant-scoped. */
     @EntityGraph(attributePaths = {"role", "role.permissions"})

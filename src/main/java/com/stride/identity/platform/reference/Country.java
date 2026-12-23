@@ -1,6 +1,6 @@
 package com.stride.identity.platform.reference;
 
-import com.stride.identity.shared.persistence.BaseEntity;
+import com.stride.identity.shared.persistence.StatusEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -15,8 +15,7 @@ import lombok.NoArgsConstructor;
 @Table(name = "country")
 @Getter
 @NoArgsConstructor
-public class Country extends BaseEntity {
-
+public class Country extends StatusEntity<ActiveStatus> {
     @Column(name = "country_code", nullable = false)
     private String countryCode;
 

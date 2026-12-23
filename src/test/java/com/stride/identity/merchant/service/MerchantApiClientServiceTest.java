@@ -1,6 +1,7 @@
 package com.stride.identity.merchant.service;
 
 import com.stride.identity.merchant.dto.ApiClientCreateRequest;
+import com.stride.identity.platform.reference.ApiClientStatus;
 import com.stride.identity.merchant.dto.ApiClientResponse;
 import com.stride.identity.merchant.dto.ApiClientStatusRequest;
 
@@ -79,7 +80,7 @@ class MerchantApiClientServiceTest {
         Instant version = Instant.parse("2026-03-10T09:00:00Z");
         ApiClient client = new ApiClient();
         client.setUpdatedAt(version);
-        client.setStatus("REVOKED");
+        client.setStatus(ApiClientStatus.REVOKED);
         when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(new Organisation()));
         when(clients.findByIdAndOrganisationIdAndDeletedFalse(4L, 12L)).thenReturn(Optional.of(client));
 
@@ -93,7 +94,7 @@ class MerchantApiClientServiceTest {
         ApiClient client = new ApiClient();
         client.setId(4L);
         client.setOrganisationId(12L);
-        client.setStatus("ACTIVE");
+        client.setStatus(ApiClientStatus.ACTIVE);
         when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(new Organisation()));
         when(clients.findByIdAndOrganisationIdAndDeletedFalse(4L, 12L)).thenReturn(Optional.of(client));
         when(assignments.findActiveByApiClientIdAndOrganisationId(4L, 12L)).thenReturn(List.of());
@@ -101,7 +102,7 @@ class MerchantApiClientServiceTest {
         service.changeStatus(12, 4, new ApiClientStatusRequest("SUSPEND", "Merchant requested suspension."), actor);
 
         verify(clientSessions).endAllSessions(4L);
-        assertThat(client.getStatus()).isEqualTo("SUSPENDED");
+        assertThat(client.getStatus()).isEqualTo(ApiClientStatus.SUSPENDED);
     }
 
     @Test
@@ -139,7 +140,7 @@ class MerchantApiClientServiceTest {
 
     private static com.stride.identity.shared.dto.StatusCount statusCount(String status, long total) {
         return new com.stride.identity.shared.dto.StatusCount() {
-            public String getStatus() { return status; }
+            public Enum<?> getStatus() { return ApiClientStatus.valueOf(status); }
             public long getTotal() { return total; }
         };
     }
@@ -147,7 +148,7 @@ class MerchantApiClientServiceTest {
     private static ApiClient apiClient(String status, String environment) {
         ApiClient client = new ApiClient();
         client.setOrganisationId(12L);
-        client.setStatus(status);
+        client.setStatus(ApiClientStatus.valueOf(status));
         client.setEnvironment(environment);
         return client;
     }

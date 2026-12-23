@@ -12,12 +12,15 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * The columns every business table has: its id, when the row was created and last changed, and its
- * status with an optional reason. Each entity decides which status values it allows.
+ * The generated id and the two timestamps every table has. Tables with a status extend
+ * {@link StatusEntity}.
  *
- * <p>Both timestamps default to the current time for a new row; a service that edits a row sets
- * {@code updatedAt} itself. {@code status} has no default here: a missing status must fail, not
- * become active.</p>
+ * <p>Unlike payout and collection, the timestamps are {@link Instant}s that the services set, not
+ * Hibernate's {@code @CreationTimestamp}/{@code @UpdateTimestamp}. The portal echoes
+ * {@code updatedAt} back on each edit, and {@code RowVersions} compares it exactly, so the value
+ * returned must equal the one stored: both default to now at database precision
+ * ({@link DbTime}), and a service that edits a row moves {@code updatedAt} with
+ * {@code RowVersions.nextUpdatedAt}.</p>
  */
 @MappedSuperclass
 @Getter
@@ -27,12 +30,6 @@ public abstract class BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @Column(name = "status", nullable = false)
-    private String status;
-
-    @Column(name = "status_description")
-    private String statusDescription;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = DbTime.now(Clock.systemUTC());

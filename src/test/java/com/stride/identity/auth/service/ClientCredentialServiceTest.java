@@ -1,6 +1,9 @@
 package com.stride.identity.auth.service;
 
 import com.stride.identity.auth.dto.ClientAccessTokenResponse;
+import com.stride.identity.platform.reference.ApiClientStatus;
+import com.stride.identity.platform.reference.OrganisationStatus;
+import com.stride.identity.platform.reference.OrganisationProductStatus;
 import com.stride.identity.auth.dto.ClientCredentialsRequest;
 import com.stride.identity.auth.config.AuthProperties;
 import com.stride.identity.platform.accesscontrol.Role;
@@ -66,7 +69,7 @@ class ClientCredentialServiceTest {
         client.setClientKey("sandbox_m12_abc");
         client.setClientSecretHash("current-hash");
         client.setEnvironment("SANDBOX");
-        client.setStatus("ACTIVE");
+        client.setStatus(ApiClientStatus.ACTIVE);
         client.setAccessTokenTtlSeconds(3600);
         var merchant = new Organisation();
         lenient().when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(merchant));
@@ -128,7 +131,7 @@ class ClientCredentialServiceTest {
     @Test
     void revokedClientCannotGetPeerGrants() {
         var client = new ApiClient();
-        client.setStatus("REVOKED");
+        client.setStatus(ApiClientStatus.REVOKED);
         when(clients.findById(9L)).thenReturn(Optional.of(client));
 
         assertThatThrownBy(() -> service.resolveGrants(9L)).isInstanceOf(UnauthorizedException.class);
@@ -138,7 +141,7 @@ class ClientCredentialServiceTest {
     @Test
     void aClientFromAnotherEnvironmentCannotGetPeerGrants() {
         var client = new ApiClient();
-        client.setStatus("ACTIVE");
+        client.setStatus(ApiClientStatus.ACTIVE);
         client.setEnvironment("LIVE");
         client.setOrganisationId(12L);
         when(clients.findById(9L)).thenReturn(Optional.of(client));
@@ -203,7 +206,7 @@ class ClientCredentialServiceTest {
         var client = activeSandboxClient();
         client.setEnvironment("LIVE");
         var merchant = new Organisation();
-        merchant.setStatus(merchantStatus);
+        merchant.setStatus(OrganisationStatus.valueOf(merchantStatus));
         when(clients.findById(9L)).thenReturn(Optional.of(client));
         when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(merchant));
         lenient().when(products.findByOrganisationIdInAndDeletedFalse(List.of(12L)))
@@ -229,7 +232,7 @@ class ClientCredentialServiceTest {
         ReflectionTestUtils.setField(product, "code", code);
         var merchantProduct = new OrganisationProduct();
         merchantProduct.setProduct(product);
-        merchantProduct.setStatus(status);
+        merchantProduct.setStatus(OrganisationProductStatus.valueOf(status));
         return merchantProduct;
     }
 }

@@ -1,6 +1,8 @@
 package com.stride.identity.merchant.mapper;
 
 import com.stride.identity.merchant.model.MerchantFeature;
+import com.stride.identity.platform.reference.OrganisationProductStatus;
+import com.stride.identity.platform.reference.OrganisationStatus;
 
 import com.stride.identity.merchant.dto.MerchantCaptureRequest;
 import com.stride.identity.merchant.dto.MerchantFeatureResponse;
@@ -14,7 +16,6 @@ import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.organisation.OrganisationProduct;
 import com.stride.identity.platform.reference.Country;
 import com.stride.identity.platform.reference.Product;
-import com.stride.identity.platform.reference.StatusCodes;
 import com.stride.identity.shared.util.TextNormaliser;
 import java.time.Instant;
 import org.springframework.stereotype.Component;
@@ -39,7 +40,7 @@ public class MerchantMapper {
         merchant.setPhoneNumber(TextNormaliser.trimOrNull(request.getPhoneNumber()));
         merchant.setWebsite(TextNormaliser.trimOrNull(request.getWebsite()));
         merchant.setCountry(country);
-        merchant.setStatus(StatusCodes.PENDING);
+        merchant.setStatus(OrganisationStatus.PENDING);
         merchant.setCreatedAt(now);
         merchant.setUpdatedAt(now);
         return merchant;
@@ -51,7 +52,7 @@ public class MerchantMapper {
         kyb.setOrganisationId(merchantId);
         kyb.setProduct(pspProduct);
         kyb.setProductRole(MerchantCodes.MERCHANT_ROLE);
-        kyb.setStatus(StatusCodes.PENDING);
+        kyb.setStatus(OrganisationProductStatus.PENDING);
         kyb.setCreatedAt(now);
         kyb.setUpdatedAt(now);
         return kyb;
@@ -74,7 +75,7 @@ public class MerchantMapper {
                 .countryCode(merchant.getCountry().getCountryCode())
                 .countryName(merchant.getCountry().getName())
                 .merchantCode(null)
-                .status(merchant.getStatus())
+                .status(merchant.getStatus().name())
                 .statusDescription(merchant.getStatusDescription())
                 .kybStatus(progress.getKybStatus())
                 .kybStatusDescription(progress.getKybStatusDescription())
@@ -93,13 +94,13 @@ public class MerchantMapper {
 
     /** A feature as the list shows it, without whether it is synced. */
     public MerchantFeatureResponse toFeatureSummaryResponse(OrganisationProduct feature) {
-        return MerchantFeatureResponse.builder().feature(featureOf(feature)).status(feature.getStatus())
+        return MerchantFeatureResponse.builder().feature(featureOf(feature)).status(feature.getStatus().name())
                 .statusDescription(feature.getStatusDescription()).build();
     }
 
     /** A feature as the profile shows it, with whether it is synced. */
     public MerchantFeatureResponse toFeatureDetailResponse(OrganisationProduct feature) {
-        return MerchantFeatureResponse.builder().feature(featureOf(feature)).status(feature.getStatus())
+        return MerchantFeatureResponse.builder().feature(featureOf(feature)).status(feature.getStatus().name())
                 .statusDescription(feature.getStatusDescription()).synced(false).build();
     }
 
@@ -120,7 +121,7 @@ public class MerchantMapper {
                 .countryId(country.getId())
                 .countryCode(country.getCountryCode().trim())
                 .currencyCode(country.getCurrency().getCurrencyCode().trim())
-                .identityStatus(merchant.getStatus())
+                .identityStatus(merchant.getStatus().name())
                 .build();
     }
 }

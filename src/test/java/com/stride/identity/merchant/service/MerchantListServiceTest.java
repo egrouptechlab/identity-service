@@ -1,6 +1,9 @@
 package com.stride.identity.merchant.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.stride.identity.platform.reference.DocumentStatus;
+import com.stride.identity.platform.reference.OrganisationStatus;
+import com.stride.identity.platform.reference.OrganisationProductStatus;
 import com.stride.identity.merchant.model.MerchantFeature;
 
 import com.stride.identity.merchant.model.Stage;
@@ -112,7 +115,7 @@ class MerchantListServiceTest {
         organisation.setLegalName("Acme Traders Limited");
         organisation.setTradingName("Acme Traders");
         organisation.setRegistrationNumber("PVT-2019-001234");
-        organisation.setStatus("ACTIVE");
+        organisation.setStatus(OrganisationStatus.ACTIVE);
         organisation.setDeleted(false);
         organisation.setCreatedAt(Instant.parse("2026-03-10T09:00:00Z"));
         organisation.setUpdatedAt(Instant.parse("2026-03-12T09:00:00Z"));
@@ -126,7 +129,7 @@ class MerchantListServiceTest {
         OrganisationProduct op = new OrganisationProduct();
         op.setOrganisationId(organisationId);
         op.setProductRole(productRole);
-        op.setStatus(status);
+        op.setStatus(OrganisationProductStatus.valueOf(status));
         Product product = new Product();
         set(product, "code", productCode);
         op.setProduct(product);
@@ -291,8 +294,8 @@ class MerchantListServiceTest {
                 .thenReturn(new PageImpl<>(List.of(organisation), PageRequest.of(0, 25), 1));
         when(organisationProductRepository.findByOrganisationIdInAndDeletedFalse(List.of(1L))).thenReturn(List.of(kyb));
         when(kycDocumentRepository.countByOrganisationIdIn(List.of(1L))).thenReturn(List.of(documentCount(1L, 3)));
-        when(kycDocumentRepository.countByOrganisationIdInAndStatus(List.of(1L), "UPLOADED")).thenReturn(List.of(documentCount(1L, 1)));
-        when(kycDocumentRepository.countLinkedPersonDocumentsByOrganisationIdInAndStatus(List.of(1L), "UPLOADED"))
+        when(kycDocumentRepository.countByOrganisationIdInAndStatus(List.of(1L), DocumentStatus.UPLOADED)).thenReturn(List.of(documentCount(1L, 1)));
+        when(kycDocumentRepository.countLinkedPersonDocumentsByOrganisationIdInAndStatus(List.of(1L), DocumentStatus.UPLOADED))
                 .thenReturn(List.of(documentCount(1L, 1)));
         when(organisationPersonRepository.countByOrganisationIdIn(List.of(1L))).thenReturn(List.of(organisationCount(1L, 2)));
         when(organisationUserRepository.countByOrganisationIdIn(List.of(1L))).thenReturn(List.of(organisationCount(1L, 4)));

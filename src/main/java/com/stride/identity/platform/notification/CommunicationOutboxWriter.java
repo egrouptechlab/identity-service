@@ -1,6 +1,7 @@
 package com.stride.identity.platform.notification;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.stride.identity.shared.util.DbTime;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -48,8 +49,9 @@ public class CommunicationOutboxWriter {
         CommunicationOutboxEvent row = new CommunicationOutboxEvent();
         row.setEventId(UUID.randomUUID().toString());
         row.setEventType("communication.requested");
-        row.setCreatedAt(LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
-        row.setNextAttemptAt(row.getCreatedAt().plusSeconds(30));
+        row.setCreatedAt(DbTime.now(clock));
+        row.setUpdatedAt(row.getCreatedAt());
+        row.setNextAttemptAt(LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).plusSeconds(30));
         try {
             row.setPayload(json.writeValueAsString(payload));
         } catch (JsonProcessingException error) {

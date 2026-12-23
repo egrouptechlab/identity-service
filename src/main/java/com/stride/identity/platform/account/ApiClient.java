@@ -1,6 +1,7 @@
 package com.stride.identity.platform.account;
 
-import com.stride.identity.shared.persistence.BaseEntity;
+import com.stride.identity.shared.persistence.StatusEntity;
+import com.stride.identity.platform.reference.ApiClientStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -16,7 +17,7 @@ import java.time.Instant;
 @Getter
 @Setter
 @NoArgsConstructor
-public class ApiClient extends BaseEntity {
+public class ApiClient extends StatusEntity<ApiClientStatus> {
     @Column(name = "client_type", nullable = false)
     private String clientType;
     @Column(name = "organisation_id")

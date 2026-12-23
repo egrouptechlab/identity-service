@@ -1,11 +1,12 @@
 package com.stride.identity.platform.accesscontrol;
 
 import com.stride.identity.platform.account.AccountCodes;
+import com.stride.identity.platform.reference.MerchantUserStatus;
+import com.stride.identity.platform.reference.ChannelAccessStatus;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.organisation.OrganisationUserRepository;
 import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.account.UserChannelAccessRepository;
-import com.stride.identity.platform.reference.StatusCodes;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -40,13 +41,13 @@ public class ActiveRoleAssignments {
     private boolean backOfficeAllowed(UserAccount account) {
         return !account.isBackOffice() || userChannelAccessRepository
                 .findByUserAccountIdAndChannel(account.getId(), AccountCodes.BACK_OFFICE_CHANNEL)
-                .map(access -> !AccountCodes.CHANNEL_BLOCKED.equals(access.getStatus())).orElse(true);
+                .map(access -> access.getStatus() != ChannelAccessStatus.BLOCKED).orElse(true);
     }
 
     /** {@code true} while the user's link to the merchant exists and is {@code ACTIVE}. */
     public boolean isActiveMemberOf(long organisationId, long userAccountId) {
         return organisationUserRepository.findByOrganisationIdAndUserAccountIdAndDeletedFalse(organisationId, userAccountId)
-                .map(link -> StatusCodes.ACTIVE.equals(link.getStatus()))
+                .map(link -> link.getStatus() == MerchantUserStatus.ACTIVE)
                 .orElse(false);
     }
 }

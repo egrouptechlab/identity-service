@@ -1,11 +1,11 @@
 package com.stride.identity.merchant.mapper;
 
 import com.stride.identity.merchant.model.DocumentOwnerType;
+import com.stride.identity.platform.reference.DocumentStatus;
 
 import com.stride.identity.merchant.dto.DocumentUploadRequest;
 import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.model.KycDocument;
-import com.stride.identity.platform.reference.StatusCodes;
 import java.time.Instant;
 import org.springframework.stereotype.Component;
 
@@ -27,7 +27,7 @@ public class KybDocumentMapper {
         document.setFileUrl(request.getFile().getUrl().trim());
         document.setMimeType(request.getFile().getMimeType());
         document.setFileSizeBytes(request.getFile().getSizeBytes());
-        document.setStatus(StatusCodes.UPLOADED);
+        document.setStatus(DocumentStatus.UPLOADED);
         document.setCreatedAt(now);
         document.setUpdatedAt(now);
         return document;
@@ -48,7 +48,7 @@ public class KybDocumentMapper {
                 .documentNumber(document.getDocumentNumber())
                 .mimeType(document.getMimeType())
                 .fileSizeBytes(document.getFileSizeBytes())
-                .status(document.getStatus())
+                .status(document.getStatus().name())
                 .statusDescription(document.getStatusDescription())
                 .uploadedBy(uploadedBy)
                 .reviewedBy(reviewedBy)

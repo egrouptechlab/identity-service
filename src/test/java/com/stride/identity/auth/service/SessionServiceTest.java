@@ -1,6 +1,7 @@
 package com.stride.identity.auth.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.stride.identity.platform.reference.AccountStatus;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -65,7 +66,7 @@ class SessionServiceTest {
     void setUp() {
         sessionService = new SessionService(redis, PROPERTIES, CLOCK, objectMapper, userAccountRepository);
         var activeAccount = new UserAccount();
-        activeAccount.setStatus("ACTIVE");
+        activeAccount.setStatus(AccountStatus.ACTIVE);
         lenient().when(userAccountRepository.findById(42L)).thenReturn(java.util.Optional.of(activeAccount));
         // Rotation takes out a short-lived lock before touching anything else; free by default so
         // tests that don't care about the lock itself don't have to stub it individually.
@@ -122,7 +123,7 @@ class SessionServiceTest {
         var first = sessionService.openSession(42L);
         stubRefreshSessionLookup(first.getRefreshToken(), 42L, "fam-1");
         var suspended = new UserAccount();
-        suspended.setStatus("SUSPENDED");
+        suspended.setStatus(AccountStatus.SUSPENDED);
         when(userAccountRepository.findById(42L)).thenReturn(java.util.Optional.of(suspended));
 
         assertThatThrownBy(() -> sessionService.refreshSession(first.getRefreshToken()))
@@ -134,7 +135,7 @@ class SessionServiceTest {
         var first = sessionService.openSession(42L);
         stubRefreshSessionLookup(first.getRefreshToken(), 42L, "fam-1");
         var account = new UserAccount();
-        account.setStatus("ACTIVE");
+        account.setStatus(AccountStatus.ACTIVE);
         account.setPasswordChangeRequired(true);
         when(userAccountRepository.findById(42L)).thenReturn(java.util.Optional.of(account));
 

@@ -131,7 +131,7 @@ public class MerchantCaptureService {
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(AuditAction.MERCHANT_CREATED)
                 .aboutMerchant(merchant.getId())
-                .newValues(Map.of(AuditFields.ID, merchant.getId(), AuditFields.STATUS, merchant.getStatus()))
+                .newValues(Map.of(AuditFields.ID, merchant.getId(), AuditFields.STATUS, merchant.getStatus().name()))
                 .build());
     }
 }
