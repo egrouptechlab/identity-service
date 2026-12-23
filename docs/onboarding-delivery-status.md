@@ -105,7 +105,14 @@ every service` with each service's result, and the merchant's next change sends 
 
 Back-office staff with `psp.merchant.sync` can force the same send on demand with
 `POST /merchants/{id}/resync`. The response carries each service's outcome, so a refused call can be
-seen without reading the log. This does not change when the automatic send fires.
+seen without reading the log. This does not change when the automatic send fires. A resync also logs
+its own `[MerchantSync][Resync]` line with the same organisation id, identity status and per-service
+results, so operators watching for `[MerchantSync][Send]` failures know where to look for a manual
+resync's outcome too.
+
+A database that was already seeded before `psp.merchant.sync` existed has no way to grant it until
+`database/identity_mssql_patch.sql` is re-run; that file's `psp.merchant.sync` block is idempotent
+and safe to apply to a running environment.
 
 Deliver the merchant's currency and country (Administration → Reference data) before capturing it;
 otherwise Collection and Payout refuse the merchant with 422.
