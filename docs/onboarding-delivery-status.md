@@ -103,6 +103,10 @@ A service with a blank URL or token is skipped (`NOT_CONFIGURED`). A refused or 
 the user's request and is not retried: it is logged as `[MerchantSync][Send] merchant not sent to
 every service` with each service's result, and the merchant's next change sends it again.
 
+Back-office staff with `psp.merchant.sync` can force the same send on demand with
+`POST /merchants/{id}/resync`. The response carries each service's outcome, so a refused call can be
+seen without reading the log. This does not change when the automatic send fires.
+
 Deliver the merchant's currency and country (Administration → Reference data) before capturing it;
 otherwise Collection and Payout refuse the merchant with 422.
 

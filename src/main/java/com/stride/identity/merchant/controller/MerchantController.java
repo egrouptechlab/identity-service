@@ -9,12 +9,14 @@ import com.stride.identity.merchant.dto.MerchantListFilter;
 import com.stride.identity.merchant.dto.MerchantOptionsResponse;
 import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.dto.MerchantRowResponse;
+import com.stride.identity.merchant.dto.MerchantSyncResult;
 import com.stride.identity.merchant.service.KybDecisionService;
 import com.stride.identity.merchant.service.MerchantCaptureService;
 import com.stride.identity.merchant.service.MerchantContactService;
 import com.stride.identity.merchant.service.MerchantListService;
 import com.stride.identity.merchant.service.MerchantOptionsService;
 import com.stride.identity.merchant.service.MerchantProfileService;
+import com.stride.identity.merchant.service.MerchantSyncService;
 import com.stride.identity.merchant.service.MerchantUpdateService;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.dto.ApiResponse;
@@ -53,6 +55,7 @@ public class MerchantController {
     private final MerchantUpdateService updateService;
     private final MerchantContactService contactService;
     private final KybDecisionService kybDecisionService;
+    private final MerchantSyncService merchantSyncService;
 
     @GetMapping
     @PreAuthorize(Permissions.CAN_VIEW_MERCHANT)
@@ -139,5 +142,12 @@ public class MerchantController {
             @AuthenticationPrincipal AccessSession actor,
             @Valid @RequestBody KybDecisionRequest body) {
         return ApiResponses.ok(kybDecisionService.decide(id, body, actor));
+    }
+
+    @PostMapping("/{id}/resync")
+    @PreAuthorize(Permissions.CAN_SYNC_MERCHANT)
+    public ResponseEntity<ApiResponse<MerchantSyncResult>> resync(@PathVariable long id,
+            @AuthenticationPrincipal AccessSession actor) {
+        return ApiResponses.ok(merchantSyncService.resync(id, actor));
     }
 }

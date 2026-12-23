@@ -25,6 +25,7 @@ repo, only through whatever call or outbox event reaches those services.
 | `psp.merchant.edit` | Capture, edit, documents, users, API keys, collection and payout setup | Onboarding officer and approver |
 | `psp.kyb.review` | Document review, checks | Onboarding officer and approver |
 | `psp.kyb.approve` | KYB decision | Onboarding approver |
+| `psp.merchant.sync` | Resend a merchant to the services on demand | Onboarding officer and approver, CBO |
 | `psp.feature.manage` | Enable, suspend, reactivate features | Onboarding approver |
 | `psp.fee.manage` | Collection fee plan windows | Collections supervisor |
 | `psp.payout.fee_manage` | Payout fee plan windows | Payout approver |

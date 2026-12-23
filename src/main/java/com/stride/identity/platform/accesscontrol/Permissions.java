@@ -16,6 +16,7 @@ public class Permissions {
     public static final String MERCHANT_EDIT = "psp.merchant.edit";
     public static final String KYB_REVIEW = "psp.kyb.review";
     public static final String KYB_APPROVE = "psp.kyb.approve";
+    public static final String MERCHANT_SYNC = "psp.merchant.sync";
     public static final String REFERENCE_SYNC = "REFERENCE_SYNC";
     /** Manage back-office users. The stored code keeps its original {@code staff} name. */
     public static final String USERS_MANAGE = "psp.staff.manage";
@@ -26,6 +27,7 @@ public class Permissions {
     public static final String CAN_EDIT_MERCHANT = "hasAuthority('" + MERCHANT_EDIT + "')";
     public static final String CAN_REVIEW_KYB = "hasAuthority('" + KYB_REVIEW + "')";
     public static final String CAN_APPROVE_KYB = "hasAuthority('" + KYB_APPROVE + "')";
+    public static final String CAN_SYNC_MERCHANT = "hasAuthority('" + MERCHANT_SYNC + "')";
     public static final String CAN_SYNC_REFERENCE = "hasAuthority('" + REFERENCE_SYNC + "')";
     public static final String CAN_MANAGE_USERS = "hasAuthority('" + USERS_MANAGE + "')";
     public static final String CAN_VIEW_AUDIT = "hasAuthority('" + AUDIT_VIEW + "')";

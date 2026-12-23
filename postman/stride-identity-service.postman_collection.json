@@ -1045,6 +1045,25 @@
             },
             "description": "ONB-05. `decision` is APPROVE or REJECT (REJECT requires a `reason`). Requires psp.kyb.approve; refused 403 KYB_MAKER_CHECKER if this session also created the merchant (maker ≠ checker)."
           }
+        },
+        {
+          "name": "Resync merchant",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/merchants/{{merchant_id}}/resync",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "merchants",
+                "{{merchant_id}}",
+                "resync"
+              ]
+            },
+            "description": "Requires psp.merchant.sync. Forces one merchant out to Collection, Payout and Finance on demand and returns each service's outcome."
+          }
         }
       ]
     },
