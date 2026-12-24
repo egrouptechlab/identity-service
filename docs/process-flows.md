@@ -322,6 +322,10 @@ sequenceDiagram
 The actor who performs this call is the one `KybDecisionService` will later block from approving
 this same merchant's KYB — see §5.3.
 
+Capture sends nothing to Collection, Payout or Finance, and neither does an edit to a still-`PENDING`
+merchant's trading name, email or country (`MerchantUpdateService.update`) — the merchant's first
+automatic send happens at KYB approval; see §5.3.
+
 ### 5.2 Documents and checks — `/merchants/{id}/...` (ONB-04)
 
 `MerchantDocumentService` never stores a file — the portal uploads to document storage itself and
@@ -353,8 +357,9 @@ flowchart TD
     Blockers -- yes --> DoApprove["KYB -> ACTIVE\nmerchant -> ACTIVE"]
     DoReject --> Audit[AuditWriter.record\nKYB_REJECTED]
     DoApprove --> Audit2[AuditWriter.record\nKYB_APPROVED]
+    Audit2 --> Sync[MerchantSyncService.sendAfterCommit\nmerchant's first automatic send]
     Audit --> Done([return refreshed profile])
-    Audit2 --> Done
+    Sync --> Done
 ```
 
 Implementation notes that matter if you touch this method:
@@ -369,6 +374,10 @@ Implementation notes that matter if you touch this method:
   longer `PENDING` and is refused. There are no JPA `@Version` fields.
 - Approving does **two** writes in the same transaction: the KYB product row and the merchant
   (`Organisation`) row both flip to `ACTIVE`.
+- **Approval is what sends the merchant anywhere.** Capture and pre-approval edits send nothing
+  (§5.1); `sendAfterCommit` here is the merchant's first automatic send to Collection, Payout and
+  Finance. A manual resync (`psp.merchant.sync`, `POST /merchants/{id}/resync`) follows the same
+  rule and is refused with 422 `MERCHANT_NOT_ACTIVE` before approval.
 
 ### 5.4 Derived status — `MerchantStatusCalculator`
 
