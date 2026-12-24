@@ -9,7 +9,10 @@ import com.stride.identity.platform.audit.AuditWriter;
 import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.paymentservice.PaymentServiceClient;
 import com.stride.identity.platform.paymentservice.PaymentServiceSettings;
+import com.stride.identity.platform.reference.OrganisationStatus;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.shared.exception.ErrorCode;
+import com.stride.identity.shared.exception.ValidationException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +28,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * ({@code PUT /internal/identity/merchants/{organisationId}}) once the change that needs it has committed,
  * so a rolled-back change sends nothing. A failed call is logged with the service and result and is not
  * retried; the merchant's next change sends it again. The back office can also force a resend on demand
- * through {@link #resync}, which is always audited before any network call starts.
+ * through {@link #resync}, which is always audited before any network call starts, and refuses a
+ * merchant that hasn't passed KYB approval yet.
  */
 @Service
 @RequiredArgsConstructor
@@ -61,6 +65,7 @@ public class MerchantSyncService {
     /** Re-sends one merchant now, on demand, audited before any network call starts. */
     public MerchantSyncResult resync(long merchantId, AccessSession actor) {
         Organisation merchant = merchantLookup.requireWithCountry(merchantId);
+        requireApproved(merchant);
         MerchantSyncRequest request = merchantMapper.toSyncRequest(merchant);
         auditWriter.record(AuditEntry.performedBy(actor)
                 .action(AuditAction.MERCHANT_SYNC_REQUESTED)
@@ -71,6 +76,13 @@ public class MerchantSyncService {
         log.info("[MerchantSync][Resync] merchant resynced on demand: organisationId={}, identityStatus={}, results={}",
                 merchantId, request.getIdentityStatus(), results);
         return new MerchantSyncResult(merchantId, results);
+    }
+
+    /** A merchant not yet through KYB approval has never been sent and can't be resent on demand either. */
+    private static void requireApproved(Organisation merchant) {
+        if (merchant.getStatus() == OrganisationStatus.PENDING) {
+            throw new ValidationException(ErrorCode.MERCHANT_NOT_ACTIVE, "KYB must be approved before this merchant can be synced.", null);
+        }
     }
 
     private Map<String, String> dispatch(MerchantSyncRequest request) {

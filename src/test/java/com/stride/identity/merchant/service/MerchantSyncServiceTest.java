@@ -15,7 +15,9 @@ import com.stride.identity.platform.paymentservice.PaymentServiceSettings;
 import com.stride.identity.platform.reference.Country;
 import com.stride.identity.platform.reference.Currency;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.shared.exception.ErrorCode;
 import com.stride.identity.shared.exception.NotFoundException;
+import com.stride.identity.shared.exception.ValidationException;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.util.List;
@@ -130,6 +132,18 @@ class MerchantSyncServiceTest {
         verify(auditWriter).record(argThat(entry -> entry.getAction() == AuditAction.MERCHANT_SYNC_REQUESTED
                 && AuditEntityType.ORGANISATION.equals(entry.getEntityType()) && entry.getEntityId() == 12L
                 && entry.getOrganisationId() == 12L));
+    }
+
+    @Test
+    void resyncRefusesAMerchantNotYetApproved() {
+        Organisation pending = merchant();
+        pending.setStatus(OrganisationStatus.PENDING);
+        when(merchantLookup.requireWithCountry(12L)).thenReturn(pending);
+        AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7L, "family");
+
+        assertThatThrownBy(() -> service.resync(12L, actor))
+                .isInstanceOfSatisfying(ValidationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.MERCHANT_NOT_ACTIVE));
+        verifyNoInteractions(auditWriter);
     }
 
     @Test

@@ -105,8 +105,10 @@ the user's request and is not retried: it is logged as `[MerchantSync][Send] mer
 every service` with each service's result, and the merchant's next change sends it again.
 
 Back-office staff with `psp.merchant.sync` can force the same send on demand with
-`POST /merchants/{id}/resync`. The response carries each service's outcome, so a refused call can be
-seen without reading the log. This does not change when the automatic send fires. A resync also logs
+`POST /merchants/{id}/resync`, refused with 422 `MERCHANT_NOT_ACTIVE` while the merchant is still
+`PENDING` — the same rule the automatic send follows. The response carries each service's outcome,
+so a refused call can be seen without reading the log. This does not change when the automatic send
+fires. A resync also logs
 its own `[MerchantSync][Resync]` line with the same organisation id, identity status and per-service
 results, so operators watching for `[MerchantSync][Send]` failures know where to look for a manual
 resync's outcome too.
