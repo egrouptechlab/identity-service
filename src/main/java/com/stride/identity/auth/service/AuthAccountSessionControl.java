@@ -4,7 +4,7 @@ import com.stride.identity.platform.account.AccountSessionControl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/** The auth module's implementation of {@link AccountSessionControl}. */
+/** Keeps merchant and user administration independent of the auth module. */
 @Service
 @RequiredArgsConstructor
 public class AuthAccountSessionControl implements AccountSessionControl {

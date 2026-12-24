@@ -80,6 +80,14 @@ in `Response`; internal value records (e.g. `KybRecords`, `MerchantUserRecord`) 
 in `model` or `service`. A mapper is `<Record>Mapper` with `toNew<Entity>(...)` (request → entity)
 and `to<Thing>Response(...)` (entity → response) methods, and no repository calls or rules.
 
+**Method naming:** a bare verb is not descriptive enough on its own — name the object it acts on,
+so the name alone tells a reader what happens without reading the body or the javadoc:
+`openSession`/`openClientSession` (`SessionService`), `openChallenge`/`verifyChallenge`/
+`resendChallengeCode` (`SignInChallengeService`), never `open`/`verify`/`resend`. This is for
+service and other internal methods. A controller's route handler is the one exception: it stays
+named after its route segment (`login`, `refresh`, `logout`), an already-established, separate
+convention.
+
 **DTO shape:** request and response bodies, filters and internal values with more than three
 fields are classes, not records: responses and values are `@Value @Builder` (or `@Getter
 @Builder`), request bodies add `@Jacksonized` so Jackson binds through the builder and the strict

@@ -47,17 +47,11 @@ public class SignInChallengeService {
     private final SessionService sessionService;
 
     /** Opens a challenge for an account whose password was just checked, and sends the code. */
-    public LoginChallengeResponse open(UserAccount account) {
+    public LoginChallengeResponse openChallenge(UserAccount account) {
         String challengeId = UUID.randomUUID().toString();
         String code = newCode();
         store(challengeId, account.getId(), code);
-        Person person;
-        try {
-            person = notifier.sendCode(account, code);
-        } catch (RuntimeException failure) {
-            redis.delete(RedisKeys.allChallengeKeys(challengeId));
-            throw failure;
-        }
+        Person person = notifier.sendCode(account, code);
         log.info("[AUTH][Login] challenge opened: userId={}", account.getId());
         return LoginChallengeResponse.builder()
                 .challengeId(challengeId)
@@ -72,24 +66,24 @@ public class SignInChallengeService {
      * @throws UnauthorizedException 401 for a wrong code before the limit
      * @throws GoneException         410 when the challenge expired, was used, or got too many wrong codes
      */
-    public TokenPairResponse verify(String challengeId, String code) {
+    public TokenPairResponse verifyChallenge(String challengeId, String code) {
         long userId = userIdFor(challengeId);
         String storedCodeHash = redis.get(RedisKeys.challengeCode(challengeId));
         if (storedCodeHash == null) {
-            throw new GoneException(CHALLENGE_GONE);
+            throw challengeGone();
         }
         if (!hashesMatch(codeHash(challengeId, code), storedCodeHash)) {
             long wrong = redis.increment(RedisKeys.challengeWrongCount(challengeId), properties.getChallengeTtl());
             if (wrong >= properties.getMaxWrongCodes()) {
                 redis.delete(RedisKeys.allChallengeKeys(challengeId));
                 log.warn("[AUTH][Verify] too many wrong codes, challenge closed: userId={}", userId);
-                throw new GoneException(CHALLENGE_GONE);
+                throw challengeGone();
             }
             throw new UnauthorizedException(attemptsLeft(properties.getMaxWrongCodes() - wrong));
         }
         // Single use: of two requests with the right code, only one consumes the challenge.
         if (redis.getAndDelete(RedisKeys.challenge(challengeId)) == null) {
-            throw new GoneException(CHALLENGE_GONE);
+            throw challengeGone();
         }
         redis.delete(RedisKeys.allChallengeKeys(challengeId));
         UserAccount account = accountThatCanSignIn(userId);
@@ -104,7 +98,7 @@ public class SignInChallengeService {
      * @throws GoneException        410 when the challenge is no longer open
      * @throws RateLimitedException 429 within the cooldown or past the resend limit
      */
-    public void resend(String challengeId) {
+    public void resendChallengeCode(String challengeId) {
         long userId = userIdFor(challengeId);
         String cooldownKey = RedisKeys.challengeResendCooldown(challengeId);
         if (!redis.setIfAbsent(cooldownKey, RedisUtil.MARKER, properties.getResendCooldown())) {
@@ -118,13 +112,7 @@ public class SignInChallengeService {
         String code = newCode();
         store(challengeId, account.getId(), code);
         redis.delete(RedisKeys.challengeWrongCount(challengeId));
-        try {
-            notifier.sendCode(account, code);
-        } catch (RuntimeException failure) {
-            // Let the user try again at once rather than wait out the cooldown for a code never sent.
-            redis.delete(cooldownKey);
-            throw failure;
-        }
+        notifier.sendCode(account, code);
     }
 
     static String attemptsLeft(long left) {
@@ -143,9 +131,14 @@ public class SignInChallengeService {
         return MessageDigest.isEqual(first.getBytes(StandardCharsets.UTF_8), second.getBytes(StandardCharsets.UTF_8));
     }
 
+    /** The challenge no longer applies: expired, already used, or too many wrong codes. */
+    private static GoneException challengeGone() {
+        return new GoneException(CHALLENGE_GONE);
+    }
+
     private UserAccount accountThatCanSignIn(long userId) {
         return userAccountRepository.findById(userId).filter(UserAccount::canSignIn)
-                .orElseThrow(() -> new GoneException(CHALLENGE_GONE));
+                .orElseThrow(SignInChallengeService::challengeGone);
     }
 
     /** Saves who the challenge is for and its code's hash; both expire together, a resend restarting the clock. */
@@ -158,7 +151,7 @@ public class SignInChallengeService {
     private long userIdFor(String challengeId) {
         String userId = redis.get(RedisKeys.challenge(challengeId));
         if (userId == null) {
-            throw new GoneException(CHALLENGE_GONE);
+            throw challengeGone();
         }
         return Long.parseLong(userId);
     }

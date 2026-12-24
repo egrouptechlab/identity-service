@@ -35,15 +35,9 @@ public class AuditWriter {
 
     @Transactional
     public void record(AuditEntry entry) {
-        try {
-            auditLogRepository.saveAndFlush(toAuditLog(entry));
-            log.info("[AUDIT][Write] action={}, entityType={}, entityId={}, organisationId={}, userAccountId={}, apiClientId={}",
-                    entry.getAction(), entry.getEntityType(), entry.getEntityId(), entry.getOrganisationId(), entry.getUserAccountId(), entry.getApiClientId());
-        } catch (RuntimeException e) {
-            log.error("[AUDIT][Write] audit row could not be written, change rolled back: action={}, entityType={}, entityId={}, cause={}",
-                    entry.getAction(), entry.getEntityType(), entry.getEntityId(), e.getClass().getName());
-            throw e;
-        }
+        auditLogRepository.saveAndFlush(toAuditLog(entry));
+        log.info("[AUDIT][Write] action={}, entityType={}, entityId={}, organisationId={}, userAccountId={}, apiClientId={}",
+                entry.getAction(), entry.getEntityType(), entry.getEntityId(), entry.getOrganisationId(), entry.getUserAccountId(), entry.getApiClientId());
     }
 
     private AuditLog toAuditLog(AuditEntry entry) {

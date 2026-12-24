@@ -55,7 +55,7 @@ public class SignInService {
         lockout.clearFailures(subject);
         // Back-office accounts need a second step: the password only opens a challenge.
         if (account.get().isBackOffice()) {
-            return challenges.open(account.get());
+            return challenges.openChallenge(account.get());
         }
         return sessionService.openSession(account.get());
     }
