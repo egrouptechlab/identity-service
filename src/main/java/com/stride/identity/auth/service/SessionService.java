@@ -40,6 +40,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class SessionService {
 
+    /**
+     * How long the per-token rotation lock ({@code refreshLock:<hash>}) is held. A healthy
+     * rotation finishes in milliseconds; this is only a safety ceiling so the lock self-expires if
+     * the holding request dies mid-rotation, instead of wedging that token forever.
+     */
     private static final Duration ROTATION_LOCK_TTL = Duration.ofSeconds(5);
     /**
      * Expiry of an API client's family index, renewed on every exchange. It must outlive the
@@ -47,7 +52,15 @@ public class SessionService {
      * would miss a still-valid token.
      */
     private static final Duration CLIENT_FAMILY_INDEX_TTL = Duration.ofDays(1);
+    /**
+     * How long a request that lost the rotation lock ({@link #waitForRotatedPair}) polls for the
+     * winner's result before giving up and reporting 401 to its own caller.
+     */
     private static final Duration WAIT_FOR_ROTATION = Duration.ofSeconds(2);
+    /**
+     * Poll spacing within {@link #WAIT_FOR_ROTATION}: frequent enough to feel instant once the
+     * winner finishes, not so frequent it hammers Redis.
+     */
     private static final Duration ROTATION_POLL_INTERVAL = Duration.ofMillis(25);
     private static final int TOKEN_BYTES = 32;
 
@@ -99,16 +112,21 @@ public class SessionService {
         // This request's own lock value, so it releases only its own lock.
         String lockOwner = UUID.randomUUID().toString();
 
+        // setIfAbsent is atomic in Redis: when two requests race on the same token, exactly one
+        // wins this lock. The winner falls through to rotate below; every other request lands here.
         if (!redis.setIfAbsent(RedisKeys.refreshLock(refreshHash), lockOwner, ROTATION_LOCK_TTL)) {
-            // Another request is rotating this same token right now: return the pair it issues.
+            // Lost the race: another request is rotating this same token right now. Don't also try
+            // to rotate (the token is about to be deleted underneath us) - wait for the winner to
+            // finish instead, and hand back the exact same new pair it issues.
             return waitForRotatedPair(refreshToken, refreshHash).orElseThrow(() -> new UnauthorizedException(UserMessages.SESSION_ENDED));
         }
         try {
+            // Won the lock. First check whether this exact token was already rotated moments ago
+            // (e.g. a retried request whose earlier response never arrived) - if so, replay that
+            // same successor pair instead of spending the token a second time. Otherwise, rotate.
             Optional<TokenPairResponse> pairWithinGrace = findRotatedPair(refreshToken, refreshHash);
-            if (pairWithinGrace.isPresent()) {
-                return requireLiveSuccessor(pairWithinGrace.get());
-            }
-            return rotate(refreshToken, refreshHash);
+            return pairWithinGrace.map(this::requireLiveSuccessor)
+                    .orElseGet(() -> rotate(refreshToken, refreshHash));
         } finally {
             redis.deleteIfEquals(RedisKeys.refreshLock(refreshHash), lockOwner);
         }
@@ -136,10 +154,18 @@ public class SessionService {
             revokeFamily(session.getFamilyId());
             throw new UnauthorizedException(UserMessages.SESSION_ENDED);
         }
+        // Same familyId and the original refreshExpireAt carried forward: rotation never starts a
+        // new family and never extends the session past its original absolute expiry.
         TokenPairResponse rotatedPair = issueTokens(session.getUserAccountId(), session.getFamilyId(), session.getRefreshExpireAt())
                 .toBuilder().passwordChangeRequired(account.isPasswordChangeRequired()).build();
         Duration untilExpiry = Duration.between(clock.instant(), session.getRefreshExpireAt());
+        // Stored under the OLD hash so a late duplicate request presenting the old token can still
+        // find it, sealed with a key derived from that old token itself so only whoever holds it
+        // (in plaintext) can decrypt the pair - Redis never holds the new pair in the clear.
         redis.set(RedisKeys.rotatedRefresh(refreshHash), RotatedPairCipher.seal(refreshToken, toJson(rotatedPair)), properties.getRotationGrace());
+        // Marks the old token as spent, for however long it would otherwise still have been valid.
+        // Presenting it again after this (once past the short grace window above) is the reuse
+        // signal checked in revokeIfReused.
         redis.set(RedisKeys.spentRefresh(refreshHash), String.valueOf(session.getUserAccountId()), untilExpiry);
         return rotatedPair;
     }
@@ -247,6 +273,13 @@ public class SessionService {
         return fromJson(json, TokenPairResponse.class);
     }
 
+    /**
+     * Polls for the token pair a concurrent rotation is producing, up to {@link #WAIT_FOR_ROTATION}.
+     * Each iteration checks the successor pair itself, then whether the lock has already been
+     * released (the winner finished but a last write hadn't landed yet when first checked) - one
+     * more read closes that gap. Returns empty, and {@link #refreshSession} reports 401, only if
+     * neither shows up before the deadline.
+     */
     private Optional<TokenPairResponse> waitForRotatedPair(String refreshToken, String refreshHash) {
         long deadline = System.nanoTime() + WAIT_FOR_ROTATION.toNanos();
         while (System.nanoTime() < deadline) {

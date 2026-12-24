@@ -12,8 +12,11 @@ import org.springframework.context.annotation.Configuration;
 @Setter
 @ConfigurationProperties(prefix = "stride.auth")
 public class AuthProperties {
+    /** Lifetime of one access token; also capped by its session's own refresh expiry. */
     private Duration accessTokenTtl = Duration.ofMinutes(30);
+    /** Absolute lifetime of a session from first login; rotating its refresh token never extends it. */
     private Duration refreshTokenTtl = Duration.ofDays(7);
+    /** How long a just-rotated token pair stays retrievable by its spent predecessor, so concurrent refreshes of the same token get the same result. */
     private Duration rotationGrace = Duration.ofSeconds(10);
     /** Only machine clients for this deployment's environment may exchange credentials. */
     private String clientEnvironment = "LIVE";
