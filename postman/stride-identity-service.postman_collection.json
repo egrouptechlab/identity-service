@@ -1062,7 +1062,7 @@
                 "resync"
               ]
             },
-            "description": "Requires psp.merchant.sync. Forces one merchant out to Collection, Payout and Finance on demand and returns each service's outcome."
+            "description": "Requires psp.merchant.sync. Forces one merchant out to Collection, Payout and Finance on demand and returns each service's outcome. Refused 422 MERCHANT_NOT_ACTIVE until the merchant's KYB is approved — same rule the automatic send follows."
           }
         }
       ]
