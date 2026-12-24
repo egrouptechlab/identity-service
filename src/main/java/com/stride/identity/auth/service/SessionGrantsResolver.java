@@ -30,10 +30,7 @@ public class SessionGrantsResolver {
     private final ActiveRoleAssignments activeRoleAssignments;
     private final ClientCredentialService clientCredentials;
 
-    /**
-     *
-     * The merchant id when every merchant grant is for the same merchant; {@code null} otherwise.
-     */
+    /** The merchant id when every merchant grant is for the same merchant; {@code null} otherwise. */
     private static Long singleMerchantIdOrNull(List<RoleGrant> roleGrants) {
         List<Long> merchantIds = roleGrants.stream().map(RoleGrant::getOrganisationId).filter(Objects::nonNull).distinct().toList();
         return merchantIds.size() == 1 ? merchantIds.getFirst() : null;
