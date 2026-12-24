@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.reference.Country;
 import com.stride.identity.platform.reference.CountryRepository;
+import com.stride.identity.platform.reference.OrganisationStatus;
 import com.stride.identity.platform.organisation.OrganisationRepository;
 import com.stride.identity.platform.audit.AuditWriter;
 import com.stride.identity.shared.exception.ErrorCode;
@@ -51,8 +52,8 @@ class MerchantUpdateServiceTest {
     }
 
     @Test
-    void tradingNameChangeSendsTheMerchantToPaymentServices() {
-        Organisation merchant = merchant();
+    void tradingNameChangeSendsAnApprovedMerchantToPaymentServices() {
+        Organisation merchant = merchant(OrganisationStatus.ACTIVE);
         when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(merchant));
 
         service.update(12, mapper.createObjectNode().put("tradingName", "Acme Two"), actor);
@@ -62,14 +63,23 @@ class MerchantUpdateServiceTest {
 
     @Test
     void websiteOnlyChangeIsNotSent() {
-        when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(merchant()));
+        when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(merchant(OrganisationStatus.ACTIVE)));
 
         service.update(12, mapper.createObjectNode().put("website", "https://acme.example"), actor);
 
         verifyNoInteractions(merchantSyncService);
     }
 
-    private static Organisation merchant() {
+    @Test
+    void tradingNameChangeOnAPendingMerchantIsNotSentUntilKybIsApproved() {
+        when(organisations.findByIdAndDeletedFalse(12L)).thenReturn(Optional.of(merchant(OrganisationStatus.PENDING)));
+
+        service.update(12, mapper.createObjectNode().put("tradingName", "Acme Two"), actor);
+
+        verifyNoInteractions(merchantSyncService);
+    }
+
+    private static Organisation merchant(OrganisationStatus status) {
         Country kenya = new Country();
         ReflectionTestUtils.setField(kenya, "id", 1L);
         Organisation merchant = new Organisation();
@@ -77,6 +87,7 @@ class MerchantUpdateServiceTest {
         merchant.setTradingName("Acme");
         merchant.setRegistrationNumber("PVT-1");
         merchant.setCountry(kenya);
+        merchant.setStatus(status);
         return merchant;
     }
 

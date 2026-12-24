@@ -92,9 +92,10 @@ with `X-Identity-Service-Token` (the same token per service as reference deliver
 | Payout | The same fields as Collection, on its own `merchant` row; only `ACTIVE` merchants can pay out. |
 | Finance | The trading name on `merchant_map`, for reports, creating the row with no payout merchant yet. `identityStatus` does not change the mapping's status, which alone decides whether payouts may be reserved. |
 
-The merchant is sent when it is captured (`PENDING`), when its trading name, email or country
-changes, and when KYB is approved (`ACTIVE`). A rejected KYB leaves the merchant `PENDING` and
-sends nothing. Identity has no suspend or close route yet.
+The merchant is not sent while it is `PENDING`: capturing it, and editing its trading name, email
+or country before KYB is decided, send nothing. Its first send is when KYB is approved (`ACTIVE`);
+after that, the same trading-name/email/country changes send it again. A rejected KYB leaves the
+merchant `PENDING` and sends nothing. Identity has no suspend or close route yet.
 
 How it is sent: after the change commits, Identity calls each configured service's REST API
 directly, in the same request. There is no queue or outbox, and a rolled-back change sends nothing.

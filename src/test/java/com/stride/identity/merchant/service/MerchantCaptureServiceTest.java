@@ -53,15 +53,13 @@ class MerchantCaptureServiceTest {
     MerchantProfileService profiles;
     @Mock
     AuditWriter audit;
-    @Mock
-    MerchantSyncService merchantSyncService;
     MerchantCaptureService service;
 
     @BeforeEach
     void setUp() {
         service = new MerchantCaptureService(organisations, addresses, links, new PersonService(people, new PersonMapper()),
                 organisationProducts, countries, products, profiles, new MerchantMapper(), new MerchantAddressMapper(),
-                new MerchantPersonMapper(), audit, merchantSyncService, Clock.systemUTC());
+                new MerchantPersonMapper(), audit, Clock.systemUTC());
     }
 
     private static MerchantCaptureRequest request(List<MerchantCaptureRequest.Address> addresses) {
@@ -81,7 +79,7 @@ class MerchantCaptureServiceTest {
     void rejectsRepeatedAddressTypeBeforeAnyDatabaseWrite() {
         assertThatThrownBy(() -> service.create(request(List.of(address(), address())), actor()))
                 .isInstanceOf(ValidationException.class);
-        verifyNoInteractions(organisations, addresses, links, people, organisationProducts, audit, merchantSyncService);
+        verifyNoInteractions(organisations, addresses, links, people, organisationProducts, audit);
     }
 
     @Test
@@ -129,6 +127,6 @@ class MerchantCaptureServiceTest {
                 .isInstanceOf(DuplicateMerchantException.class)
                 .satisfies(e -> org.assertj.core.api.Assertions.assertThat(((DuplicateMerchantException) e).getExistingId()).isEqualTo(91L));
         verify(organisations, never()).save(any());
-        verifyNoInteractions(audit, merchantSyncService);
+        verifyNoInteractions(audit);
     }
 }

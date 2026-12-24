@@ -6,6 +6,7 @@ import com.stride.identity.merchant.dto.MerchantProfileResponse;
 import com.stride.identity.merchant.model.EditableMerchantField;
 import com.stride.identity.platform.organisation.Organisation;
 import com.stride.identity.platform.reference.CountryRepository;
+import com.stride.identity.platform.reference.OrganisationStatus;
 import com.stride.identity.platform.organisation.OrganisationRepository;
 import com.stride.identity.platform.audit.AuditAction;
 import com.stride.identity.platform.audit.AuditWriter;
@@ -97,7 +98,8 @@ public class MerchantUpdateService {
         merchant.setUpdatedAt(DbTime.now(clock));
         organisationRepository.save(merchant);
         recordAudit(merchantId, oldValues, newValues, actor);
-        if (SYNCED_FIELDS.stream().anyMatch(body::has)) {
+        // A pending merchant isn't sent anywhere until KYB approves it; that's its first send.
+        if (merchant.getStatus() != OrganisationStatus.PENDING && SYNCED_FIELDS.stream().anyMatch(body::has)) {
             merchantSyncService.sendAfterCommit(merchant);
         }
         return profileService.get(merchantId);
