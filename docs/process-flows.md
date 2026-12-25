@@ -6,6 +6,22 @@ name mentioned next to it. The ONB labels refer to the merchant onboarding route
 scope and remaining integrations are in [`onboarding-delivery-status.md`](onboarding-delivery-status.md),
 and customer registration is in [`customer-registration.md`](customer-registration.md).
 
+## Terms used throughout
+
+- **Merchant / organisation** — the same row, two names: `organisation` in the schema and in
+  cross-section prose (`organisation_id`, `Organisation`), "merchant" in routes and the ONB spec.
+  Not two concepts — don't be thrown when a section switches between them.
+- **KYB** — Know Your Business: the compliance check a merchant passes before going live (§5).
+- **Feature** — one capability a merchant turns on, `COLLECTION` or `PAYOUT` (`MerchantFeature`),
+  each with its own live/suspended state tracked by the *owning* service, not here.
+- **Collection, Payout, Finance** — separate services, not modules of this codebase. This service
+  never calls them directly; they call back here for grants (§4), or this service pushes to them on
+  merchant sync (§5.3, §5.4).
+- **BFF** — Backend for Frontend: the gateway/BFF in §4 is the reverse proxy sitting in front of
+  Collection and Payout.
+- **Family (token family)** — every access + refresh token pair issued from one login; ending the
+  family signs that login out everywhere it was still valid (§2).
+
 ## Contents
 
 1. [Request lifecycle](#1-request-lifecycle)
