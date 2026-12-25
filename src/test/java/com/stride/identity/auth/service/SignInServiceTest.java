@@ -1,6 +1,6 @@
 package com.stride.identity.auth.service;
 
-import com.stride.identity.auth.dto.TokenPairResponse;
+import com.stride.identity.auth.dto.LoginChallengeResponse;
 import com.stride.identity.platform.reference.AccountStatus;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
@@ -15,7 +15,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,7 +27,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * Service-layer tests for {@link SignInService}: direct username/password sign-in, the uniform
- * failure message that hides which part of the credential was wrong, and the lockout/session
+ * failure message that hides which part of the credential was wrong, and the lockout/challenge
  * wiring around it (Task 6 of the Central Authentication plan).
  */
 @ExtendWith(MockitoExtension.class)
@@ -42,9 +41,6 @@ class SignInServiceTest {
     private PasswordEncoder passwordEncoder;
 
     @Mock
-    private SessionService sessionService;
-
-    @Mock
     private SignInLockout lockout;
 
     @Mock
@@ -54,7 +50,7 @@ class SignInServiceTest {
 
     @BeforeEach
     void setUp() {
-        signInService = new SignInService(userAccountRepository, passwordEncoder, sessionService, lockout, challenges);
+        signInService = new SignInService(userAccountRepository, passwordEncoder, lockout, challenges);
     }
 
     @Test
@@ -87,20 +83,20 @@ class SignInServiceTest {
         doThrow(new LockedException("locked")).when(lockout).requireNotLocked(any());
 
         assertThatThrownBy(() -> signInService.login("alice", "right")).isInstanceOf(LockedException.class);
-        verifyNoInteractions(passwordEncoder, sessionService);
+        verifyNoInteractions(passwordEncoder, challenges);
     }
 
     @Test
-    void opensASessionAndClearsFailuresOnTheRightPassword() {
+    void opensAChallengeAndClearsFailuresOnTheRightPassword() {
         var account = activeAccount("alice", "hashed"); // account.id() == 7L
         when(userAccountRepository.findByUsername("alice")).thenReturn(Optional.of(account));
         when(passwordEncoder.matches("right", "hashed")).thenReturn(true);
         when(lockout.subjectForAccount(7L)).thenReturn("account-subject");
-        when(sessionService.openSession(account)).thenReturn(aTokenPair());
+        when(challenges.openChallenge(account)).thenReturn(aChallenge());
 
         var result = signInService.login("alice", "right");
 
-        assertThat(result).isEqualTo(aTokenPair());
+        assertThat(result).isEqualTo(aChallenge());
         verify(lockout).clearFailures("account-subject");
     }
 
@@ -128,10 +124,9 @@ class SignInServiceTest {
         return account;
     }
 
-    private static TokenPairResponse aTokenPair() {
-        return TokenPairResponse.builder()
-                .accessToken("access-token").accessExpireAt(Instant.parse("2026-11-22T08:00:00Z"))
-                .refreshToken("refresh-token").refreshExpireAt(Instant.parse("2026-11-29T08:00:00Z"))
+    private static LoginChallengeResponse aChallenge() {
+        return LoginChallengeResponse.builder()
+                .challengeId("challenge-1").maskedPhone("07•• ••• 123").maskedEmail("al•••••@example.com")
                 .build();
     }
 }

@@ -11,8 +11,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 /**
- * Username/password sign-in. A back-office (STAFF) account's password opens a code challenge
- * ({@link SignInChallengeService}); every other account goes straight into a session.
+ * Username/password sign-in. A correct password always opens a code challenge
+ * ({@link SignInChallengeService}); the session itself is only opened by verifying it.
  *
  * <p>An unknown username, a wrong password and an account that can't sign in all get the same
  * response and count towards the same {@link SignInLockout}, so sign-in never reveals which
@@ -25,12 +25,11 @@ public class SignInService {
 
     private final UserAccountRepository userAccountRepository;
     private final PasswordEncoder passwordEncoder;
-    private final SessionService sessionService;
     private final SignInLockout lockout;
     private final SignInChallengeService challenges;
 
     /**
-     * Checks the username and password and, on success, opens a session directly, or a code challenge for a back-office account.
+     * Checks the username and password and, on success, opens a code challenge.
      *
      * @throws LockedException       423 while sign-in is already locked for this identifier, or when
      *                               an unknown username, a wrong password, or an account that can't
@@ -53,10 +52,6 @@ public class SignInService {
         }
 
         lockout.clearFailures(subject);
-        // Back-office accounts need a second step: the password only opens a challenge.
-        if (account.get().isBackOffice()) {
-            return challenges.openChallenge(account.get());
-        }
-        return sessionService.openSession(account.get());
+        return challenges.openChallenge(account.get());
     }
 }

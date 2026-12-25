@@ -45,10 +45,7 @@ public class AuthSessionController {
         return ApiResponses.ok(currentUsers.getCurrentUser(session));
     }
 
-    /**
-     * Checks the password and returns a session, or a code challenge for a back-office account; see
-     * {@link SignInService#login}.
-     */
+    /** Checks the password and returns a code challenge to verify; see {@link SignInService#login}. */
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<LoginOutcome>> login(@RequestBody @Valid LoginRequest loginRequest) {
         return ApiResponses.ok(signInService.login(loginRequest.getUsername(), loginRequest.getPassword()));
