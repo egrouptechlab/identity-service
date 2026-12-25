@@ -8,17 +8,21 @@ and customer registration is in [`customer-registration.md`](customer-registrati
 
 ## Terms used throughout
 
-- **Merchant / organisation** — the same row, two names: `organisation` in the schema and in
-  cross-section prose (`organisation_id`, `Organisation`), "merchant" in routes and the ONB spec.
-  Not two concepts — don't be thrown when a section switches between them.
+- **Merchant / organisation** — the same row, two names: `organisation` in the schema
+  (`organisation_id`, `Organisation`), "merchant" in routes and the ONB spec. Not two concepts.
 - **KYB** — Know Your Business: the compliance check a merchant passes before going live (§5).
 - **Feature** — one capability a merchant turns on, `COLLECTION` or `PAYOUT` (`MerchantFeature`),
-  each with its own live/suspended state tracked by the *owning* service, not here.
-- **Collection, Payout, Finance** — separate services, not modules of this codebase. This service
-  never calls them directly; they call back here for grants (§4), or this service pushes to them on
-  merchant sync (§5.3, §5.4).
+  each with its own live/suspended state tracked by that feature's own service, not this one.
+- **Collection** — a separate service, not part of this codebase: where merchants collect customer
+  payments. This service pushes merchant data to it on KYB approval and resync (§5.3), and can
+  vouch for a caller to it with a signed token (§4).
+- **Payout** — a separate service: pays merchants' beneficiaries out. Same two touchpoints as
+  Collection: merchant data pushed on sync (§5.3), callers vouched for with a signed token (§4).
+- **Finance** — a separate service: approves payouts and refunds, adjusts the ledger. Same two
+  touchpoints as Collection and Payout: merchant data pushed on sync (§5.3), callers vouched for
+  with a signed token (§4).
 - **BFF** — Backend for Frontend: the gateway/BFF in §4 is the reverse proxy sitting in front of
-  Collection and Payout.
+  Collection, Payout and Finance.
 - **Family (token family)** — every access + refresh token pair issued from one login; ending the
   family signs that login out everywhere it was still valid (§2).
 
@@ -242,9 +246,9 @@ different purpose — see [§7](#7-api-clients-onb-10).)
 
 ## 4. Peer trust: signed grants
 
-Collection and Payout don't call back into this service on every request. Instead, the gateway/BFF
-calls `POST /identity/auth/validate?audience=psp.collection` (or `psp.payout`) once per inbound
-request to those services, and forwards the result as headers.
+Collection, Payout and Finance don't call back into this service on every request. Instead, the
+gateway/BFF calls `POST /identity/auth/validate?audience=psp.collection` (or `psp.payout` /
+`psp.finance`) once per inbound request to those services, and forwards the result as headers.
 
 ```mermaid
 sequenceDiagram
@@ -252,13 +256,13 @@ sequenceDiagram
     participant TokenValidationController
     participant SessionGrantsResolver
     participant SignedGrantsSigner
-    participant Peer as Collection or Payout service
+    participant Peer as Collection, Payout or Finance
 
     Gateway->>TokenValidationController: POST /identity/auth/validate?audience=psp.collection<br/>(Bearer: caller's own session token)
     TokenValidationController->>SessionGrantsResolver: resolveGrants(session)
     SessionGrantsResolver-->>TokenValidationController: roles + role grants
     TokenValidationController->>SignedGrantsSigner: sign(session, "psp.collection", snapshot)
-    alt audience not psp.collection or psp.payout
+    alt audience not psp.collection, psp.payout or psp.finance
         SignedGrantsSigner-->>Gateway: 422 ValidationException
     else no SIGNED_GRANTS_PRIVATE_KEY configured
         SignedGrantsSigner-->>Gateway: 503 ServiceUnavailableException (fails closed)
@@ -272,8 +276,8 @@ sequenceDiagram
 
 Why this shape, specifically:
 
-- **The JWT is audience-locked.** A token signed for `psp.collection` is rejected by Payout's
-  verifier and vice versa — `aud` is checked on both sides.
+- **The JWT is audience-locked.** A token signed for `psp.collection` is rejected by Payout's or
+  Finance's verifier, and the same the other way round — `aud` is checked on every side.
 - **60 seconds, not a session-length TTL.** `SignedGrantsSigner.TOKEN_LIFETIME` is intentionally
   short: it only needs to survive the single request it's forwarded with, so a leaked token is
   useless almost immediately.
