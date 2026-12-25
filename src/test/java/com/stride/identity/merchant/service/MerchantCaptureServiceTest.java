@@ -20,6 +20,7 @@ import com.stride.identity.merchant.exception.DuplicateMerchantException;
 import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.platform.reference.Country;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -72,7 +73,7 @@ class MerchantCaptureServiceTest {
     }
 
     private static AccessSession actor() {
-        return new AccessSession(AccessSession.PrincipalType.USER, 7, "family");
+        return new AccessSession(PrincipalType.USER, 7, "family");
     }
 
     @Test

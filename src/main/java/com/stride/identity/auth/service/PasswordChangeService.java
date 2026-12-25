@@ -31,7 +31,7 @@ public class PasswordChangeService {
         if (!actor.isUser()) {
             throw new ForbiddenException("User sign-in required.");
         }
-        UserAccount account = userAccountRepository.findById(actor.getPrincipalId())
+        UserAccount account = userAccountRepository.findById(actor.principalId())
                 .orElseThrow(() -> new NotFoundException("User not found."));
         validateNewPassword(account, request);
 

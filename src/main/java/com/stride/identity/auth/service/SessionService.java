@@ -12,6 +12,7 @@ import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.redis.RedisKeys;
 import com.stride.identity.shared.redis.RedisUtil;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import com.stride.identity.shared.util.Sha256Hasher;
 import com.stride.identity.shared.util.RandomTokens;
 import com.stride.identity.shared.util.UserMessages;
@@ -89,7 +90,7 @@ public class SessionService {
         String accessToken = generateToken();
         redis.set(RedisKeys.sessionFamily(familyId), RedisUtil.MARKER, lifetime);
         redis.set(RedisKeys.accessSession(Sha256Hasher.hashSha256(accessToken)),
-                toJson(new AccessSession(AccessSession.PrincipalType.API_CLIENT, apiClientId, familyId)), lifetime);
+                toJson(new AccessSession(PrincipalType.API_CLIENT, apiClientId, familyId)), lifetime);
         redis.addToSet(RedisKeys.clientFamilies(apiClientId), familyId, CLIENT_FAMILY_INDEX_TTL);
         return new ClientAccessTokenResponse(accessToken, expiresAt, "Bearer");
     }
@@ -194,32 +195,32 @@ public class SessionService {
      * belongs to the same user; or every session of the user when {@code allDevices}. Unknown,
      * expired and already-revoked tokens are fine: logout always succeeds.
      */
-    public void logout(AccessSession current, String refreshToken, boolean allDevices) {
-        if (!current.isUser()) {
+    public void logout(AccessSession actor, String refreshToken, boolean allDevices) {
+        if (!actor.isUser()) {
             throw new ForbiddenException("User sign-in required.");
         }
-        log.info("[AUTH][Logout] signed out: principal={}, allDevices={}", current.principalKey(), allDevices);
+        log.info("[AUTH][Logout] signed out: principal={}, allDevices={}", actor.principalKey(), allDevices);
         if (allDevices) {
-            revokeAllSessions(current.getPrincipalId());
+            revokeAllSessions(actor.principalId());
             return;
         }
-        revokeFamily(current.getFamilyId());
+        revokeFamily(actor.familyId());
 
         String sessionJson = redis.get(RedisKeys.refreshSession(Sha256Hasher.hashSha256(refreshToken)));
         fromJson(sessionJson, RefreshSession.class)
-                .filter(session -> session.getUserAccountId() == current.getPrincipalId())
+                .filter(session -> session.getUserAccountId() == actor.principalId())
                 .ifPresent(session -> revokeFamily(session.getFamilyId()));
     }
 
     /** Ends one machine token, or all tokens belonging to the same API client. */
-    public void logoutClient(AccessSession current, boolean allDevices) {
-        if (current.isUser()) {
+    public void logoutClient(AccessSession actor, boolean allDevices) {
+        if (actor.isUser()) {
             throw new ForbiddenException("API client sign-in required.");
         }
         if (allDevices) {
-            revokeAllClientSessions(current.getPrincipalId());
+            revokeAllClientSessions(actor.principalId());
         } else {
-            revokeFamily(current.getFamilyId());
+            revokeFamily(actor.familyId());
         }
     }
 
@@ -248,7 +249,7 @@ public class SessionService {
         String refreshToken = generateToken();
         String refreshHash = Sha256Hasher.hashSha256(refreshToken);
 
-        redis.set(RedisKeys.accessSession(Sha256Hasher.hashSha256(accessToken)), toJson(new AccessSession(AccessSession.PrincipalType.USER, userAccountId, familyId)),
+        redis.set(RedisKeys.accessSession(Sha256Hasher.hashSha256(accessToken)), toJson(new AccessSession(PrincipalType.USER, userAccountId, familyId)),
                 Duration.between(now, accessExpireAt));
         redis.set(RedisKeys.refreshSession(refreshHash), toJson(new RefreshSession(userAccountId, familyId, refreshExpireAt)), refreshTtl);
         redis.set(RedisKeys.sessionFamily(familyId), refreshHash, refreshTtl);

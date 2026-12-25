@@ -14,6 +14,7 @@ import com.stride.identity.platform.organisation.OrganisationUser;
 import com.stride.identity.auth.model.SessionGrants;
 import com.stride.identity.auth.model.UserGrants;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -54,11 +55,11 @@ class SessionGrantsResolverTest {
     }
 
     private static AccessSession userSession(long userAccountId) {
-        return new AccessSession(AccessSession.PrincipalType.USER, userAccountId, "fam");
+        return new AccessSession(PrincipalType.USER, userAccountId, "fam");
     }
 
     private static AccessSession apiClientSession(long apiClientId) {
-        return new AccessSession(AccessSession.PrincipalType.API_CLIENT, apiClientId, "fam");
+        return new AccessSession(PrincipalType.API_CLIENT, apiClientId, "fam");
     }
 
     private static Role roleWith(String code) throws Exception {

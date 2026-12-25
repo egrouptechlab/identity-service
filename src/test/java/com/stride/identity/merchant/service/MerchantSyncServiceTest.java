@@ -15,6 +15,7 @@ import com.stride.identity.platform.paymentservice.PaymentServiceSettings;
 import com.stride.identity.platform.reference.Country;
 import com.stride.identity.platform.reference.Currency;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import com.stride.identity.shared.exception.ErrorCode;
 import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.exception.ValidationException;
@@ -122,7 +123,7 @@ class MerchantSyncServiceTest {
         configure(paymentServices.getCollection(), "collection-test-token");
         configure(paymentServices.getPayout(), "payout-test-token");
         when(merchantLookup.requireWithCountry(12L)).thenReturn(merchant());
-        AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7L, "family");
+        AccessSession actor = new AccessSession(PrincipalType.USER, 7L, "family");
 
         MerchantSyncResult result = service.resync(12L, actor);
 
@@ -139,7 +140,7 @@ class MerchantSyncServiceTest {
         Organisation pending = merchant();
         pending.setStatus(OrganisationStatus.PENDING);
         when(merchantLookup.requireWithCountry(12L)).thenReturn(pending);
-        AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7L, "family");
+        AccessSession actor = new AccessSession(PrincipalType.USER, 7L, "family");
 
         assertThatThrownBy(() -> service.resync(12L, actor))
                 .isInstanceOfSatisfying(ValidationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.MERCHANT_NOT_ACTIVE));
@@ -149,7 +150,7 @@ class MerchantSyncServiceTest {
     @Test
     void resyncThrowsWhenTheMerchantIsNotFound() {
         when(merchantLookup.requireWithCountry(99L)).thenThrow(new NotFoundException(MerchantLookup.MERCHANT_NOT_FOUND));
-        AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7L, "family");
+        AccessSession actor = new AccessSession(PrincipalType.USER, 7L, "family");
 
         assertThatThrownBy(() -> service.resync(99L, actor)).isInstanceOf(NotFoundException.class);
         verifyNoInteractions(auditWriter);

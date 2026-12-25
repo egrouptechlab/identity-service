@@ -122,7 +122,7 @@ public class UserService {
         UserAccount account = userAccountRepository.saveAndFlush(newAccount(person.getId(), username, passwords.encode(password)));
         emailInitialPassword(account, person, password);
         recordAudit(AuditAction.STAFF_CREATED, account.getId(), actor, Map.of("username", username, "status", account.getStatus().name()));
-        log.info("[Users][Create] account created: accountId={}, actorId={}", account.getId(), actor.getPrincipalId());
+        log.info("[Users][Create] account created: accountId={}, actorId={}", account.getId(), actor.principalId());
         return userResponseAssembler.toResponse(account);
     }
 
@@ -141,7 +141,7 @@ public class UserService {
         personRepository.save(person);
         saveWithNewUpdatedAt(account);
         recordAudit(AuditAction.STAFF_UPDATED, id, actor, Map.of("changedFields", changedFields));
-        log.info("[Users][Update] profile updated: accountId={}, fields={}, actorId={}", id, changedFields, actor.getPrincipalId());
+        log.info("[Users][Update] profile updated: accountId={}, fields={}, actorId={}", id, changedFields, actor.principalId());
         return userResponseAssembler.toResponse(account);
     }
 
@@ -160,7 +160,7 @@ public class UserService {
         saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
         recordAudit(AuditAction.STAFF_STATUS_CHANGED, id, actor, Map.of("status", previous), Map.of("status", account.getStatus().name(), "reason", reason));
-        log.info("[Users][Status] status changed: accountId={}, status={}, actorId={}", id, account.getStatus(), actor.getPrincipalId());
+        log.info("[Users][Status] status changed: accountId={}, status={}, actorId={}", id, account.getStatus(), actor.principalId());
         return userResponseAssembler.toResponse(account);
     }
 
@@ -174,7 +174,7 @@ public class UserService {
         saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
         recordAudit(AuditAction.STAFF_ROLE_ASSIGNED, id, actor, Map.of("roleCode", code));
-        log.info("[Users][Roles] role assigned: accountId={}, role={}, actorId={}", id, code, actor.getPrincipalId());
+        log.info("[Users][Roles] role assigned: accountId={}, role={}, actorId={}", id, code, actor.principalId());
         return userResponseAssembler.toResponse(account);
     }
 
@@ -189,7 +189,7 @@ public class UserService {
         saveWithNewUpdatedAt(account);
         sessions.endAllSessions(id);
         recordAudit(AuditAction.STAFF_ROLE_REMOVED, id, actor, Map.of("roleCode", code));
-        log.info("[Users][Roles] role removed: accountId={}, role={}, actorId={}", id, code, actor.getPrincipalId());
+        log.info("[Users][Roles] role removed: accountId={}, role={}, actorId={}", id, code, actor.principalId());
         return userResponseAssembler.toResponse(account);
     }
 
@@ -208,7 +208,7 @@ public class UserService {
         sessions.endAllSessions(id);
         recordAudit(AuditAction.STAFF_CHANNEL_CHANGED, id, actor, Map.of("channel", AccountCodes.BACK_OFFICE_CHANNEL, "status", request.getStatus(), "reason", reason));
         log.info("[Users][Channel] channel access changed: accountId={}, channel={}, status={}, actorId={}",
-                id, AccountCodes.BACK_OFFICE_CHANNEL, request.getStatus(), actor.getPrincipalId());
+                id, AccountCodes.BACK_OFFICE_CHANNEL, request.getStatus(), actor.principalId());
         return userResponseAssembler.toResponse(account);
     }
 
@@ -228,7 +228,7 @@ public class UserService {
         sessions.endAllSessions(id);
         emailTemporaryPassword(account, person, password);
         recordAudit(AuditAction.STAFF_CREDENTIALS_RESET, id, actor, Map.of("reason", reason, "passwordChangeRequired", true));
-        log.info("[Users][Credentials] credentials reset: accountId={}, actorId={}", id, actor.getPrincipalId());
+        log.info("[Users][Credentials] credentials reset: accountId={}, actorId={}", id, actor.principalId());
         return userResponseAssembler.toResponse(account);
     }
 
@@ -368,7 +368,7 @@ public class UserService {
     }
 
     private static void requireOtherUser(UserAccount account, AccessSession actor) {
-        if (actor.isUser() && account.getId().equals(actor.getPrincipalId())) {
+        if (actor.isUser() && account.getId().equals(actor.principalId())) {
             throw new ForbiddenException("Ask another admin to change your access.");
         }
     }

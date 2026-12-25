@@ -17,6 +17,7 @@ import com.stride.identity.platform.person.PersonService;
 import com.stride.identity.platform.reference.Country;
 import com.stride.identity.platform.reference.CountryRepository;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.shared.util.Sha256Hasher;
 import java.time.Clock;
@@ -191,7 +192,7 @@ class CustomerRegistrationServiceTest {
         account.setUserType("MERCHANT");
         account.setStatus(AccountStatus.ACTIVE);
         when(accounts.findById(42L)).thenReturn(Optional.of(account));
-        var actor = new AccessSession(AccessSession.PrincipalType.USER, 42L, "family");
+        var actor = new AccessSession(PrincipalType.USER, 42L, "family");
         var result = service.enroll(actor);
         assertThat(result.getAccountId()).isEqualTo(42L);
         verify(profiles).save(any(CustomerProfile.class));

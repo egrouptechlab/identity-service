@@ -38,9 +38,9 @@ public class ApiClientAuthController {
      * Ends the current client session, or every session of the API client when {@code allDevices} is true.
      */
     @PostMapping("/client-logout")
-    public ResponseEntity<Void> clientLogout(@AuthenticationPrincipal AccessSession session,
+    public ResponseEntity<Void> clientLogout(@AuthenticationPrincipal AccessSession actor,
             @RequestParam(defaultValue = "false") boolean allDevices) {
-        sessionService.logoutClient(session, allDevices);
+        sessionService.logoutClient(actor, allDevices);
         return ResponseEntity.noContent().build();
     }
 }

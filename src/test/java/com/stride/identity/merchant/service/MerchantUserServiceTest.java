@@ -30,6 +30,7 @@ import com.stride.identity.platform.organisation.OrganisationUserRepository;
 import com.stride.identity.platform.person.Person;
 import com.stride.identity.platform.person.PersonRepository;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.shared.exception.ConflictException;
 import java.time.Clock;
@@ -91,7 +92,7 @@ class MerchantUserServiceTest {
     AccountDirectory accountDirectory;
 
     MerchantUserService service;
-    final AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 1L, "family");
+    final AccessSession actor = new AccessSession(PrincipalType.USER, 1L, "family");
 
     @BeforeEach
     void setup() {

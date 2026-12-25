@@ -18,6 +18,7 @@ import com.stride.identity.platform.reference.CountryRepository;
 import com.stride.identity.platform.reference.Currency;
 import com.stride.identity.platform.reference.CurrencyRepository;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import com.stride.identity.shared.exception.NotFoundException;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
@@ -41,7 +42,7 @@ class ReferenceDeliveryServiceTest {
     CurrencyRepository currencyRepository;
     @Mock
     AuditWriter audit;
-    private final AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7L, "family");
+    private final AccessSession actor = new AccessSession(PrincipalType.USER, 7L, "family");
     private final ObjectMapper json = new ObjectMapper();
     private final Map<String, JsonNode> bodies = new ConcurrentHashMap<>();
     private final Map<String, String> paths = new ConcurrentHashMap<>();

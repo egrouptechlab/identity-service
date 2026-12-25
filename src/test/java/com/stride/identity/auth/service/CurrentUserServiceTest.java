@@ -11,6 +11,7 @@ import com.stride.identity.platform.account.UserAccountRepository;
 import com.stride.identity.platform.person.Person;
 import com.stride.identity.platform.person.PersonRepository;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import com.stride.identity.shared.exception.NotFoundException;
 import java.util.Arrays;
 import java.util.List;
@@ -32,7 +33,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class CurrentUserServiceTest {
 
-    private static final AccessSession SESSION = new AccessSession(AccessSession.PrincipalType.USER, 7L, "family");
+    private static final AccessSession SESSION = new AccessSession(PrincipalType.USER, 7L, "family");
 
     @Mock
     UserAccountRepository accounts;
@@ -84,7 +85,7 @@ class CurrentUserServiceTest {
 
     @Test
     void anApiClientHasNoCurrentUser() {
-        var client = new AccessSession(AccessSession.PrincipalType.API_CLIENT, 9L, "family");
+        var client = new AccessSession(PrincipalType.API_CLIENT, 9L, "family");
 
         assertThatThrownBy(() -> service.getCurrentUser(client)).isInstanceOf(NotFoundException.class);
         verifyNoInteractions(accounts, people, assignments);

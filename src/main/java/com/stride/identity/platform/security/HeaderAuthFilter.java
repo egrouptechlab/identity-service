@@ -100,12 +100,12 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
         // Defense in depth: a differently-shaped value under the same `auth:access:` key could
         // otherwise parse as a valid-looking AccessSession with principalType=null and
         // principalId=0, and authenticate as X-User-Id: 0.
-        if (session.getPrincipalType() == null || session.getPrincipalId() <= 0) {
+        if (session.principalType() == null || session.principalId() <= 0) {
             log.warn("[AUTH][HeaderAuthFilter] access token rejected: unreadable session");
             return Optional.empty();
         }
         // A revoked family (logout, a disabled account, token reuse) ends all its tokens.
-        if (redis.get(RedisKeys.sessionFamily(session.getFamilyId())) == null) {
+        if (redis.get(RedisKeys.sessionFamily(session.familyId())) == null) {
             log.info("[AUTH][HeaderAuthFilter] access token rejected: session revoked");
             return Optional.empty();
         }

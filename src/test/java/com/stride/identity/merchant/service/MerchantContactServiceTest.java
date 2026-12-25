@@ -13,6 +13,7 @@ import com.stride.identity.platform.person.PersonService;
 import com.stride.identity.platform.reference.Country;
 import com.stride.identity.platform.reference.CountryRepository;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -121,6 +122,6 @@ class MerchantContactServiceTest {
     }
 
     private static AccessSession actor() {
-        return new AccessSession(AccessSession.PrincipalType.USER, 7, "family");
+        return new AccessSession(PrincipalType.USER, 7, "family");
     }
 }

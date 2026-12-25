@@ -12,6 +12,7 @@ import com.stride.identity.platform.organisation.OrganisationPersonRepository;
 import com.stride.identity.platform.organisation.OrganisationRepository;
 import com.stride.identity.platform.audit.AuditWriter;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import com.stride.identity.shared.exception.ErrorCode;
 import com.stride.identity.shared.exception.ValidationException;
 import java.time.Clock;
@@ -49,7 +50,7 @@ class MerchantDocumentServiceTest {
     @Mock
     AuditWriter audit;
     MerchantDocumentService service;
-    AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7, "family");
+    AccessSession actor = new AccessSession(PrincipalType.USER, 7, "family");
 
     @BeforeEach
     void setUp() {

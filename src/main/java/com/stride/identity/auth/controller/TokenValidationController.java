@@ -40,7 +40,7 @@ public class TokenValidationController {
         SessionGrants sessionGrants = sessionGrantsResolver.resolveGrants(session);
         String signedGrants = signedGrantsSigner.sign(session, audience, sessionGrants);
         return ResponseEntity.ok()
-                .header(IdentityHeaders.USER_ID, String.valueOf(session.getPrincipalId()))
+                .header(IdentityHeaders.USER_ID, String.valueOf(session.principalId()))
                 .header(IdentityHeaders.USER_ROLES, String.join(ROLE_SEPARATOR, sessionGrants.getRoles()))
                 .header(IdentityHeaders.USER_GRANTS, objectMapper.writeValueAsString(sessionGrants.getGrants()))
                 .header(IdentityHeaders.USER_GRANTS_SIGNED, signedGrants)

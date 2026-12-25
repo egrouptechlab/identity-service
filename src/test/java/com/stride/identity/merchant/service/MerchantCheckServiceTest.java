@@ -8,6 +8,7 @@ import com.stride.identity.merchant.repository.KycCheckRepository;
 import com.stride.identity.merchant.repository.KycDocumentRepository;
 import com.stride.identity.platform.audit.AuditWriter;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import com.stride.identity.shared.exception.ValidationException;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -53,7 +54,7 @@ class MerchantCheckServiceTest {
         KybCheckRequest request = KybCheckRequest.builder().subjectType(KybSubjectType.ORGANISATION).subjectId(12L)
                 .mode("MANUAL").result(result).note("Checked by hand").build();
 
-        assertThatThrownBy(() -> service.record(12, request, new AccessSession(AccessSession.PrincipalType.USER, 7, "family")))
+        assertThatThrownBy(() -> service.record(12, request, new AccessSession(PrincipalType.USER, 7, "family")))
                 .isInstanceOf(ValidationException.class)
                 .satisfies(e -> assertThat(((ValidationException) e).getErrors()).extracting("field").containsExactly("result"));
         verifyNoInteractions(checks, audit);

@@ -10,6 +10,7 @@ import com.stride.identity.platform.audit.AuditWriter;
 import com.stride.identity.shared.exception.ErrorCode;
 import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,7 +38,7 @@ class MerchantUpdateServiceTest {
     MerchantSyncService merchantSyncService;
     MerchantUpdateService service;
     ObjectMapper mapper = new ObjectMapper();
-    AccessSession actor = new AccessSession(AccessSession.PrincipalType.USER, 7, "family");
+    AccessSession actor = new AccessSession(PrincipalType.USER, 7, "family");
 
     @BeforeEach
     void setUp() { service = new MerchantUpdateService(new MerchantLookup(organisations), organisations, countries, profiles, audit, merchantSyncService, Clock.systemUTC()); }

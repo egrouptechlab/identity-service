@@ -22,6 +22,7 @@ import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -67,7 +68,7 @@ class KybDecisionServiceTest {
     }
 
     private AccessSession actor(long id) {
-        return new AccessSession(AccessSession.PrincipalType.USER, id, "family");
+        return new AccessSession(PrincipalType.USER, id, "family");
     }
 
     private void creator(long id) {

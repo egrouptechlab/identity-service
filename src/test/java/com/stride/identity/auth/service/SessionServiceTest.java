@@ -13,6 +13,7 @@ import com.stride.identity.shared.exception.UnauthorizedException;
 import com.stride.identity.shared.redis.RedisKeys;
 import com.stride.identity.shared.redis.RedisUtil;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import com.stride.identity.shared.util.Sha256Hasher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -99,7 +100,7 @@ class SessionServiceTest {
 
     @Test
     void clientLogoutNeverRevokesAUserWithTheSameNumericId() {
-        var client = new AccessSession(AccessSession.PrincipalType.API_CLIENT, 42L, "client-family");
+        var client = new AccessSession(PrincipalType.API_CLIENT, 42L, "client-family");
 
         sessionService.logoutClient(client, true);
 
@@ -168,7 +169,7 @@ class SessionServiceTest {
     @Test
     @DisplayName("logout without allDevices ends only the current family")
     void logoutWithoutAllDevicesEndsOnlyTheCurrentFamily() {
-        var current = new AccessSession(AccessSession.PrincipalType.USER, 42L, "fam-1");
+        var current = new AccessSession(PrincipalType.USER, 42L, "fam-1");
         sessionService.logout(current, "some-refresh-token", false);
         verify(redis).getAndDelete(RedisKeys.sessionFamily("fam-1"));
         verify(redis, never()).members(RedisKeys.userFamilies(42L));
@@ -178,7 +179,7 @@ class SessionServiceTest {
     @DisplayName("ending a family deletes its current refresh token")
     void endingAFamilyDeletesItsCurrentRefreshToken() {
         when(redis.getAndDelete(RedisKeys.sessionFamily("fam-1"))).thenReturn("refresh-hash-1");
-        sessionService.logout(new AccessSession(AccessSession.PrincipalType.USER, 42L, "fam-1"), "some-refresh-token", false);
+        sessionService.logout(new AccessSession(PrincipalType.USER, 42L, "fam-1"), "some-refresh-token", false);
         verify(redis).delete(RedisKeys.refreshSession("refresh-hash-1"));
     }
 
@@ -186,14 +187,14 @@ class SessionServiceTest {
     @DisplayName("ending an API client's family deletes no refresh token")
     void endingAClientFamilyDeletesNoRefreshToken() {
         when(redis.getAndDelete(RedisKeys.sessionFamily("fam-c"))).thenReturn(RedisUtil.MARKER);
-        sessionService.logoutClient(new AccessSession(AccessSession.PrincipalType.API_CLIENT, 9L, "fam-c"), false);
+        sessionService.logoutClient(new AccessSession(PrincipalType.API_CLIENT, 9L, "fam-c"), false);
         verify(redis, never()).delete(anyString());
     }
 
     @Test
     @DisplayName("logout with allDevices revokes every family")
     void logoutWithAllDevicesRevokesEveryFamily() {
-        var current = new AccessSession(AccessSession.PrincipalType.USER, 42L, "fam-1");
+        var current = new AccessSession(PrincipalType.USER, 42L, "fam-1");
         when(redis.members(RedisKeys.userFamilies(42L))).thenReturn(Set.of("fam-1", "fam-2"));
         sessionService.logout(current, "some-refresh-token", true);
         verify(redis).getAndDelete(RedisKeys.sessionFamily("fam-1"));

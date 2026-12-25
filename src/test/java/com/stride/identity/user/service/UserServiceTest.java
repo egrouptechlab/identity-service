@@ -37,6 +37,7 @@ import com.stride.identity.platform.person.PersonMapper;
 import com.stride.identity.platform.person.PersonRepository;
 import com.stride.identity.platform.person.PersonService;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import com.stride.identity.shared.dto.StatusCount;
 import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.NotFoundException;
@@ -68,7 +69,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 class UserServiceTest {
     private static final Instant LOADED = Instant.parse("2026-12-12T08:00:00Z");
-    private final AccessSession admin = new AccessSession(AccessSession.PrincipalType.USER, 1L, "family");
+    private final AccessSession admin = new AccessSession(PrincipalType.USER, 1L, "family");
 
     private UserAccountRepository accounts;
     private PersonRepository people;

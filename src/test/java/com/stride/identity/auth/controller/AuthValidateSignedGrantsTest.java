@@ -7,6 +7,7 @@ import com.stride.identity.auth.model.UserGrants;
 import com.stride.identity.auth.service.SessionGrantsResolver;
 import com.stride.identity.auth.service.SignedGrantsSigner;
 import com.stride.identity.platform.security.AccessSession;
+import com.stride.identity.platform.security.PrincipalType;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -20,7 +21,7 @@ class AuthValidateSignedGrantsTest {
     void validateReturnsSignedHeaderForSelectedPeerAudience() throws Exception {
         var sessionGrantsResolver = mock(SessionGrantsResolver.class);
         var signer = mock(SignedGrantsSigner.class);
-        var session = new AccessSession(AccessSession.PrincipalType.USER, 42L, "family");
+        var session = new AccessSession(PrincipalType.USER, 42L, "family");
         var grants = new UserGrants(12L, List.of(new RoleGrant("MERCHANT_MAKER", 12L)));
         var sessionGrants = new SessionGrants(Set.of("MERCHANT_MAKER"), grants);
         when(sessionGrantsResolver.resolveGrants(session)).thenReturn(sessionGrants);

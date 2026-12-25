@@ -41,9 +41,9 @@ public class SessionGrantsResolver {
      */
     public SessionGrants resolveGrants(AccessSession session) {
         if (!session.isUser()) {
-            return clientCredentials.resolveGrants(session.getPrincipalId());
+            return clientCredentials.resolveGrants(session.principalId());
         }
-        List<RoleAssignment> assignments = liveAssignments(session.getPrincipalId());
+        List<RoleAssignment> assignments = liveAssignments(session.principalId());
         List<RoleGrant> roleGrants = assignments.stream()
                 .map(assignment -> new RoleGrant(assignment.getRole().getCode(), assignment.getOrganisationId()))
                 .toList();

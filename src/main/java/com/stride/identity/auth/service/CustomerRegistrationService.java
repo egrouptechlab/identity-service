@@ -97,7 +97,7 @@ public class CustomerRegistrationService {
         if (!actor.isUser()) {
             throw new ForbiddenException("User sign-in required.");
         }
-        UserAccount account = userAccountRepository.findById(actor.getPrincipalId())
+        UserAccount account = userAccountRepository.findById(actor.principalId())
                 .filter(UserAccount::canUseRoles)
                 .orElseThrow(() -> new UnauthorizedException("Active user account required."));
         if (!customerProfileRepository.existsById(account.getId())) {
