@@ -43,17 +43,11 @@ public class SessionGrantsResolver {
         if (!session.isUser()) {
             return clientCredentials.resolveGrants(session.principalId());
         }
-        List<RoleAssignment> assignments = liveAssignments(session.principalId());
+        List<RoleAssignment> assignments = activeRoleAssignments.usable(session.principalId());
         List<RoleGrant> roleGrants = assignments.stream()
                 .map(assignment -> new RoleGrant(assignment.getRole().getCode(), assignment.getOrganisationId()))
                 .toList();
         Set<String> roleCodes = roleGrants.stream().map(RoleGrant::getRole).collect(toUnmodifiableSet());
         return new SessionGrants(roleCodes, new UserGrants(singleMerchantIdOrNull(roleGrants), roleGrants));
-    }
-
-    private List<RoleAssignment> liveAssignments(long userAccountId) {
-        return activeRoleAssignments.forUser(userAccountId).stream()
-                .filter(assignment -> assignment.isGlobal() || activeRoleAssignments.isActiveMemberOf(assignment.getOrganisationId(), userAccountId))
-                .toList();
     }
 }

@@ -18,7 +18,8 @@ import org.springframework.stereotype.Component;
  * <ol>
  *     <li>a user whose account can't sign in, or who must change their password first, holds no roles;</li>
  *     <li>a merchant-scoped role counts only while the user's link to that merchant is {@code ACTIVE};</li>
- *     <li>a back-office user whose back-office channel access is {@code BLOCKED} holds no roles.</li>
+ *     <li>a back-office user whose back-office channel access is {@code BLOCKED} holds no roles, and a
+ *     merchant user holds roles only while their merchant portal channel access is {@code ACTIVE}.</li>
  * </ol>
  */
 @Component
@@ -33,15 +34,21 @@ public class ActiveRoleAssignments {
     /** Every live assignment of the user, or none when the account may not use its roles yet. */
     public List<RoleAssignment> forUser(long userAccountId) {
         boolean accountMayUseRoles = userAccountRepository.findById(userAccountId)
-                .map(account -> account.canUseRoles() && backOfficeAllowed(account))
+                .map(account -> account.canUseRoles() && channelAllowed(account))
                 .orElse(false);
         return accountMayUseRoles ? roleAssignmentRepository.findActiveByUserAccountId(userAccountId) : List.of();
     }
 
-    private boolean backOfficeAllowed(UserAccount account) {
-        return !account.isBackOffice() || userChannelAccessRepository
-                .findByUserAccountIdAndChannel(account.getId(), AccountCodes.BACK_OFFICE_CHANNEL)
-                .map(access -> access.getStatus() != ChannelAccessStatus.BLOCKED).orElse(true);
+    private boolean channelAllowed(UserAccount account) {
+        if (account.isBackOffice()) {
+            return userChannelAccessRepository.findByUserAccountIdAndChannel(account.getId(), AccountCodes.BACK_OFFICE_CHANNEL)
+                    .map(access -> access.getStatus() != ChannelAccessStatus.BLOCKED).orElse(true);
+        }
+        if (account.isMerchant()) {
+            return userChannelAccessRepository.findByUserAccountIdAndChannel(account.getId(), AccountCodes.MERCHANT_PORTAL_CHANNEL)
+                    .map(access -> access.getStatus() == ChannelAccessStatus.ACTIVE).orElse(false);
+        }
+        return true;
     }
 
     /** {@code true} while the user's link to the merchant exists and is {@code ACTIVE}. */
@@ -49,5 +56,13 @@ public class ActiveRoleAssignments {
         return organisationUserRepository.findByOrganisationIdAndUserAccountIdAndDeletedFalse(organisationId, userAccountId)
                 .map(link -> link.getStatus() == MerchantUserStatus.ACTIVE)
                 .orElse(false);
+    }
+
+    /** Every live assignment the user may currently use: global, or merchant-scoped while they
+     * remain an active member of that organisation. */
+    public List<RoleAssignment> usable(long userAccountId) {
+        return forUser(userAccountId).stream()
+                .filter(assignment -> assignment.isGlobal() || isActiveMemberOf(assignment.getOrganisationId(), userAccountId))
+                .toList();
     }
 }

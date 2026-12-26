@@ -12,4 +12,6 @@ public class AccountCodes {
     public static final String BACK_OFFICE_USER_TYPE = "STAFF";
     /** The back-office dashboard channel, the only channel a back-office user's access is set for. */
     public static final String BACK_OFFICE_CHANNEL = "BACK_OFFICE";
+    /** The merchant portal dashboard channel, the only channel a merchant user's access is set for. */
+    public static final String MERCHANT_PORTAL_CHANNEL = "MERCHANT_PORTAL";
 }
