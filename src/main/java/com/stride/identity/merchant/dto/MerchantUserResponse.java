@@ -28,6 +28,9 @@ public class MerchantUserResponse {
     private final String accountStatus;
     private final String accountStatusDescription;
     private final boolean locked;
+    /** The user's {@code MERCHANT_PORTAL} channel access status; null when never granted. */
+    private final String portalAccessStatus;
+    private final String portalAccessStatusDescription;
     private final boolean passwordChangeRequired;
     private final boolean owner;
     private final CreatedBy createdBy;

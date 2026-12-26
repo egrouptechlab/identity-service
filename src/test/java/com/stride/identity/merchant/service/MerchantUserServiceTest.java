@@ -1,6 +1,8 @@
 package com.stride.identity.merchant.service;
 
 import com.stride.identity.merchant.dto.MerchantUserCreateRequest;
+import com.stride.identity.merchant.dto.MerchantUserResponse;
+import com.stride.identity.platform.reference.ChannelAccessStatus;
 import com.stride.identity.platform.reference.MerchantUserStatus;
 import com.stride.identity.platform.reference.AccountStatus;
 import com.stride.identity.merchant.dto.MerchantUserUpdateRequest;
@@ -415,6 +417,29 @@ class MerchantUserServiceTest {
         verify(auditCreations).firstByEntity(AuditEntityType.ORGANISATION_USER, List.of(5L, 6L), AuditAction.MERCHANT_USER_CREATED);
         verify(organisationPersonRepository).findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L);
         verify(roleAssignmentRepository).findActiveByUserAccountIdInAndOrganisationId(List.of(99L, 100L), 12L);
+    }
+
+    @Test
+    void listedUsersCarryTheirPortalAccessStatus() {
+        OrganisationUser ann = listedUser(5L, 99L, 7L, "ACTIVE", "Ann", "MERCHANT_ADMIN", "merchant.user.manage");
+        OrganisationUser ben = listedUser(6L, 100L, 8L, "ACTIVE", "Ben", "MERCHANT_VIEWER", "merchant.view");
+        pageOf(ann, ben);
+        when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L)).thenReturn(List.of());
+        UserChannelAccess portalAccess = new UserChannelAccess();
+        portalAccess.setUserAccountId(99L);
+        portalAccess.setChannel("MERCHANT_PORTAL");
+        portalAccess.setStatus(ChannelAccessStatus.BLOCKED);
+        portalAccess.setStatusDescription("pending review");
+        when(userChannelAccessRepository.findByUserAccountIdIn(List.of(99L, 100L))).thenReturn(List.of(portalAccess));
+
+        List<MerchantUserResponse> items = service.list(12L).getItems();
+
+        MerchantUserResponse annResponse = items.stream().filter(user -> user.getUserAccountId().equals(99L)).findFirst().orElseThrow();
+        MerchantUserResponse benResponse = items.stream().filter(user -> user.getUserAccountId().equals(100L)).findFirst().orElseThrow();
+        assertThat(annResponse.getPortalAccessStatus()).isEqualTo("BLOCKED");
+        assertThat(annResponse.getPortalAccessStatusDescription()).isEqualTo("pending review");
+        assertThat(benResponse.getPortalAccessStatus()).isNull();
+        assertThat(benResponse.getPortalAccessStatusDescription()).isNull();
     }
 
     @Test

@@ -11,4 +11,7 @@ public class MerchantUserAccess {
     List<String> roleCodes;
     List<String> permissionCodes;
     boolean locked;
+    /** The user's {@code MERCHANT_PORTAL} channel access status; null when never granted. */
+    String portalAccessStatus;
+    String portalAccessStatusDescription;
 }

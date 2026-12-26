@@ -93,6 +93,8 @@ public class MerchantUserMapper {
                 .accountStatus(account.getStatus().name())
                 .accountStatusDescription(account.getStatusDescription())
                 .locked(access.isLocked())
+                .portalAccessStatus(access.getPortalAccessStatus())
+                .portalAccessStatusDescription(access.getPortalAccessStatusDescription())
                 .passwordChangeRequired(account.isPasswordChangeRequired())
                 .owner(beneficialOwner)
                 .createdBy(createdBy)

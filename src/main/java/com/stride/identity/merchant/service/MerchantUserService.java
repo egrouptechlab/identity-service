@@ -401,6 +401,10 @@ public class MerchantUserService {
         Map<Long, List<RoleAssignment>> rolesByAccount = roleAssignmentRepository
                 .findActiveByUserAccountIdInAndOrganisationId(accountIds, merchantId).stream()
                 .collect(Collectors.groupingBy(RoleAssignment::getUserAccountId));
+        Map<Long, UserChannelAccess> portalAccessByAccount = userChannelAccessRepository
+                .findByUserAccountIdIn(accountIds).stream()
+                .filter(access -> AccountCodes.MERCHANT_PORTAL_CHANNEL.equals(access.getChannel()))
+                .collect(Collectors.toMap(UserChannelAccess::getUserAccountId, Function.identity()));
         Set<Long> ownerPersonIds = beneficialOwnerPersonIds(merchantId);
         Map<Long, MerchantUserResponse.CreatedBy> creators = creators(links.stream().map(OrganisationUser::getId).toList());
         return links.stream().map(link -> {
@@ -413,10 +417,13 @@ public class MerchantUserService {
                 throw new NotFoundException(PERSON_NOT_FOUND);
             }
             List<RoleAssignment> assignments = rolesByAccount.getOrDefault(account.getId(), List.of());
+            UserChannelAccess portalAccess = portalAccessByAccount.get(account.getId());
             MerchantUserAccess access = MerchantUserAccess.builder()
                     .roleCodes(roleCodes(assignments))
                     .permissionCodes(permissionCodes(assignments))
                     .locked(signInLockout.isLocked(account.getId()))
+                    .portalAccessStatus(portalAccess == null ? null : portalAccess.getStatus().name())
+                    .portalAccessStatusDescription(portalAccess == null ? null : portalAccess.getStatusDescription())
                     .build();
             return merchantUserMapper.toUserResponse(new MerchantUserRecord(link, account, person), access, ownerPersonIds.contains(person.getId()), creators.get(link.getId()));
         }).toList();
