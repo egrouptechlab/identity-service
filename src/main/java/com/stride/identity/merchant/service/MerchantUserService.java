@@ -20,11 +20,15 @@ import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
 import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
 import com.stride.identity.platform.accesscontrol.RoleRepository;
+import com.stride.identity.platform.account.AccountCodes;
 import com.stride.identity.platform.account.AccountDirectory;
 import com.stride.identity.platform.account.AccountLockoutReader;
 import com.stride.identity.platform.account.AccountSessionControl;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.account.UserAccountRepository;
+import com.stride.identity.platform.account.UserChannelAccess;
+import com.stride.identity.platform.account.UserChannelAccessRepository;
+import com.stride.identity.platform.account.UserChannelAccessRequest;
 import com.stride.identity.platform.audit.AuditAction;
 import com.stride.identity.platform.audit.AuditCreations;
 import com.stride.identity.platform.audit.AuditEntityType;
@@ -38,6 +42,7 @@ import com.stride.identity.platform.organisation.OrganisationUserRepository;
 import com.stride.identity.platform.person.Person;
 import com.stride.identity.platform.person.PersonRepository;
 import com.stride.identity.platform.person.PersonService;
+import com.stride.identity.platform.reference.ChannelAccessStatus;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.dto.StatusCount;
 import com.stride.identity.shared.exception.ForbiddenException;
@@ -98,6 +103,7 @@ public class MerchantUserService {
     private final AccountLockoutReader signInLockout;
     private final AuditCreations auditCreations;
     private final AccountDirectory accountDirectory;
+    private final UserChannelAccessRepository userChannelAccessRepository;
 
     @Transactional(readOnly = true)
     public MerchantUserListResponse list(long merchantId) {
@@ -257,6 +263,39 @@ public class MerchantUserService {
         accountSessions.endAllSessions(account.getId());
         credentialsNotifier.sendCredentials(account.getId(), account.getUsername(), password, person.getEmail(), person.getPhoneNumber());
         recordAudit(AuditAction.MERCHANT_USER_CREDENTIALS_RESENT, link, actor, null, Map.of(AuditFields.USER_ACCOUNT_ID, account.getId()));
+        return toResponse(merchantId, link);
+    }
+
+    /**
+     * Grants or blocks this merchant user's {@code MERCHANT_PORTAL} sign-in access and ends their sessions.
+     *
+     * @param mayChangeSharedAccount as for {@link #requirePasswordChange}
+     */
+    @Transactional
+    public MerchantUserResponse setPortalAccess(long merchantId, long linkId, UserChannelAccessRequest request,
+            AccessSession actor, boolean mayChangeSharedAccount) {
+        OrganisationUser link = requireLink(merchantId, linkId);
+        if (!AccountCodes.MERCHANT_PORTAL_CHANNEL.equals(request.getChannel())) {
+            throw ValidationException.field("channel", "Use MERCHANT_PORTAL.");
+        }
+        UserAccount account = requireAccountChangeableHere(link, mayChangeSharedAccount);
+        if (actor.isUser() && account.getId().equals(actor.principalId())) {
+            throw new ForbiddenException("Ask another admin to change your access.");
+        }
+        String reason = ReasonValidator.requireReason("reason", request.getReason());
+        ChannelAccessStatus status = ChannelAccessStatus.valueOf(request.getStatus());
+        UserChannelAccess access = userChannelAccessRepository
+                .findByUserAccountIdAndChannel(account.getId(), AccountCodes.MERCHANT_PORTAL_CHANNEL)
+                .orElseGet(UserChannelAccess::new);
+        access.setUserAccountId(account.getId());
+        access.setChannel(AccountCodes.MERCHANT_PORTAL_CHANNEL);
+        access.setStatus(status);
+        access.setStatusDescription(reason);
+        access.setUpdatedAt(DbTime.now(clock));
+        userChannelAccessRepository.save(access);
+        accountSessions.endAllSessions(account.getId());
+        recordAudit(AuditAction.MERCHANT_USER_PORTAL_ACCESS_CHANGED, link, actor, null,
+                Map.of(AuditFields.USER_ACCOUNT_ID, account.getId(), AuditFields.STATUS, request.getStatus(), AuditFields.REASON, reason));
         return toResponse(merchantId, link);
     }
 

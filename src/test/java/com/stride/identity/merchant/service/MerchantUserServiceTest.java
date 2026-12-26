@@ -17,6 +17,9 @@ import com.stride.identity.platform.audit.AuditCreations;
 import com.stride.identity.platform.audit.AuditEntityType;
 import com.stride.identity.platform.audit.AuditEntry;
 import com.stride.identity.platform.account.AccountDirectory;
+import com.stride.identity.platform.account.UserChannelAccess;
+import com.stride.identity.platform.account.UserChannelAccessRepository;
+import com.stride.identity.platform.account.UserChannelAccessRequest;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
 import com.stride.identity.platform.person.PersonMapper;
 import com.stride.identity.platform.person.PersonService;
@@ -90,6 +93,8 @@ class MerchantUserServiceTest {
     AuditCreations auditCreations;
     @Mock
     AccountDirectory accountDirectory;
+    @Mock
+    UserChannelAccessRepository userChannelAccessRepository;
 
     MerchantUserService service;
     final AccessSession actor = new AccessSession(PrincipalType.USER, 1L, "family");
@@ -99,7 +104,7 @@ class MerchantUserServiceTest {
         service = new MerchantUserService(merchantLookup, personRepository, new PersonService(personRepository, new PersonMapper()),
                 userAccountRepository, organisationUserRepository, organisationPersonRepository, roleRepository, roleAssignmentRepository, passwordEncoder, credentialsNotifier,
                 auditWriter, Clock.fixed(Instant.parse("2026-12-10T08:00:00Z"), ZoneOffset.UTC), accountSessions,
-                new MerchantUserMapper(), signInLockout, auditCreations, accountDirectory);
+                new MerchantUserMapper(), signInLockout, auditCreations, accountDirectory, userChannelAccessRepository);
         // Responses load a page's accounts, people and roles in batch; answer those from the per-row stubs each test sets.
         lenient().when(userAccountRepository.findAllById(any())).thenAnswer(call -> {
             List<UserAccount> found = new ArrayList<>();
@@ -481,6 +486,61 @@ class MerchantUserServiceTest {
         assertThat(entry.getOldValues()).isEqualTo(Map.of("roles", List.of("MERCHANT_VIEWER")));
         assertThat(entry.getNewValues()).isEqualTo(Map.of("roles", List.of("MERCHANT_ADMIN"), "user_account_id", 99L));
         verify(accountSessions).endAllSessions(99L);
+    }
+
+    @Test
+    void grantsPortalAccessAndEndsTheAccountsSessions() {
+        OrganisationUser link = activeLink();
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account(99L)));
+        when(personRepository.findByIdAndDeletedFalse(7L)).thenReturn(Optional.of(person(7L)));
+        when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L)).thenReturn(List.of());
+        when(userChannelAccessRepository.findByUserAccountIdAndChannel(99L, "MERCHANT_PORTAL")).thenReturn(Optional.empty());
+        var request = UserChannelAccessRequest.builder().channel("MERCHANT_PORTAL").status("ACTIVE").reason("go-live").build();
+
+        service.setPortalAccess(12L, link.getId(), request, actor, true);
+
+        ArgumentCaptor<UserChannelAccess> saved = ArgumentCaptor.forClass(UserChannelAccess.class);
+        verify(userChannelAccessRepository).save(saved.capture());
+        assertThat(saved.getValue().getChannel()).isEqualTo("MERCHANT_PORTAL");
+        assertThat(saved.getValue().getStatus().name()).isEqualTo("ACTIVE");
+        verify(accountSessions).endAllSessions(99L);
+        AuditEntry entry = recordedAudit();
+        assertThat(entry.getAction()).isEqualTo(AuditAction.MERCHANT_USER_PORTAL_ACCESS_CHANGED);
+    }
+
+    @Test
+    void refusesWhenTheActorTargetsTheirOwnAccount() {
+        OrganisationUser link = activeLink();
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account(99L)));
+        AccessSession selfActor = new AccessSession(PrincipalType.USER, 99L, "family");
+        var request = UserChannelAccessRequest.builder().channel("MERCHANT_PORTAL").status("BLOCKED").reason("self-block").build();
+
+        assertThatThrownBy(() -> service.setPortalAccess(12L, link.getId(), request, selfActor, true))
+                .isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(userChannelAccessRepository, accountSessions, auditWriter);
+    }
+
+    @Test
+    void refusesAMerchantAdminChangingAnAccountSharedWithAnotherMerchant() {
+        OrganisationUser link = activeLink();
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account(99L)));
+        when(organisationUserRepository.countByUserAccountIdAndDeletedFalse(99L)).thenReturn(2L);
+        var request = UserChannelAccessRequest.builder().channel("MERCHANT_PORTAL").status("BLOCKED").reason("shared-account").build();
+
+        assertThatThrownBy(() -> service.setPortalAccess(12L, link.getId(), request, actor, false))
+                .isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(userChannelAccessRepository, accountSessions, auditWriter);
+    }
+
+    @Test
+    void refusesAnyChannelOtherThanMerchantPortal() {
+        OrganisationUser link = activeLink();
+        var request = UserChannelAccessRequest.builder().channel("BACK_OFFICE").status("ACTIVE").reason("wrong-channel").build();
+
+        assertThatThrownBy(() -> service.setPortalAccess(12L, link.getId(), request, actor, true))
+                .isInstanceOf(ValidationException.class)
+                .satisfies(e -> assertThat(((ValidationException) e).getErrors()).extracting("field").containsExactly("channel"));
+        verifyNoInteractions(userChannelAccessRepository, accountSessions, auditWriter);
     }
 
     private OrganisationUser activeLink() {

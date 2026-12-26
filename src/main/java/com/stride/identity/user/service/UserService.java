@@ -33,7 +33,7 @@ import com.stride.identity.shared.util.RowVersions;
 import com.stride.identity.shared.util.TextNormaliser;
 import com.stride.identity.shared.validation.ReasonValidator;
 import com.stride.identity.user.dto.RoleCatalogueResponse;
-import com.stride.identity.user.dto.UserChannelAccessRequest;
+import com.stride.identity.platform.account.UserChannelAccessRequest;
 import com.stride.identity.user.dto.UserCreateRequest;
 import com.stride.identity.user.dto.UserCredentialsResetRequest;
 import com.stride.identity.user.dto.UserListFilter;

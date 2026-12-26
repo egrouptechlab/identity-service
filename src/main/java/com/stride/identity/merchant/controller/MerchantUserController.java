@@ -10,6 +10,7 @@ import com.stride.identity.merchant.service.MerchantUserService;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.shared.dto.ApiResponse;
 import com.stride.identity.platform.accesscontrol.Permissions;
+import com.stride.identity.platform.account.UserChannelAccessRequest;
 import com.stride.identity.shared.web.ApiResponses;
 import jakarta.validation.Valid;
 import java.time.Instant;
@@ -101,6 +102,14 @@ public class MerchantUserController {
             @AuthenticationPrincipal AccessSession actor,
             Authentication authentication) {
         return ApiResponses.ok(merchantUserService.requirePasswordChange(merchantId, linkId, actor, mayChangeSharedAccount(authentication)));
+    }
+
+    @PostMapping("/{linkId}/portal-access")
+    @PreAuthorize(Permissions.CAN_MANAGE_MERCHANT_USER)
+    public ResponseEntity<?> setPortalAccess(@PathVariable long merchantId, @PathVariable long linkId,
+            @AuthenticationPrincipal AccessSession actor, @Valid @RequestBody UserChannelAccessRequest body,
+            Authentication authentication) {
+        return ApiResponses.ok(merchantUserService.setPortalAccess(merchantId, linkId, body, actor, mayChangeSharedAccount(authentication)));
     }
 
     /** Only back-office users with {@code psp.merchant.edit} may change the sign-in of an account shared with other merchants. */

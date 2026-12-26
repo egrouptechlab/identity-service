@@ -36,7 +36,8 @@ class MerchantUserIdentityMatchTest {
                 mock(UserAccountRepository.class), mock(OrganisationUserRepository.class), mock(OrganisationPersonRepository.class), roles, mock(RoleAssignmentRepository.class),
                 mock(org.springframework.security.crypto.password.PasswordEncoder.class), mock(MerchantUserCredentialsNotifier.class), mock(AuditWriter.class), Clock.systemUTC(),
                 mock(AccountSessionControl.class), new MerchantUserMapper(), mock(com.stride.identity.platform.account.AccountLockoutReader.class),
-                mock(com.stride.identity.platform.audit.AuditCreations.class), mock(com.stride.identity.platform.account.AccountDirectory.class));
+                mock(com.stride.identity.platform.audit.AuditCreations.class), mock(com.stride.identity.platform.account.AccountDirectory.class),
+                mock(com.stride.identity.platform.account.UserChannelAccessRepository.class));
         var request = MerchantUserCreateRequest.builder().firstName("Other").lastName("User").email("other@example.com").phoneNumber("254700000000")
                 .roles(List.of("MERCHANT_VIEWER")).build();
 

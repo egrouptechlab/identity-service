@@ -42,7 +42,7 @@ import com.stride.identity.shared.dto.StatusCount;
 import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.exception.ValidationException;
-import com.stride.identity.user.dto.UserChannelAccessRequest;
+import com.stride.identity.platform.account.UserChannelAccessRequest;
 import com.stride.identity.user.dto.UserCreateRequest;
 import com.stride.identity.user.dto.UserCredentialsResetRequest;
 import com.stride.identity.user.dto.UserListFilter;
