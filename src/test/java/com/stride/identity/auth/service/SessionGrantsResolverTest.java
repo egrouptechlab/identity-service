@@ -3,11 +3,15 @@ package com.stride.identity.auth.service;
 import com.stride.identity.platform.accesscontrol.ActiveRoleAssignments;
 import com.stride.identity.platform.reference.MerchantUserStatus;
 import com.stride.identity.platform.reference.AccountStatus;
+import com.stride.identity.platform.reference.ChannelAccessStatus;
 
 import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.accesscontrol.RoleAssignment;
 import com.stride.identity.platform.accesscontrol.RoleAssignmentRepository;
+import com.stride.identity.platform.account.AccountCodes;
 import com.stride.identity.platform.account.UserAccountRepository;
+import com.stride.identity.platform.account.UserChannelAccess;
+import com.stride.identity.platform.account.UserChannelAccessRepository;
 import com.stride.identity.platform.organisation.OrganisationUserRepository;
 import com.stride.identity.platform.account.UserAccount;
 import com.stride.identity.platform.organisation.OrganisationUser;
@@ -39,6 +43,8 @@ class SessionGrantsResolverTest {
     @Mock
     private OrganisationUserRepository organisationUserRepository;
     @Mock
+    private UserChannelAccessRepository userChannelAccessRepository;
+    @Mock
     private ClientCredentialService clientCredentials;
 
     private SessionGrantsResolver sessionGrantsResolver;
@@ -47,7 +53,7 @@ class SessionGrantsResolverTest {
     void setUp() {
         sessionGrantsResolver = new SessionGrantsResolver(
                 new ActiveRoleAssignments(roleAssignmentRepository, userAccountRepository, organisationUserRepository,
-                        org.mockito.Mockito.mock(com.stride.identity.platform.account.UserChannelAccessRepository.class)),
+                        userChannelAccessRepository),
                 clientCredentials);
         var account = new UserAccount();
         account.setStatus(AccountStatus.ACTIVE);
@@ -124,6 +130,51 @@ class SessionGrantsResolverTest {
 
         assertThat(grants.getOrganisationId()).isNull();
         assertThat(grants.getRoleGrants()).isEmpty();
+    }
+
+    @Test
+    void organisationScopedRoleStaysUsableForARealMerchantAccountWithActivePortalAccessAndMembership()
+            throws Exception {
+        var account = new UserAccount();
+        account.setId(7L);
+        account.setStatus(AccountStatus.ACTIVE);
+        account.setUserType(AccountCodes.MERCHANT_USER_TYPE);
+        when(userAccountRepository.findById(7L)).thenReturn(java.util.Optional.of(account));
+        UserChannelAccess portalAccess = new UserChannelAccess();
+        portalAccess.setStatus(ChannelAccessStatus.ACTIVE);
+        when(userChannelAccessRepository.findByUserAccountIdAndChannel(7L, AccountCodes.MERCHANT_PORTAL_CHANNEL))
+                .thenReturn(java.util.Optional.of(portalAccess));
+        Role role = roleWith("FINANCE_TEAM");
+        RoleAssignment merchantScoped = assignmentFor(role);
+        merchantScoped.setOrganisationId(81L);
+        OrganisationUser membership = new OrganisationUser();
+        membership.setStatus(MerchantUserStatus.ACTIVE);
+        when(roleAssignmentRepository.findActiveByUserAccountId(7L)).thenReturn(List.of(merchantScoped));
+        when(organisationUserRepository.findByOrganisationIdAndUserAccountIdAndDeletedFalse(81L, 7L))
+                .thenReturn(java.util.Optional.of(membership));
+
+        var sessionGrants = sessionGrantsResolver.resolveGrants(userSession(7L));
+
+        assertThat(sessionGrants.getRoles()).containsExactly("FINANCE_TEAM");
+        assertThat(sessionGrants.getGrants().getRoleGrants())
+                .containsExactly(new com.stride.identity.auth.model.RoleGrant("FINANCE_TEAM", 81L));
+    }
+
+    @Test
+    void realMerchantAccountWithNoPortalChannelRowGetsNoGrants() {
+        var account = new UserAccount();
+        account.setId(7L);
+        account.setStatus(AccountStatus.ACTIVE);
+        account.setUserType(AccountCodes.MERCHANT_USER_TYPE);
+        when(userAccountRepository.findById(7L)).thenReturn(java.util.Optional.of(account));
+        when(userChannelAccessRepository.findByUserAccountIdAndChannel(7L, AccountCodes.MERCHANT_PORTAL_CHANNEL))
+                .thenReturn(java.util.Optional.empty());
+
+        var sessionGrants = sessionGrantsResolver.resolveGrants(userSession(7L));
+
+        assertThat(sessionGrants.getRoles()).isEmpty();
+        assertThat(sessionGrants.getGrants().getRoleGrants()).isEmpty();
+        org.mockito.Mockito.verifyNoInteractions(roleAssignmentRepository);
     }
 
     @Test

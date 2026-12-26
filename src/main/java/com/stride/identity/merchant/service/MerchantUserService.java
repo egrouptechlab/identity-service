@@ -283,6 +283,9 @@ public class MerchantUserService {
             throw new ForbiddenException("Ask another admin to change your access.");
         }
         String reason = ReasonValidator.requireReason("reason", request.getReason());
+        if (!List.of(ChannelAccessStatus.ACTIVE.name(), ChannelAccessStatus.BLOCKED.name()).contains(request.getStatus())) {
+            throw ValidationException.field("status", "Use ACTIVE or BLOCKED.");
+        }
         ChannelAccessStatus status = ChannelAccessStatus.valueOf(request.getStatus());
         UserChannelAccess access = userChannelAccessRepository
                 .findByUserAccountIdAndChannel(account.getId(), AccountCodes.MERCHANT_PORTAL_CHANNEL)

@@ -2,7 +2,6 @@ package com.stride.identity.platform.account;
 
 import com.stride.identity.shared.persistence.StatusEntity;
 import com.stride.identity.platform.reference.AccountStatus;
-import com.stride.identity.merchant.model.MerchantCodes;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -59,7 +58,7 @@ public class UserAccount extends StatusEntity<AccountStatus> {
 
     /** A merchant account, which signs in with its merchant's own portal workspace. */
     public boolean isMerchant() {
-        return MerchantCodes.MERCHANT_ROLE.equals(userType);
+        return AccountCodes.MERCHANT_USER_TYPE.equals(userType);
     }
 
     /** Roles and permissions apply only to an active account that has set its own password. */

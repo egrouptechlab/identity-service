@@ -534,6 +534,39 @@ class MerchantUserServiceTest {
     }
 
     @Test
+    void blocksPortalAccessAndEndsTheAccountsSessions() {
+        OrganisationUser link = activeLink();
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account(99L)));
+        when(personRepository.findByIdAndDeletedFalse(7L)).thenReturn(Optional.of(person(7L)));
+        when(organisationPersonRepository.findByOrganisationIdAndDeletedFalseAndPerson_DeletedFalseOrderById(12L)).thenReturn(List.of());
+        when(userChannelAccessRepository.findByUserAccountIdAndChannel(99L, "MERCHANT_PORTAL")).thenReturn(Optional.empty());
+        var request = UserChannelAccessRequest.builder().channel("MERCHANT_PORTAL").status("BLOCKED").reason("lost-device").build();
+
+        service.setPortalAccess(12L, link.getId(), request, actor, true);
+
+        ArgumentCaptor<UserChannelAccess> saved = ArgumentCaptor.forClass(UserChannelAccess.class);
+        verify(userChannelAccessRepository).save(saved.capture());
+        assertThat(saved.getValue().getChannel()).isEqualTo("MERCHANT_PORTAL");
+        assertThat(saved.getValue().getStatus().name()).isEqualTo("BLOCKED");
+        // A block must end a live session at once: this is the property the endpoint exists for.
+        verify(accountSessions).endAllSessions(99L);
+        AuditEntry entry = recordedAudit();
+        assertThat(entry.getAction()).isEqualTo(AuditAction.MERCHANT_USER_PORTAL_ACCESS_CHANGED);
+    }
+
+    @Test
+    void refusesAnInvalidPortalAccessStatus() {
+        OrganisationUser link = activeLink();
+        when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account(99L)));
+        var request = UserChannelAccessRequest.builder().channel("MERCHANT_PORTAL").status("SUSPENDED").reason("bad-status").build();
+
+        assertThatThrownBy(() -> service.setPortalAccess(12L, link.getId(), request, actor, true))
+                .isInstanceOf(ValidationException.class)
+                .satisfies(e -> assertThat(((ValidationException) e).getErrors()).extracting("field").containsExactly("status"));
+        verifyNoInteractions(userChannelAccessRepository, accountSessions, auditWriter);
+    }
+
+    @Test
     void refusesWhenTheActorTargetsTheirOwnAccount() {
         OrganisationUser link = activeLink();
         when(userAccountRepository.findById(99L)).thenReturn(Optional.of(account(99L)));
