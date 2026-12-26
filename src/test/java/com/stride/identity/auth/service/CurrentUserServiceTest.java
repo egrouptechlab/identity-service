@@ -94,6 +94,10 @@ class CurrentUserServiceTest {
         CurrentUserResponse response = service.getCurrentUser(SESSION);
 
         assertThat(response.getOrganisationId()).isNull();
+        assertThat(response.getRoles()).containsExactlyInAnyOrder("MERCHANT_ADMIN", "MERCHANT_CHECKER");
+        assertThat(response.getGrants()).containsExactlyInAnyOrder(
+                new CurrentUserResponse.Grant("merchant.dashboard.view"),
+                new CurrentUserResponse.Grant("merchant.user.manage"));
     }
 
     @Test
