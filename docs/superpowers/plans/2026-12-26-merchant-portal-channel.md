@@ -36,6 +36,9 @@ TypeScript, Next.js, Zod, Vitest (`payments-admin-dashboard`).
 - The portal's `/auth/me` schema (`session-server.ts`) already parses `organisationId` as
   `z.number().optional()` — it throws on an explicit JSON `null`. The new field must use
   `@JsonInclude(JsonInclude.Include.NON_NULL)` so a null value is omitted, not sent.
+- Every identity-owned response passes through the portal's `dashboardReply` (`identity-transport.ts`),
+  which snake_cases every field name except its hardcoded `KEPT_KEYS` set. `organisationId` needs
+  adding to that set (Task 2) or it arrives as `organisation_id` and the portal never sees it.
 
 ## Review Focus
 
@@ -193,16 +196,33 @@ git commit -m "add the MERCHANT_PORTAL channel gate and a shared usable-assignme
 
 ### Task 2: Fix `/auth/me` to include a merchant's grants and organisation id
 
+**Pre-flight finding (ruled on before this task starts — see ledger):** the plan's Constraints
+section claimed "no portal schema change needed" for `organisationId`, on the theory that
+`CurrentUserResponse`'s fields serialize as camelCase like `permissionCode` already does. Checked
+against `payments-admin-dashboard/src/lib/api/identity-transport.ts`: **every** identity-owned
+response (including `/auth/me`) passes through `dashboardReply`, which snake_cases every top-level
+field name **except** the hardcoded `KEPT_KEYS` set (`pageSize`, `totalItems`, `totalPages`,
+`permissionCode`). `organisationId` is not in that set, so without a portal-side change it would
+arrive as `organisation_id` and the portal's existing `organisationId: z.number().optional()`
+schema would never see it — Task 2 would ship with no visible effect. Ruling: add
+`"organisationId"` to `KEPT_KEYS` as part of this task, in `payments-admin-dashboard` (a sibling
+repo, not this worktree) — small, and inseparable from the rest of this task's deliverable.
+
 **Files:**
 - Modify: `src/main/java/com/stride/identity/auth/dto/CurrentUserResponse.java`
 - Modify: `src/main/java/com/stride/identity/auth/service/CurrentUserService.java`
 - Test: `src/test/java/com/stride/identity/auth/service/CurrentUserServiceTest.java`
+- Modify (sibling repo `payments-admin-dashboard`, absolute path
+  `/Users/Samurai/Office/Work/Cosha/Projects/payments-admin-dashboard/src/lib/api/identity-transport.ts`):
+  add `"organisationId"` to `KEPT_KEYS`.
+- Test (same repo): `/Users/Samurai/Office/Work/Cosha/Projects/payments-admin-dashboard/src/lib/api/identity-transport.test.ts`
 
 **Interfaces:**
 - Consumes: `ActiveRoleAssignments.usable(long)` (Task 1).
 - Produces: `CurrentUserResponse.organisationId` (`Long`, `@JsonInclude(NON_NULL)`); `roles`/`grants`
   now include organisation-scoped assignments once the account's channel allows them (same list
-  `usable` returns).
+  `usable` returns). The portal receives `organisationId` as camelCase, matching its existing
+  `session-server.ts` schema, once `KEPT_KEYS` is updated.
 
 - [ ] **Step 1: Write the failing tests in `CurrentUserServiceTest`**
 
@@ -255,13 +275,43 @@ would need a functional-interface parameter for too little benefit; do not gener
 
 - [ ] **Step 5: Run `./gradlew test --tests "*.CurrentUserServiceTest"` and confirm all pass, including pre-existing staff cases.**
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 6: Commit (this repo)**
 
 ```bash
 git add src/main/java/com/stride/identity/auth/dto/CurrentUserResponse.java \
         src/main/java/com/stride/identity/auth/service/CurrentUserService.java \
         src/test/java/com/stride/identity/auth/service/CurrentUserServiceTest.java
 git commit -m "fix /auth/me to include a merchant's organisation-scoped grants and organisationId"
+```
+
+- [ ] **Step 7: In `payments-admin-dashboard`'s `identity-transport.test.ts`, write the failing test**
+
+```ts
+it("keeps organisationId in camelCase, like permissionCode", () => {
+  const reply = dashboardReply({
+    resultCode: 200,
+    success: true,
+    message: "OK",
+    data: { organisationId: 9, roles: ["MERCHANT_CHECKER"] },
+    errors: null,
+  });
+  expect((reply as { data: { organisationId: number } }).data.organisationId).toBe(9);
+});
+```
+
+- [ ] **Step 8: Run `yarn test:run src/lib/api/identity-transport.test.ts` and confirm it fails**
+  (the field arrives as `organisation_id` instead).
+
+- [ ] **Step 9: Add `"organisationId"` to `KEPT_KEYS` in `identity-transport.ts`.**
+
+- [ ] **Step 10: Run `yarn test:run src/lib/api/identity-transport.test.ts` and confirm it passes,
+  then run `yarn lint && yarn typecheck`.**
+
+- [ ] **Step 11: Commit (payments-admin-dashboard repo)**
+
+```bash
+git add src/lib/api/identity-transport.ts src/lib/api/identity-transport.test.ts
+git commit -m "keep organisationId camelCase from identity, like permissionCode"
 ```
 
 ---
