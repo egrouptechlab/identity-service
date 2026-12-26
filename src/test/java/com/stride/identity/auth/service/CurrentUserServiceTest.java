@@ -47,7 +47,7 @@ class CurrentUserServiceTest {
     @Test
     void returnsTheAccountAndPersonDetails() {
         givenAccount();
-        when(assignments.forUser(7L)).thenReturn(List.of());
+        when(assignments.usable(7L)).thenReturn(List.of());
 
         CurrentUserResponse.User user = service.getCurrentUser(SESSION).getUser();
 
@@ -64,7 +64,7 @@ class CurrentUserServiceTest {
     @Test
     void mergesRolesAndPermissionsWithoutDuplicatesInOrder() {
         givenAccount();
-        when(assignments.forUser(7L)).thenReturn(List.of(assignment(null, "STAFF_ADMIN", "psp.staff.manage", "psp.audit.view"), assignment(null, "AUDITOR", "psp.audit.view")));
+        when(assignments.usable(7L)).thenReturn(List.of(assignment(null, "STAFF_ADMIN", "psp.staff.manage", "psp.audit.view"), assignment(null, "AUDITOR", "psp.audit.view")));
 
         CurrentUserResponse response = service.getCurrentUser(SESSION);
 
@@ -73,14 +73,37 @@ class CurrentUserServiceTest {
     }
 
     @Test
-    void leavesOutRolesHeldOnlyAtOneMerchant() {
+    void aMerchantUsersGrantsAndOrganisationIdComeFromTheirOrganisationScopedRole() {
         givenAccount();
-        when(assignments.forUser(7L)).thenReturn(List.of(assignment(12L, "MERCHANT_ADMIN", "merchant.user.manage")));
+        when(assignments.usable(7L)).thenReturn(List.of(assignment(9L, "MERCHANT_CHECKER", "merchant.dashboard.view")));
 
         CurrentUserResponse response = service.getCurrentUser(SESSION);
 
-        assertThat(response.getRoles()).isEmpty();
-        assertThat(response.getGrants()).isEmpty();
+        assertThat(response.getRoles()).contains("MERCHANT_CHECKER");
+        assertThat(response.getGrants()).contains(new CurrentUserResponse.Grant("merchant.dashboard.view"));
+        assertThat(response.getOrganisationId()).isEqualTo(9L);
+    }
+
+    @Test
+    void organisationIdIsNullWhenAssignmentsSpanMoreThanOneOrganisation() {
+        givenAccount();
+        when(assignments.usable(7L)).thenReturn(List.of(
+                assignment(9L, "MERCHANT_CHECKER", "merchant.dashboard.view"),
+                assignment(11L, "MERCHANT_ADMIN", "merchant.user.manage")));
+
+        CurrentUserResponse response = service.getCurrentUser(SESSION);
+
+        assertThat(response.getOrganisationId()).isNull();
+    }
+
+    @Test
+    void organisationIdIsNullForAStaffUser() {
+        givenAccount();
+        when(assignments.usable(7L)).thenReturn(List.of(assignment(null, "STAFF_ADMIN", "psp.staff.manage")));
+
+        CurrentUserResponse response = service.getCurrentUser(SESSION);
+
+        assertThat(response.getOrganisationId()).isNull();
     }
 
     @Test

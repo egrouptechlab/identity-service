@@ -11,6 +11,8 @@ public class CurrentUserResponse {
     User user;
     List<String> roles;
     List<Grant> grants;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    Long organisationId;
 
     @Value
     @Builder

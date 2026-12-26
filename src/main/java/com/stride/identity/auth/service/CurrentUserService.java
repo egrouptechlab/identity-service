@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Reads the current user's profile and grants without requiring user-management permission.
@@ -37,6 +38,12 @@ public class CurrentUserService {
                 .sorted()
                 .map(CurrentUserResponse.Grant::new)
                 .toList();
+    }
+
+    /** The organisation id when every assignment is for the same organisation; {@code null} otherwise. */
+    private static Long singleOrganisationIdOrNull(List<RoleAssignment> assignments) {
+        List<Long> organisationIds = assignments.stream().map(RoleAssignment::getOrganisationId).filter(Objects::nonNull).distinct().toList();
+        return organisationIds.size() == 1 ? organisationIds.getFirst() : null;
     }
 
     private static CurrentUserResponse.User toUser(UserAccount account, Person person) {
@@ -62,14 +69,13 @@ public class CurrentUserService {
         Person person = personRepository.findByIdAndDeletedFalse(account.getPersonId())
                 .orElseThrow(() -> new NotFoundException("Person not found."));
         // Empty when the account may not use its roles, e.g. before it changes its first password.
-        List<Role> globalRoles = activeRoleAssignments.forUser(account.getId()).stream()
-                .filter(RoleAssignment::isGlobal)
-                .map(RoleAssignment::getRole)
-                .toList();
+        List<RoleAssignment> liveAssignments = activeRoleAssignments.usable(account.getId());
+        List<Role> roles = liveAssignments.stream().map(RoleAssignment::getRole).toList();
         return CurrentUserResponse.builder()
                 .user(toUser(account, person))
-                .roles(roleCodes(globalRoles))
-                .grants(permissionGrants(globalRoles))
+                .roles(roleCodes(roles))
+                .grants(permissionGrants(roles))
+                .organisationId(singleOrganisationIdOrNull(liveAssignments))
                 .build();
     }
 }
