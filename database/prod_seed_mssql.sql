@@ -139,7 +139,7 @@ BEGIN TRY
     (N'MERCHANT_VIEWER', N'Merchant viewer', N'Sees the merchant''s dashboard, collections, payouts and statements'),
     (N'MERCHANT_MAKER', N'Merchant maker', N'Prepares payouts and bulk files, manages beneficiaries, flags suspense'),
     (N'MERCHANT_CHECKER', N'Merchant checker', N'Approves or rejects payouts and batches made by someone else'),
-    (N'MERCHANT_ADMIN', N'Merchant administrator', N'Manages the merchant''s users, webhooks and API keys; can''t move money');
+    (N'MERCHANT_ADMIN', N'Merchant administrator', N'Manages the merchant''s users, webhooks and API keys, and can also initiate payouts');
 
     INSERT INTO dbo.role (code, name, description, is_deleted, created_at, updated_at)
     SELECT s.code, s.name, s.description, 0, @now, @now FROM @role s
