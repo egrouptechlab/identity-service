@@ -8,11 +8,18 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.stride.identity.platform.account.UserAccount;
+import com.stride.identity.platform.account.UserAccountRepository;
+import com.stride.identity.platform.account.UserChannelAccess;
+import com.stride.identity.platform.account.UserChannelAccessRepository;
 import com.stride.identity.platform.audit.AuditAction;
 import com.stride.identity.platform.audit.AuditEntityType;
 import com.stride.identity.platform.audit.AuditEntry;
 import com.stride.identity.platform.audit.AuditWriter;
+import com.stride.identity.platform.organisation.OrganisationUserRepository;
+import com.stride.identity.platform.reference.AccountStatus;
 import com.stride.identity.platform.reference.ActiveStatus;
+import com.stride.identity.platform.reference.ChannelAccessStatus;
 import com.stride.identity.platform.security.AccessSession;
 import com.stride.identity.platform.security.PrincipalType;
 import com.stride.identity.shared.exception.ConflictException;
@@ -23,6 +30,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +46,9 @@ class RoleServiceTest {
     private RolePermissionRepository rolePermissions;
     private PermissionRepository permissions;
     private AuditWriter audit;
+    private RoleAssignmentRepository assignments;
+    private UserAccountRepository accounts;
+    private UserChannelAccessRepository channels;
     private RoleService roleService;
 
     @BeforeEach
@@ -46,7 +57,13 @@ class RoleServiceTest {
         rolePermissions = mock(RolePermissionRepository.class);
         permissions = mock(PermissionRepository.class);
         audit = mock(AuditWriter.class);
-        roleService = new RoleService(roles, rolePermissions, permissions, audit, Clock.fixed(NOW, ZoneOffset.UTC));
+        assignments = mock(RoleAssignmentRepository.class);
+        accounts = mock(UserAccountRepository.class);
+        channels = mock(UserChannelAccessRepository.class);
+        // The real rules, over mocked tables: the guardrail must count a holder exactly as request
+        // authorization does, so these tests exercise ActiveRoleAssignments rather than stub it.
+        ActiveRoleAssignments activeRoleAssignments = new ActiveRoleAssignments(assignments, accounts, mock(OrganisationUserRepository.class), channels);
+        roleService = new RoleService(roles, rolePermissions, permissions, activeRoleAssignments, audit, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -192,6 +209,8 @@ class RoleServiceTest {
         row.setRoleId(roleId);
         row.setPermissionId(permissionId);
         row.setDeleted(deleted);
+        row.setCreatedAt(NOW.minusSeconds(7200));
+        row.setUpdatedAt(NOW.minusSeconds(3600));
         return row;
     }
 
@@ -324,17 +343,64 @@ class RoleServiceTest {
         verify(rolePermissions, times(0)).save(any(RolePermission.class));
     }
 
-    @Test
-    void revokePermissionOfRoleManageSucceedsWhenAnotherActiveHumanHolderRemains() {
-        Role role = existingRole("PSP_SUPPORT_AGENT", NOW.minusSeconds(60));
+    // --- revokePermission of psp.role.manage: the last-holder guardrail ---
+
+    /** Stubs {@code role} actively holding {@code psp.role.manage} as row 99, and returns that row. */
+    private RolePermission roleManageGrantOf(Role role) {
         Permission permission = permission(7L, Permissions.ROLE_MANAGE);
         role.setPermissions(new HashSet<>(Set.of(permission)));
         RolePermission existingRow = rolePermissionRow(99L, role.getId(), 7L, false);
-        when(roles.findByCodeAndDeletedFalse("PSP_SUPPORT_AGENT")).thenReturn(Optional.of(role));
+        when(roles.findByCodeAndDeletedFalse(role.getCode())).thenReturn(Optional.of(role));
         when(permissions.findByCode(Permissions.ROLE_MANAGE)).thenReturn(Optional.of(permission));
         when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L)).thenReturn(Optional.of(existingRow));
         when(rolePermissions.save(any(RolePermission.class))).thenAnswer(call -> call.getArgument(0));
-        when(rolePermissions.existsActiveHumanHolder(Permissions.ROLE_MANAGE)).thenReturn(true);
+        return existingRow;
+    }
+
+    /** After the tentative revoke, the only remaining live assignment granting {@code psp.role.manage}. */
+    private void remainingHolder(long userAccountId, Long organisationId) {
+        Role otherRole = existingRole("PSP_OPS_LEAD", NOW.minusSeconds(60));
+        otherRole.setId(43L);
+        RoleAssignment assignment = new RoleAssignment();
+        assignment.setRole(otherRole);
+        assignment.setUserAccountId(userAccountId);
+        assignment.setOrganisationId(organisationId);
+        when(assignments.findActiveUserAssignmentsGranting(Permissions.ROLE_MANAGE)).thenReturn(List.of(assignment));
+    }
+
+    private void account(long id, String userType, AccountStatus status, boolean passwordChangeRequired) {
+        UserAccount account = new UserAccount();
+        account.setId(id);
+        account.setUserType(userType);
+        account.setStatus(status);
+        account.setPasswordChangeRequired(passwordChangeRequired);
+        when(accounts.findById(id)).thenReturn(Optional.of(account));
+    }
+
+    private void channelAccess(long userAccountId, String channel, ChannelAccessStatus status) {
+        UserChannelAccess access = new UserChannelAccess();
+        access.setUserAccountId(userAccountId);
+        access.setChannel(channel);
+        access.setStatus(status);
+        when(channels.findByUserAccountIdAndChannel(userAccountId, channel)).thenReturn(Optional.of(access));
+    }
+
+    private void assertRevokeRefusedAndRolledBack(RolePermission existingRow) {
+        assertThatThrownBy(() -> roleService.revokePermission("PSP_SUPPORT_AGENT", Permissions.ROLE_MANAGE, admin))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("no active user able to manage roles");
+        // The tentative soft-delete did happen; @Transactional rolls it back on the throw.
+        verify(rolePermissions, times(1)).save(existingRow);
+        verify(audit, times(0)).record(any());
+    }
+
+    @Test
+    void revokePermissionOfRoleManageSucceedsWhenAnActiveBackOfficeUserStillHoldsItGlobally() {
+        Role role = existingRole("PSP_SUPPORT_AGENT", NOW.minusSeconds(60));
+        RolePermission existingRow = roleManageGrantOf(role);
+        remainingHolder(10L, null);
+        account(10L, "STAFF", AccountStatus.ACTIVE, false);
+        channelAccess(10L, "BACK_OFFICE", ChannelAccessStatus.ACTIVE);
 
         RoleCatalogueResponse result = roleService.revokePermission("PSP_SUPPORT_AGENT", Permissions.ROLE_MANAGE, admin);
 
@@ -348,25 +414,79 @@ class RoleServiceTest {
     }
 
     @Test
-    void revokePermissionOfRoleManageRollsBackWhenItWouldLeaveNoActiveHumanHolder() {
+    void revokePermissionOfRoleManageCountsABackOfficeUserWithNoChannelRowAsAHolder() {
+        // ActiveRoleAssignments.channelAllowed: a missing BACK_OFFICE row means "not blocked".
         Role role = existingRole("PSP_SUPPORT_AGENT", NOW.minusSeconds(60));
-        Permission permission = permission(7L, Permissions.ROLE_MANAGE);
-        role.setPermissions(new HashSet<>(Set.of(permission)));
-        RolePermission existingRow = rolePermissionRow(99L, role.getId(), 7L, false);
-        when(roles.findByCodeAndDeletedFalse("PSP_SUPPORT_AGENT")).thenReturn(Optional.of(role));
-        when(permissions.findByCode(Permissions.ROLE_MANAGE)).thenReturn(Optional.of(permission));
-        when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L)).thenReturn(Optional.of(existingRow));
-        when(rolePermissions.save(any(RolePermission.class))).thenAnswer(call -> call.getArgument(0));
-        when(rolePermissions.existsActiveHumanHolder(Permissions.ROLE_MANAGE)).thenReturn(false);
+        roleManageGrantOf(role);
+        remainingHolder(10L, null);
+        account(10L, "STAFF", AccountStatus.ACTIVE, false);
 
-        assertThatThrownBy(() -> roleService.revokePermission("PSP_SUPPORT_AGENT", Permissions.ROLE_MANAGE, admin))
-                .isInstanceOf(ForbiddenException.class);
+        RoleCatalogueResponse result = roleService.revokePermission("PSP_SUPPORT_AGENT", Permissions.ROLE_MANAGE, admin);
 
-        // Proves the method actually performed the tentative soft-delete and relies on @Transactional
-        // to roll it back, per the brief's required approach (not a before-delete pre-check).
-        verify(rolePermissions, times(1)).save(existingRow);
-        assertThat(existingRow.isDeleted()).isTrue();
-        verify(audit, times(0)).record(any());
+        assertThat(result.getPermissions()).doesNotContain(Permissions.ROLE_MANAGE);
+    }
+
+    @Test
+    void revokePermissionOfRoleManageRollsBackWhenNoAssignmentGrantsItAnyMore() {
+        Role role = existingRole("PSP_SUPPORT_AGENT", NOW.minusSeconds(60));
+        RolePermission existingRow = roleManageGrantOf(role);
+        when(assignments.findActiveUserAssignmentsGranting(Permissions.ROLE_MANAGE)).thenReturn(List.of());
+
+        assertRevokeRefusedAndRolledBack(existingRow);
+    }
+
+    @Test
+    void revokePermissionOfRoleManageRollsBackWhenTheOnlyRemainingHolderIsMerchantScoped() {
+        // A merchant-scoped assignment only applies on /merchants/{id}/... routes, never on /roles.
+        Role role = existingRole("PSP_SUPPORT_AGENT", NOW.minusSeconds(60));
+        RolePermission existingRow = roleManageGrantOf(role);
+        remainingHolder(10L, 5L);
+        account(10L, "STAFF", AccountStatus.ACTIVE, false);
+        channelAccess(10L, "BACK_OFFICE", ChannelAccessStatus.ACTIVE);
+
+        assertRevokeRefusedAndRolledBack(existingRow);
+    }
+
+    @Test
+    void revokePermissionOfRoleManageRollsBackWhenTheOnlyRemainingHoldersBackOfficeChannelIsBlocked() {
+        Role role = existingRole("PSP_SUPPORT_AGENT", NOW.minusSeconds(60));
+        RolePermission existingRow = roleManageGrantOf(role);
+        remainingHolder(10L, null);
+        account(10L, "STAFF", AccountStatus.ACTIVE, false);
+        channelAccess(10L, "BACK_OFFICE", ChannelAccessStatus.BLOCKED);
+
+        assertRevokeRefusedAndRolledBack(existingRow);
+    }
+
+    @Test
+    void revokePermissionOfRoleManageRollsBackWhenTheOnlyRemainingHolderIsSuspended() {
+        Role role = existingRole("PSP_SUPPORT_AGENT", NOW.minusSeconds(60));
+        RolePermission existingRow = roleManageGrantOf(role);
+        remainingHolder(10L, null);
+        account(10L, "STAFF", AccountStatus.SUSPENDED, false);
+
+        assertRevokeRefusedAndRolledBack(existingRow);
+    }
+
+    @Test
+    void revokePermissionOfRoleManageRollsBackWhenTheOnlyRemainingHolderMustStillChangeTheirPassword() {
+        // ActiveRoleAssignments: roles apply only once the account has set its own password.
+        Role role = existingRole("PSP_SUPPORT_AGENT", NOW.minusSeconds(60));
+        RolePermission existingRow = roleManageGrantOf(role);
+        remainingHolder(10L, null);
+        account(10L, "STAFF", AccountStatus.ACTIVE, true);
+
+        assertRevokeRefusedAndRolledBack(existingRow);
+    }
+
+    @Test
+    void revokePermissionOfRoleManageRollsBackWhenTheOnlyRemainingHoldersAccountIsGone() {
+        Role role = existingRole("PSP_SUPPORT_AGENT", NOW.minusSeconds(60));
+        RolePermission existingRow = roleManageGrantOf(role);
+        remainingHolder(10L, null);
+        when(accounts.findById(10L)).thenReturn(Optional.empty());
+
+        assertRevokeRefusedAndRolledBack(existingRow);
     }
 
     @Test
@@ -384,10 +504,119 @@ class RoleServiceTest {
 
         assertThat(existingRow.isDeleted()).isTrue();
         assertThat(result.getPermissions()).doesNotContain("psp.merchant.view");
-        verify(rolePermissions, times(0)).existsActiveHumanHolder(any());
+        verify(assignments, times(0)).findActiveUserAssignmentsGranting(any());
 
         ArgumentCaptor<AuditEntry> entry = ArgumentCaptor.forClass(AuditEntry.class);
         verify(audit).record(entry.capture());
         assertThat(entry.getValue().getAction()).isEqualTo(AuditAction.ROLE_PERMISSION_REVOKED);
+    }
+
+    // --- MERCHANT-audience roles are read-only on every route ---
+
+    @Test
+    void createRoleRefusesAMerchantRoleCode() {
+        when(roles.existsByCode("MERCHANT_AUDITOR")).thenReturn(false);
+
+        assertThatThrownBy(() -> roleService.createRole(
+                CreateRoleRequest.builder().code("MERCHANT_AUDITOR").name("Merchant auditor").build(), admin))
+                .isInstanceOf(ValidationException.class);
+
+        verify(roles, times(0)).save(any(Role.class));
+        verify(audit, times(0)).record(any());
+    }
+
+    @Test
+    void updateRoleRefusesAMerchantRole() {
+        Role role = existingRole("MERCHANT_ADMIN", NOW.minusSeconds(60));
+        when(roles.findByCodeAndDeletedFalse("MERCHANT_ADMIN")).thenReturn(Optional.of(role));
+
+        UpdateRoleRequest request = UpdateRoleRequest.builder()
+                .name("Merchant administrator")
+                .description("Should be refused.")
+                .updatedAt(role.getUpdatedAt())
+                .build();
+
+        assertThatThrownBy(() -> roleService.updateRole("MERCHANT_ADMIN", request, admin))
+                .isInstanceOf(ForbiddenException.class);
+
+        verify(roles, times(0)).save(any(Role.class));
+    }
+
+    @Test
+    void grantPermissionRefusesAMerchantRole() {
+        Role role = existingRole("MERCHANT_ADMIN", NOW.minusSeconds(60));
+        when(roles.findByCodeAndDeletedFalse("MERCHANT_ADMIN")).thenReturn(Optional.of(role));
+        when(permissions.findByCode(Permissions.ROLE_MANAGE)).thenReturn(Optional.of(permission(7L, Permissions.ROLE_MANAGE)));
+        when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> roleService.grantPermission("MERCHANT_ADMIN", Permissions.ROLE_MANAGE, admin))
+                .isInstanceOf(ForbiddenException.class);
+
+        verify(rolePermissions, times(0)).save(any(RolePermission.class));
+    }
+
+    @Test
+    void revokePermissionRefusesAMerchantRole() {
+        Role role = existingRole("MERCHANT_ADMIN", NOW.minusSeconds(60));
+        Permission permission = permission(7L, "merchant.user.manage");
+        when(roles.findByCodeAndDeletedFalse("MERCHANT_ADMIN")).thenReturn(Optional.of(role));
+        when(permissions.findByCode("merchant.user.manage")).thenReturn(Optional.of(permission));
+        when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L))
+                .thenReturn(Optional.of(rolePermissionRow(99L, role.getId(), 7L, false)));
+
+        assertThatThrownBy(() -> roleService.revokePermission("MERCHANT_ADMIN", "merchant.user.manage", admin))
+                .isInstanceOf(ForbiddenException.class);
+
+        verify(rolePermissions, times(0)).save(any(RolePermission.class));
+    }
+
+    // --- role_permission.updated_at moves on every grant change ---
+
+    @Test
+    void grantPermissionStampsANewRowWithTheServiceClock() {
+        Role role = existingRole("PSP_SUPPORT_AGENT", NOW.minusSeconds(60));
+        when(roles.findByCodeAndDeletedFalse("PSP_SUPPORT_AGENT")).thenReturn(Optional.of(role));
+        when(permissions.findByCode("psp.merchant.view")).thenReturn(Optional.of(permission(7L, "psp.merchant.view")));
+        when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L)).thenReturn(Optional.empty());
+        when(rolePermissions.save(any(RolePermission.class))).thenAnswer(call -> call.getArgument(0));
+
+        roleService.grantPermission("PSP_SUPPORT_AGENT", "psp.merchant.view", admin);
+
+        ArgumentCaptor<RolePermission> captor = ArgumentCaptor.forClass(RolePermission.class);
+        verify(rolePermissions).save(captor.capture());
+        assertThat(captor.getValue().getCreatedAt()).isEqualTo(NOW);
+        assertThat(captor.getValue().getUpdatedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void grantPermissionMovesUpdatedAtWhenItUndeletesARow() {
+        Role role = existingRole("PSP_SUPPORT_AGENT", NOW.minusSeconds(60));
+        RolePermission existingRow = rolePermissionRow(99L, role.getId(), 7L, true);
+        Instant createdAt = existingRow.getCreatedAt();
+        when(roles.findByCodeAndDeletedFalse("PSP_SUPPORT_AGENT")).thenReturn(Optional.of(role));
+        when(permissions.findByCode("psp.merchant.view")).thenReturn(Optional.of(permission(7L, "psp.merchant.view")));
+        when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L)).thenReturn(Optional.of(existingRow));
+        when(rolePermissions.save(any(RolePermission.class))).thenAnswer(call -> call.getArgument(0));
+
+        roleService.grantPermission("PSP_SUPPORT_AGENT", "psp.merchant.view", admin);
+
+        assertThat(existingRow.getUpdatedAt()).isEqualTo(NOW);
+        assertThat(existingRow.getCreatedAt()).isEqualTo(createdAt);
+    }
+
+    @Test
+    void revokePermissionMovesUpdatedAtOnTheSoftDeletedRow() {
+        Role role = existingRole("PSP_SUPPORT_AGENT", NOW.minusSeconds(60));
+        Permission permission = permission(7L, "psp.merchant.view");
+        RolePermission existingRow = rolePermissionRow(99L, role.getId(), 7L, false);
+        when(roles.findByCodeAndDeletedFalse("PSP_SUPPORT_AGENT")).thenReturn(Optional.of(role));
+        when(permissions.findByCode("psp.merchant.view")).thenReturn(Optional.of(permission));
+        when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L)).thenReturn(Optional.of(existingRow));
+        when(rolePermissions.save(any(RolePermission.class))).thenAnswer(call -> call.getArgument(0));
+
+        roleService.revokePermission("PSP_SUPPORT_AGENT", "psp.merchant.view", admin);
+
+        assertThat(existingRow.isDeleted()).isTrue();
+        assertThat(existingRow.getUpdatedAt()).isEqualTo(NOW);
     }
 }

@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /**
  * Loads and persists role assignments for users and API clients. Every finder returns only active
@@ -38,6 +39,17 @@ public interface RoleAssignmentRepository extends JpaRepository<RoleAssignment, 
     /** Active roles of one page of a merchant's API clients. */
     @Query("select ra from RoleAssignment ra where ra.apiClientId in :apiClientIds and ra.organisationId = :organisationId" + IS_ACTIVE)
     List<RoleAssignment> findActiveByApiClientIdInAndOrganisationId(Collection<Long> apiClientIds, Long organisationId);
+
+    /**
+     * Every active user assignment, global or merchant-scoped, whose role currently grants
+     * {@code permissionCode} through a {@code role_permission} row that isn't soft-deleted. Whether
+     * the assignment actually applies (its scope, its account, its channel) is left to
+     * {@link ActiveRoleAssignments#existsActiveHumanHolder(String)}, so those rules stay in one place.
+     */
+    @Query("select ra from RoleAssignment ra where ra.userAccountId is not null" + IS_ACTIVE
+            + " and exists (select 1 from RolePermission rp, Permission p"
+            + " where rp.roleId = ra.role.id and rp.deleted = false and p.id = rp.permissionId and p.code = :permissionCode)")
+    List<RoleAssignment> findActiveUserAssignmentsGranting(@Param("permissionCode") String permissionCode);
 
     /** Active roles at one merchant for one page of its users. */
     @Query("select ra from RoleAssignment ra where ra.userAccountId in :userAccountIds and ra.organisationId = :organisationId" + IS_ACTIVE)

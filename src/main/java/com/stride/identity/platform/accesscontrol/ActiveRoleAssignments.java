@@ -33,10 +33,29 @@ public class ActiveRoleAssignments {
 
     /** Every live assignment of the user, or none when the account may not use its roles yet. */
     public List<RoleAssignment> forUser(long userAccountId) {
-        boolean accountMayUseRoles = userAccountRepository.findById(userAccountId)
+        return accountMayUseRoles(userAccountId) ? roleAssignmentRepository.findActiveByUserAccountId(userAccountId) : List.of();
+    }
+
+    /**
+     * {@code true} iff some user could use {@code permissionCode} on a platform-wide route (such as
+     * {@code /roles}) right now, by exactly the rules request authorization applies: a live global
+     * assignment to a live role that grants it, held by an account that passes rules 1 and 3 above.
+     * A merchant-scoped assignment never counts — it applies only on that merchant's own routes.
+     * The roles and permissions editor checks this before letting the last holder of
+     * {@code psp.role.manage} go.
+     */
+    public boolean existsActiveHumanHolder(String permissionCode) {
+        return roleAssignmentRepository.findActiveUserAssignmentsGranting(permissionCode).stream()
+                .filter(RoleAssignment::isGlobal)
+                .map(RoleAssignment::getUserAccountId)
+                .distinct()
+                .anyMatch(this::accountMayUseRoles);
+    }
+
+    private boolean accountMayUseRoles(long userAccountId) {
+        return userAccountRepository.findById(userAccountId)
                 .map(account -> account.canUseRoles() && channelAllowed(account))
                 .orElse(false);
-        return accountMayUseRoles ? roleAssignmentRepository.findActiveByUserAccountId(userAccountId) : List.of();
     }
 
     private boolean channelAllowed(UserAccount account) {

@@ -169,14 +169,14 @@ class RoleManagementControllerTest {
     }
 
     @Test
-    @DisplayName("POST /roles/{code}/permissions with psp.role.manage -> delegates to RoleService.grantPermission")
+    @DisplayName("POST /roles/{code}/permissions with psp.role.manage -> delegates to RoleService.grantPermission, 201")
     void grantDelegates() throws Exception {
         authenticateWith(Permissions.ROLE_MANAGE);
         when(roleService.grantPermission("PSP_SUPPORT_AGENT", "psp.merchant.view", ACTOR)).thenReturn(ROLE);
 
         mvc.perform(post("/roles/PSP_SUPPORT_AGENT/permissions").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"permissionCode\":\"psp.merchant.view\"}"))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.code").value("PSP_SUPPORT_AGENT"));
 
         verify(roleService).grantPermission("PSP_SUPPORT_AGENT", "psp.merchant.view", ACTOR);

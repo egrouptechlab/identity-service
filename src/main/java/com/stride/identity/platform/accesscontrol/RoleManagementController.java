@@ -45,7 +45,7 @@ public class RoleManagementController {
     @PreAuthorize(Permissions.CAN_MANAGE_ROLES)
     public ResponseEntity<ApiResponse<RoleCatalogueResponse>> grantPermission(@PathVariable String code,
             @Valid @RequestBody GrantPermissionRequest body, @AuthenticationPrincipal AccessSession actor) {
-        return ApiResponses.ok(roleService.grantPermission(code, body.getPermissionCode(), actor));
+        return ApiResponses.created(roleService.grantPermission(code, body.getPermissionCode(), actor));
     }
 
     @DeleteMapping("/{code}/permissions/{permissionCode}")
