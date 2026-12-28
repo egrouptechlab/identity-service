@@ -53,7 +53,7 @@ public class RoleService {
                 .description(role.getDescription())
                 .audience(isMerchantRole(role.getCode()) ? "MERCHANT" : "STAFF")
                 .permissions(List.of())
-                .locked(false)
+                .locked(EditableRoles.isLocked(role.getCode()))
                 .updatedAt(role.getUpdatedAt())
                 .build();
     }

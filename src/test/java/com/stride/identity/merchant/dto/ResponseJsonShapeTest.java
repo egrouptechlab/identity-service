@@ -50,7 +50,7 @@ class ResponseJsonShapeTest {
         assertThat(fields(json(ApiClientListResponse.builder().items(List.of()).totals(Map.of()).roles(List.of()).build())))
                 .containsExactlyInAnyOrder("items", "page", "pageSize", "totalItems", "totalPages", "totals", "roles");
         assertThat(fields(json(RoleCatalogueResponse.builder().code("STAFF_ADMIN").permissions(List.of()).build())))
-                .containsExactlyInAnyOrder("code", "name", "description", "audience", "permissions");
+                .containsExactlyInAnyOrder("code", "name", "description", "audience", "permissions", "locked", "updatedAt");
     }
 
     private static List<String> fields(JsonNode node) {
