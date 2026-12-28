@@ -63,7 +63,7 @@ class SignInChallengeServiceTest {
 
         var result = service.openChallenge(account);
 
-        assertThat(result.getMaskedPhone()).isEqualTo("********5678");
+        assertThat(result.getMaskedPhone()).isEqualTo("254712***678");
         assertThat(result.getMaskedEmail()).isEqualTo("am*****@stride.example");
         String challengeId = result.getChallengeId();
         verify(redis).set(RedisKeys.challenge(challengeId), "7", properties.getChallengeTtl());

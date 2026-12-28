@@ -336,7 +336,7 @@ class UserServiceTest {
             assertThat(row.isLocked()).isTrue();
             assertThat(row.isPasswordChangeRequired()).isTrue();
             assertThat(row.getPermissions()).containsExactly("psp.audit.view");
-            assertThat(row.getPhoneNumberMasked()).isEqualTo("********0005");
+            assertThat(row.getPhoneNumberMasked()).isEqualTo("254700***005");
             assertThat(row.getCreatedBy()).isEqualTo(UserResponse.Actor.builder().id(1L).name("Root Admin")
                     .at(Instant.parse("2026-12-01T08:00:00Z")).build());
         });
