@@ -22,6 +22,7 @@ public class Permissions {
     public static final String USERS_MANAGE = "psp.staff.manage";
     public static final String MERCHANT_USER_MANAGE = "merchant.user.manage";
     public static final String AUDIT_VIEW = "psp.audit.view";
+    public static final String ROLE_MANAGE = "psp.role.manage";
 
     public static final String CAN_VIEW_MERCHANT = "hasAuthority('" + MERCHANT_VIEW + "')";
     public static final String CAN_EDIT_MERCHANT = "hasAuthority('" + MERCHANT_EDIT + "')";
@@ -31,6 +32,7 @@ public class Permissions {
     public static final String CAN_SYNC_REFERENCE = "hasAuthority('" + REFERENCE_SYNC + "')";
     public static final String CAN_MANAGE_USERS = "hasAuthority('" + USERS_MANAGE + "')";
     public static final String CAN_VIEW_AUDIT = "hasAuthority('" + AUDIT_VIEW + "')";
+    public static final String CAN_MANAGE_ROLES = "hasAuthority('" + ROLE_MANAGE + "')";
     public static final String CAN_MANAGE_MERCHANT_USER = CAN_EDIT_MERCHANT + " or hasAuthority('" + MERCHANT_USER_MANAGE + "')";
     /** Whether the signed-in caller holds {@code code}, for a rule that a route annotation can't express alone. */
     public static boolean granted(Authentication authentication, String code) {

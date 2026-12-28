@@ -84,3 +84,5 @@ place these sets are enforced; validate against the spec's exact list, not again
 | `MERCHANT_SYNC_REQUESTED` | Merchant resync |
 | `ROLE_CREATED` | Roles & permissions editor — role creation |
 | `ROLE_UPDATED` | Roles & permissions editor — role name/description edit |
+| `ROLE_PERMISSION_GRANTED` | Roles & permissions editor — permission granted to a role |
+| `ROLE_PERMISSION_REVOKED` | Roles & permissions editor — permission revoked from a role |

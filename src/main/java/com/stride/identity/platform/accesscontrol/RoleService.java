@@ -15,6 +15,8 @@ import java.time.Clock;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.TreeSet;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -33,8 +35,11 @@ public class RoleService {
     private static final String MERCHANT_ROLE_PREFIX = "MERCHANT_";
     private static final String STALE_ROLE = "This role changed since you loaded it. Refresh and try again.";
     private static final String LOCKED_ROLE = "This role is locked and can't be edited.";
+    private static final String LAST_ROLE_MANAGE_HOLDER = "Revoking this would leave no active user able to manage roles.";
 
     private final RoleRepository roleRepository;
+    private final RolePermissionRepository rolePermissionRepository;
+    private final PermissionRepository permissionRepository;
     private final AuditWriter audit;
     private final Clock clock;
 
@@ -96,6 +101,102 @@ public class RoleService {
                 .locked(EditableRoles.isLocked(role.getCode()))
                 .updatedAt(role.getUpdatedAt())
                 .build();
+    }
+
+    /**
+     * Grants {@code permissionCode} to a non-locked role. Refuses an unknown/inactive permission
+     * code (422) and an already-active grant (422, no duplicate row). A previously granted then
+     * revoked permission is un-deleted in place rather than inserted again, so its row identity is
+     * preserved.
+     */
+    @Transactional
+    public RoleCatalogueResponse grantPermission(String roleCode, String permissionCode, AccessSession actor) {
+        Role role = requireRole(roleCode);
+        if (EditableRoles.isLocked(role.getCode())) {
+            throw new ForbiddenException(LOCKED_ROLE);
+        }
+        Permission permission = permissionRepository.findByCode(permissionCode)
+                .orElseThrow(() -> ValidationException.field("permissionCode", "Unknown or inactive permission."));
+
+        Optional<RolePermission> existing = rolePermissionRepository.findByRoleIdAndPermissionId(role.getId(), permission.getId());
+        RolePermission grant;
+        if (existing.isPresent() && !existing.get().isDeleted()) {
+            throw ValidationException.duplicate("permissionCode", "This role already has this permission.");
+        } else if (existing.isPresent()) {
+            grant = existing.get();
+            grant.setDeleted(false);
+        } else {
+            grant = new RolePermission();
+            grant.setRoleId(role.getId());
+            grant.setPermissionId(permission.getId());
+            grant.setDeleted(false);
+        }
+        rolePermissionRepository.save(grant);
+
+        recordPermissionAudit(AuditAction.ROLE_PERMISSION_GRANTED, role.getId(), actor, permissionCode);
+        log.info("[Roles][Grant] permission granted: roleId={}, code={}, permissionCode={}, actorId={}",
+                role.getId(), role.getCode(), permissionCode, actor.principalId());
+        return toResponse(role, withPermission(role, permissionCode, true));
+    }
+
+    /**
+     * Revokes {@code permissionCode} from a non-locked role. Refuses when the role doesn't actively
+     * hold it (404). Revoking {@code Permissions.ROLE_MANAGE} specifically is guarded: the
+     * soft-delete is applied first, then {@code existsActiveHumanHolder} is checked against that
+     * already-applied state; if no active, sign-in-capable holder remains anywhere, this method
+     * throws {@link ForbiddenException}, and {@code @Transactional} rolls the soft-delete back so
+     * the row ends up still active. Revoking any other permission never runs that check.
+     */
+    @Transactional
+    public RoleCatalogueResponse revokePermission(String roleCode, String permissionCode, AccessSession actor) {
+        Role role = requireRole(roleCode);
+        if (EditableRoles.isLocked(role.getCode())) {
+            throw new ForbiddenException(LOCKED_ROLE);
+        }
+        RolePermission grant = permissionRepository.findByCode(permissionCode)
+                .flatMap(permission -> rolePermissionRepository.findByRoleIdAndPermissionId(role.getId(), permission.getId()))
+                .filter(rp -> !rp.isDeleted())
+                .orElseThrow(() -> new NotFoundException("This role doesn't have this permission."));
+
+        grant.setDeleted(true);
+        rolePermissionRepository.save(grant);
+
+        if (Permissions.ROLE_MANAGE.equals(permissionCode) && !rolePermissionRepository.existsActiveHumanHolder(Permissions.ROLE_MANAGE)) {
+            throw new ForbiddenException(LAST_ROLE_MANAGE_HOLDER);
+        }
+
+        recordPermissionAudit(AuditAction.ROLE_PERMISSION_REVOKED, role.getId(), actor, permissionCode);
+        log.info("[Roles][Revoke] permission revoked: roleId={}, code={}, permissionCode={}, actorId={}",
+                role.getId(), role.getCode(), permissionCode, actor.principalId());
+        return toResponse(role, withPermission(role, permissionCode, false));
+    }
+
+    /** {@code role}'s current permission codes with {@code permissionCode} added or removed, sorted. */
+    private static List<String> withPermission(Role role, String permissionCode, boolean granted) {
+        TreeSet<String> codes = new TreeSet<>(role.permissionCodes());
+        if (granted) {
+            codes.add(permissionCode);
+        } else {
+            codes.remove(permissionCode);
+        }
+        return List.copyOf(codes);
+    }
+
+    private RoleCatalogueResponse toResponse(Role role, List<String> permissionCodes) {
+        return RoleCatalogueResponse.builder()
+                .code(role.getCode())
+                .name(role.getName())
+                .description(role.getDescription())
+                .audience(isMerchantRole(role.getCode()) ? "MERCHANT" : "STAFF")
+                .permissions(permissionCodes)
+                .locked(EditableRoles.isLocked(role.getCode()))
+                .updatedAt(role.getUpdatedAt())
+                .build();
+    }
+
+    private void recordPermissionAudit(AuditAction action, long roleId, AccessSession actor, String permissionCode) {
+        audit.record(AuditEntry.performedBy(actor).action(action).entityType(AuditEntityType.ROLE)
+                .entityId(roleId).newValues(Map.of("permissionCode", permissionCode)).build());
     }
 
     private Role requireRole(String code) {
