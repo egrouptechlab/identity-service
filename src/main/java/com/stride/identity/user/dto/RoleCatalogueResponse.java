@@ -1,5 +1,6 @@
 package com.stride.identity.user.dto;
 
+import java.time.Instant;
 import java.util.List;
 import lombok.Builder;
 import lombok.Value;
@@ -16,4 +17,7 @@ public class RoleCatalogueResponse {
     String description;
     String audience;
     List<String> permissions;
+    /** Whether the editor must leave this role alone; see {@code EditableRoles}. */
+    boolean locked;
+    Instant updatedAt;
 }

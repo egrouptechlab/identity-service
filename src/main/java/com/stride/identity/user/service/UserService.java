@@ -1,5 +1,6 @@
 package com.stride.identity.user.service;
 
+import com.stride.identity.platform.accesscontrol.EditableRoles;
 import com.stride.identity.platform.accesscontrol.Role;
 import com.stride.identity.platform.reference.ChannelAccessStatus;
 import com.stride.identity.platform.reference.AccountStatus;
@@ -108,6 +109,8 @@ public class UserService {
                 .description(role.getDescription())
                 .audience(isMerchantRole(role.getCode()) ? "MERCHANT" : "STAFF")
                 .permissions(role.permissionCodes().stream().sorted().toList())
+                .locked(EditableRoles.isLocked(role.getCode()))
+                .updatedAt(role.getUpdatedAt())
                 .build())
                 .sorted(Comparator.comparing(RoleCatalogueResponse::getCode)).toList();
     }

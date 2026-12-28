@@ -43,6 +43,7 @@ import com.stride.identity.shared.exception.ForbiddenException;
 import com.stride.identity.shared.exception.NotFoundException;
 import com.stride.identity.shared.exception.ValidationException;
 import com.stride.identity.platform.account.UserChannelAccessRequest;
+import com.stride.identity.user.dto.RoleCatalogueResponse;
 import com.stride.identity.user.dto.UserCreateRequest;
 import com.stride.identity.user.dto.UserCredentialsResetRequest;
 import com.stride.identity.user.dto.UserListFilter;
@@ -55,6 +56,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -363,6 +365,30 @@ class UserServiceTest {
         when(accounts.findById(8L)).thenReturn(Optional.of(account));
         when(people.findAllById(List.of(5L))).thenReturn(List.of(person(5L, "Ann")));
         return account;
+    }
+
+    @Test
+    void roleOptionsMarksLegacyAndSuperAdminRolesLockedAndEchoesUpdatedAt() {
+        Instant updated = Instant.parse("2026-12-20T09:30:00Z");
+        Role superAdmin = roleWithCode("PSP_SUPER_ADMIN", updated);
+        Role legacy = roleWithCode("STAFF_ADMIN", updated);
+        Role pspAdmin = roleWithCode("PSP_ADMIN", updated);
+        when(roles.findByDeletedFalse()).thenReturn(List.of(superAdmin, legacy, pspAdmin));
+
+        Map<String, RoleCatalogueResponse> byCode = users.roleOptions().stream()
+                .collect(Collectors.toMap(RoleCatalogueResponse::getCode, response -> response));
+
+        assertThat(byCode.get("PSP_SUPER_ADMIN").isLocked()).isTrue();
+        assertThat(byCode.get("STAFF_ADMIN").isLocked()).isTrue();
+        assertThat(byCode.get("PSP_ADMIN").isLocked()).isFalse();
+        assertThat(byCode.get("PSP_ADMIN").getUpdatedAt()).isEqualTo(updated);
+    }
+
+    private static Role roleWithCode(String code, Instant updatedAt) {
+        Role role = mock(Role.class);
+        when(role.getCode()).thenReturn(code);
+        when(role.getUpdatedAt()).thenReturn(updatedAt);
+        return role;
     }
 
     private static RoleAssignment assignment(String roleCode, Long organisationId) {
