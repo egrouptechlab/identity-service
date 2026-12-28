@@ -34,7 +34,7 @@ public class SecurityConfig {
     private static final String ONBOARDING_ROUTES = "/merchants/**";
     private static final String IDENTITY_ROUTES = "/identity/**";
     private static final String USER_ROUTES = "/users/**";
-    private static final String ROLE_ROUTES = "/roles";
+    private static final String ROLE_ROUTES = "/roles/**";
     private static final String AUDIT_ROUTES = "/audit-logs/**";
     private static final String ACTUATOR_ROUTES = "/actuator/**";
     private static final String[] PUBLIC_ONBOARDING_ROUTES = {};
