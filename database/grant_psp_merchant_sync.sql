@@ -1,10 +1,10 @@
 /*
  * Grants psp.merchant.sync (PERMISSIONS.merchantSync) to the staff roles the spec already says
- * should hold it - PSP_SUPER_ADMIN, PSP_CBO and PSP_ONBOARDING - on whichever identity database
+ * should hold it - BACKOFFICE_SUPER_ADMIN, BACKOFFICE_CBO and BACKOFFICE_ONBOARDING - on whichever identity database
  * this runs against. Mirrors the same block already in database/identity_mssql_patch.sql; written
  * standalone because that patch covers a lot more than this one permission and may already be
  * applied everywhere except this environment (e.g. the Resync button not showing even for
- * PSP_SUPER_ADMIN on a given sandbox).
+ * BACKOFFICE_SUPER_ADMIN on a given sandbox).
  *
  * Idempotent: creates the permission row if missing, re-activates a soft-deleted grant
  * (role_permission.is_deleted = 1 -> 0), and only inserts a new grant if neither exists. Skips any
@@ -25,7 +25,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.permission WHERE code = N'psp.merchant.sync')
             N'Force an on-demand resend of one merchant to Collection, Payout and Finance.');
 
 DECLARE @role TABLE (code nvarchar(60));
-INSERT INTO @role (code) VALUES (N'PSP_SUPER_ADMIN'), (N'PSP_CBO'), (N'PSP_ONBOARDING');
+INSERT INTO @role (code) VALUES (N'BACKOFFICE_SUPER_ADMIN'), (N'BACKOFFICE_CBO'), (N'BACKOFFICE_ONBOARDING');
 
 DECLARE @role_code nvarchar(60);
 DECLARE role_cursor CURSOR LOCAL FAST_FORWARD FOR SELECT code FROM @role;

@@ -4,7 +4,7 @@ import java.util.Set;
 import lombok.experimental.UtilityClass;
 
 /**
- * The role codes the roles and permissions editor must leave alone: {@link #PSP_SUPER_ADMIN}, a
+ * The role codes the roles and permissions editor must leave alone: {@link #BACKOFFICE_SUPER_ADMIN}, a
  * handful of legacy/marker codes that predate the editor, and every MERCHANT-audience role (code
  * prefix {@link #MERCHANT_ROLE_PREFIX}, the same convention {@code UserService} uses to tell the
  * audiences apart). The editor covers back-office (STAFF) roles only, so merchant roles stay
@@ -15,20 +15,20 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public class EditableRoles {
 
-    public static final String PSP_SUPER_ADMIN = "PSP_SUPER_ADMIN";
+    public static final String BACKOFFICE_SUPER_ADMIN = "BACKOFFICE_SUPER_ADMIN";
 
     /** The code prefix of a MERCHANT-audience role, e.g. {@code MERCHANT_ADMIN}. */
     public static final String MERCHANT_ROLE_PREFIX = "MERCHANT_";
 
     private static final Set<String> LOCKED_CODES = Set.of(
-            PSP_SUPER_ADMIN,
+            BACKOFFICE_SUPER_ADMIN,
             "STAFF_ADMIN",
             "FINANCE_TEAM",
             "COLLECTION_TEAM",
             "PAYOUT_TEAM");
 
     /**
-     * Whether {@code code} is locked: {@code PSP_SUPER_ADMIN}, one of the legacy/marker codes, or
+     * Whether {@code code} is locked: {@code BACKOFFICE_SUPER_ADMIN}, one of the legacy/marker codes, or
      * any MERCHANT-audience role.
      */
     public static boolean isLocked(String code) {

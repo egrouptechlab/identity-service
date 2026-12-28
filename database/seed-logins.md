@@ -14,16 +14,16 @@ Each role applies platform-wide.
 
 | Username | Name | Role | What they can do |
 |---|---|---|---|
-| `super.admin` | Amina Otieno | `PSP_SUPER_ADMIN` + `FINANCE_TEAM` | Everything, including reference-data delivery and Finance wallets |
-| `super.admin2` | Brian Mutua | `PSP_SUPER_ADMIN` + `FINANCE_TEAM` | Everything (a second admin, for maker-checker steps) |
-| `ceo` | Grace Wambui | `PSP_CEO` | Sees every area and the audit log; changes nothing |
-| `coo` | Daniel Kiprono | `PSP_COO` | Daily operations: suspense, webhooks, providers, routes, preparing payouts |
-| `cbo` | Faith Achieng | `PSP_CBO` | Merchants and KYB approval, features, fee plans, enabling payouts |
-| `finance` | Peter Njoroge | `PSP_FINANCE` + `FINANCE_TEAM` | Approves payouts and refunds, screening, adjustments, float, department wallets |
-| `admin` | Mercy Chebet | `PSP_ADMIN` | Users, roles and the audit log |
-| `payouts` | Kevin Omondi | `PSP_PAYOUT` | Prepares payouts and bulk files, beneficiaries, status queries |
-| `collections` | Ruth Nyambura | `PSP_COLLECTIONS` | Collection suspense and webhook resends |
-| `onboarding` | James Mwangi | `PSP_ONBOARDING` | Captures merchants and reviews KYB; can't approve |
+| `super.admin` | Amina Otieno | `BACKOFFICE_SUPER_ADMIN` + `FINANCE_TEAM` | Everything, including reference-data delivery and Finance wallets |
+| `super.admin2` | Brian Mutua | `BACKOFFICE_SUPER_ADMIN` + `FINANCE_TEAM` | Everything (a second admin, for maker-checker steps) |
+| `ceo` | Grace Wambui | `BACKOFFICE_CEO` | Sees every area and the audit log; changes nothing |
+| `coo` | Daniel Kiprono | `BACKOFFICE_COO` | Daily operations: suspense, webhooks, providers, routes, preparing payouts |
+| `cbo` | Faith Achieng | `BACKOFFICE_CBO` | Merchants and KYB approval, features, fee plans, enabling payouts |
+| `finance` | Peter Njoroge | `BACKOFFICE_FINANCE` + `FINANCE_TEAM` | Approves payouts and refunds, screening, adjustments, float, department wallets |
+| `admin` | Mercy Chebet | `BACKOFFICE_ADMIN` | Users, roles and the audit log |
+| `payouts` | Kevin Omondi | `BACKOFFICE_PAYOUT` | Prepares payouts and bulk files, beneficiaries, status queries |
+| `collections` | Ruth Nyambura | `BACKOFFICE_COLLECTIONS` | Collection suspense and webhook resends |
+| `onboarding` | James Mwangi | `BACKOFFICE_ONBOARDING` | Captures merchants and reviews KYB; can't approve |
 
 ## Merchant users (user type `MERCHANT`)
 

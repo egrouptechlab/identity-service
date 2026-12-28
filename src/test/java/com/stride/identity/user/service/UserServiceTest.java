@@ -370,22 +370,22 @@ class UserServiceTest {
     @Test
     void roleOptionsMarksLegacyAndSuperAdminRolesLockedAndEchoesUpdatedAt() {
         Instant updated = Instant.parse("2026-12-20T09:30:00Z");
-        Role superAdmin = roleWithCode("PSP_SUPER_ADMIN", updated);
+        Role superAdmin = roleWithCode("BACKOFFICE_SUPER_ADMIN", updated);
         Role legacy = roleWithCode("STAFF_ADMIN", updated);
-        Role pspAdmin = roleWithCode("PSP_ADMIN", updated);
-        Role newlyCreated = roleWithCode("PSP_SUPPORT_AGENT", updated);
+        Role pspAdmin = roleWithCode("BACKOFFICE_ADMIN", updated);
+        Role newlyCreated = roleWithCode("BACKOFFICE_SUPPORT_AGENT", updated);
         when(roles.findByDeletedFalse()).thenReturn(List.of(superAdmin, legacy, pspAdmin, newlyCreated));
 
         Map<String, RoleCatalogueResponse> byCode = users.roleOptions().stream()
                 .collect(Collectors.toMap(RoleCatalogueResponse::getCode, response -> response));
 
-        assertThat(byCode.get("PSP_SUPER_ADMIN").isLocked()).isTrue();
+        assertThat(byCode.get("BACKOFFICE_SUPER_ADMIN").isLocked()).isTrue();
         assertThat(byCode.get("STAFF_ADMIN").isLocked()).isTrue();
-        assertThat(byCode.get("PSP_ADMIN").isLocked()).isFalse();
-        assertThat(byCode.get("PSP_ADMIN").getUpdatedAt()).isEqualTo(updated);
+        assertThat(byCode.get("BACKOFFICE_ADMIN").isLocked()).isFalse();
+        assertThat(byCode.get("BACKOFFICE_ADMIN").getUpdatedAt()).isEqualTo(updated);
         // An unrecognised, newly-created-style code is editable, not locked: EditableRoles is a
         // denylist of legacy/marker codes, not an allowlist a new role would fail to be on.
-        assertThat(byCode.get("PSP_SUPPORT_AGENT").isLocked()).isFalse();
+        assertThat(byCode.get("BACKOFFICE_SUPPORT_AGENT").isLocked()).isFalse();
     }
 
     private static Role roleWithCode(String code, Instant updatedAt) {

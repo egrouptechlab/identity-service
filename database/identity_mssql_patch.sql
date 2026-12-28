@@ -213,52 +213,65 @@ BEGIN TRY
         SELECT r.id, p.id, 0 FROM dbo.role r CROSS JOIN dbo.permission p
         WHERE r.code = N'STAFF_ADMIN' AND p.code = N'psp.audit.view';
 
+    -- Role code prefix PSP_ renamed to BACKOFFICE_: "PSP" is the whole platform, not just these
+    -- back-office roles. A plain UPDATE is naturally idempotent (it matches nothing once a row is
+    -- already renamed), so this is safe to run on every environment regardless of how far along it is.
+    UPDATE dbo.role SET code = N'BACKOFFICE_SUPER_ADMIN' WHERE code = N'PSP_SUPER_ADMIN';
+    UPDATE dbo.role SET code = N'BACKOFFICE_CEO' WHERE code = N'PSP_CEO';
+    UPDATE dbo.role SET code = N'BACKOFFICE_COO' WHERE code = N'PSP_COO';
+    UPDATE dbo.role SET code = N'BACKOFFICE_CBO' WHERE code = N'PSP_CBO';
+    UPDATE dbo.role SET code = N'BACKOFFICE_FINANCE' WHERE code = N'PSP_FINANCE';
+    UPDATE dbo.role SET code = N'BACKOFFICE_ADMIN' WHERE code = N'PSP_ADMIN';
+    UPDATE dbo.role SET code = N'BACKOFFICE_PAYOUT' WHERE code = N'PSP_PAYOUT';
+    UPDATE dbo.role SET code = N'BACKOFFICE_COLLECTIONS' WHERE code = N'PSP_COLLECTIONS';
+    UPDATE dbo.role SET code = N'BACKOFFICE_ONBOARDING' WHERE code = N'PSP_ONBOARDING';
+
     -- psp.merchant.sync: force an on-demand resync of one merchant to Collection, Payout and
-    -- Finance (POST /merchants/{id}/resync). PSP_SUPER_ADMIN, PSP_CBO and PSP_ONBOARDING hold it,
+    -- Finance (POST /merchants/{id}/resync). BACKOFFICE_SUPER_ADMIN, BACKOFFICE_CBO and BACKOFFICE_ONBOARDING hold it,
     -- but unlike STAFF_ADMIN this patch file never creates those roles, so each grant is guarded
     -- on the role actually existing.
     IF NOT EXISTS (SELECT 1 FROM dbo.permission WHERE code = N'psp.merchant.sync')
         INSERT INTO dbo.permission(code, name, description)
         VALUES (N'psp.merchant.sync', N'Resend a merchant to the services',
                 N'Force an on-demand resend of one merchant to Collection, Payout and Finance.');
-    IF EXISTS (SELECT 1 FROM dbo.role WHERE code = N'PSP_SUPER_ADMIN')
+    IF EXISTS (SELECT 1 FROM dbo.role WHERE code = N'BACKOFFICE_SUPER_ADMIN')
     BEGIN
         UPDATE rp SET is_deleted = 0 FROM dbo.role_permission rp
         JOIN dbo.role r ON r.id = rp.role_id JOIN dbo.permission p ON p.id = rp.permission_id
-        WHERE r.code = N'PSP_SUPER_ADMIN' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 1;
+        WHERE r.code = N'BACKOFFICE_SUPER_ADMIN' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 1;
         IF NOT EXISTS (SELECT 1 FROM dbo.role_permission rp
                        JOIN dbo.role r ON r.id = rp.role_id
                        JOIN dbo.permission p ON p.id = rp.permission_id
-                       WHERE r.code = N'PSP_SUPER_ADMIN' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 0)
+                       WHERE r.code = N'BACKOFFICE_SUPER_ADMIN' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 0)
             INSERT INTO dbo.role_permission(role_id, permission_id, is_deleted)
             SELECT r.id, p.id, 0 FROM dbo.role r CROSS JOIN dbo.permission p
-            WHERE r.code = N'PSP_SUPER_ADMIN' AND p.code = N'psp.merchant.sync';
+            WHERE r.code = N'BACKOFFICE_SUPER_ADMIN' AND p.code = N'psp.merchant.sync';
     END
-    IF EXISTS (SELECT 1 FROM dbo.role WHERE code = N'PSP_CBO')
+    IF EXISTS (SELECT 1 FROM dbo.role WHERE code = N'BACKOFFICE_CBO')
     BEGIN
         UPDATE rp SET is_deleted = 0 FROM dbo.role_permission rp
         JOIN dbo.role r ON r.id = rp.role_id JOIN dbo.permission p ON p.id = rp.permission_id
-        WHERE r.code = N'PSP_CBO' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 1;
+        WHERE r.code = N'BACKOFFICE_CBO' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 1;
         IF NOT EXISTS (SELECT 1 FROM dbo.role_permission rp
                        JOIN dbo.role r ON r.id = rp.role_id
                        JOIN dbo.permission p ON p.id = rp.permission_id
-                       WHERE r.code = N'PSP_CBO' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 0)
+                       WHERE r.code = N'BACKOFFICE_CBO' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 0)
             INSERT INTO dbo.role_permission(role_id, permission_id, is_deleted)
             SELECT r.id, p.id, 0 FROM dbo.role r CROSS JOIN dbo.permission p
-            WHERE r.code = N'PSP_CBO' AND p.code = N'psp.merchant.sync';
+            WHERE r.code = N'BACKOFFICE_CBO' AND p.code = N'psp.merchant.sync';
     END
-    IF EXISTS (SELECT 1 FROM dbo.role WHERE code = N'PSP_ONBOARDING')
+    IF EXISTS (SELECT 1 FROM dbo.role WHERE code = N'BACKOFFICE_ONBOARDING')
     BEGIN
         UPDATE rp SET is_deleted = 0 FROM dbo.role_permission rp
         JOIN dbo.role r ON r.id = rp.role_id JOIN dbo.permission p ON p.id = rp.permission_id
-        WHERE r.code = N'PSP_ONBOARDING' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 1;
+        WHERE r.code = N'BACKOFFICE_ONBOARDING' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 1;
         IF NOT EXISTS (SELECT 1 FROM dbo.role_permission rp
                        JOIN dbo.role r ON r.id = rp.role_id
                        JOIN dbo.permission p ON p.id = rp.permission_id
-                       WHERE r.code = N'PSP_ONBOARDING' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 0)
+                       WHERE r.code = N'BACKOFFICE_ONBOARDING' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 0)
             INSERT INTO dbo.role_permission(role_id, permission_id, is_deleted)
             SELECT r.id, p.id, 0 FROM dbo.role r CROSS JOIN dbo.permission p
-            WHERE r.code = N'PSP_ONBOARDING' AND p.code = N'psp.merchant.sync';
+            WHERE r.code = N'BACKOFFICE_ONBOARDING' AND p.code = N'psp.merchant.sync';
     END
 
     IF NOT EXISTS (SELECT 1 FROM dbo.product WHERE code = N'psp')

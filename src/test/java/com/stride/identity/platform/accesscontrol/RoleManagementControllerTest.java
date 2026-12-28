@@ -59,7 +59,7 @@ class RoleManagementControllerTest {
 
     private static final AccessSession ACTOR = new AccessSession(PrincipalType.USER, 7L, "family-1");
     private static final RoleCatalogueResponse ROLE = RoleCatalogueResponse.builder()
-            .code("PSP_SUPPORT_AGENT")
+            .code("BACKOFFICE_SUPPORT_AGENT")
             .name("Support agent")
             .description(null)
             .audience("STAFF")
@@ -100,7 +100,7 @@ class RoleManagementControllerTest {
         authenticateWithout();
 
         mvc.perform(post("/roles").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"code\":\"PSP_SUPPORT_AGENT\",\"name\":\"Support agent\"}"))
+                .content("{\"code\":\"BACKOFFICE_SUPPORT_AGENT\",\"name\":\"Support agent\"}"))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(roleService);
@@ -113,13 +113,13 @@ class RoleManagementControllerTest {
         when(roleService.createRole(any(CreateRoleRequest.class), eq(ACTOR))).thenReturn(ROLE);
 
         mvc.perform(post("/roles").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"code\":\"PSP_SUPPORT_AGENT\",\"name\":\"Support agent\"}"))
+                .content("{\"code\":\"BACKOFFICE_SUPPORT_AGENT\",\"name\":\"Support agent\"}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.code").value("PSP_SUPPORT_AGENT"));
+                .andExpect(jsonPath("$.data.code").value("BACKOFFICE_SUPPORT_AGENT"));
 
         ArgumentCaptor<CreateRoleRequest> captor = ArgumentCaptor.forClass(CreateRoleRequest.class);
         verify(roleService).createRole(captor.capture(), eq(ACTOR));
-        assertThat(captor.getValue().getCode()).isEqualTo("PSP_SUPPORT_AGENT");
+        assertThat(captor.getValue().getCode()).isEqualTo("BACKOFFICE_SUPPORT_AGENT");
         assertThat(captor.getValue().getName()).isEqualTo("Support agent");
     }
 
@@ -130,7 +130,7 @@ class RoleManagementControllerTest {
     void updateRequiresPermission() throws Exception {
         authenticateWithout();
 
-        mvc.perform(patch("/roles/PSP_SUPPORT_AGENT").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(patch("/roles/BACKOFFICE_SUPPORT_AGENT").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Support agent\",\"updatedAt\":\"2026-12-28T09:00:00Z\"}"))
                 .andExpect(status().isForbidden());
 
@@ -141,15 +141,15 @@ class RoleManagementControllerTest {
     @DisplayName("PATCH /roles/{code} with psp.role.manage -> delegates to RoleService.updateRole")
     void updateDelegates() throws Exception {
         authenticateWith(Permissions.ROLE_MANAGE);
-        when(roleService.updateRole(eq("PSP_SUPPORT_AGENT"), any(UpdateRoleRequest.class), eq(ACTOR))).thenReturn(ROLE);
+        when(roleService.updateRole(eq("BACKOFFICE_SUPPORT_AGENT"), any(UpdateRoleRequest.class), eq(ACTOR))).thenReturn(ROLE);
 
-        mvc.perform(patch("/roles/PSP_SUPPORT_AGENT").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(patch("/roles/BACKOFFICE_SUPPORT_AGENT").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Support agent\",\"updatedAt\":\"2026-12-28T09:00:00Z\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.code").value("PSP_SUPPORT_AGENT"));
+                .andExpect(jsonPath("$.data.code").value("BACKOFFICE_SUPPORT_AGENT"));
 
         ArgumentCaptor<UpdateRoleRequest> captor = ArgumentCaptor.forClass(UpdateRoleRequest.class);
-        verify(roleService).updateRole(eq("PSP_SUPPORT_AGENT"), captor.capture(), eq(ACTOR));
+        verify(roleService).updateRole(eq("BACKOFFICE_SUPPORT_AGENT"), captor.capture(), eq(ACTOR));
         assertThat(captor.getValue().getName()).isEqualTo("Support agent");
         assertThat(captor.getValue().getUpdatedAt()).isEqualTo(Instant.parse("2026-12-28T09:00:00Z"));
     }
@@ -161,7 +161,7 @@ class RoleManagementControllerTest {
     void grantRequiresPermission() throws Exception {
         authenticateWithout();
 
-        mvc.perform(post("/roles/PSP_SUPPORT_AGENT/permissions").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/roles/BACKOFFICE_SUPPORT_AGENT/permissions").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"permissionCode\":\"psp.merchant.view\"}"))
                 .andExpect(status().isForbidden());
 
@@ -172,14 +172,14 @@ class RoleManagementControllerTest {
     @DisplayName("POST /roles/{code}/permissions with psp.role.manage -> delegates to RoleService.grantPermission, 201")
     void grantDelegates() throws Exception {
         authenticateWith(Permissions.ROLE_MANAGE);
-        when(roleService.grantPermission("PSP_SUPPORT_AGENT", "psp.merchant.view", ACTOR)).thenReturn(ROLE);
+        when(roleService.grantPermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", ACTOR)).thenReturn(ROLE);
 
-        mvc.perform(post("/roles/PSP_SUPPORT_AGENT/permissions").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/roles/BACKOFFICE_SUPPORT_AGENT/permissions").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"permissionCode\":\"psp.merchant.view\"}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.code").value("PSP_SUPPORT_AGENT"));
+                .andExpect(jsonPath("$.data.code").value("BACKOFFICE_SUPPORT_AGENT"));
 
-        verify(roleService).grantPermission("PSP_SUPPORT_AGENT", "psp.merchant.view", ACTOR);
+        verify(roleService).grantPermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", ACTOR);
     }
 
     // --- DELETE /roles/{code}/permissions/{permissionCode} -> revokePermission ---
@@ -189,7 +189,7 @@ class RoleManagementControllerTest {
     void revokeRequiresPermission() throws Exception {
         authenticateWithout();
 
-        mvc.perform(delete("/roles/PSP_SUPPORT_AGENT/permissions/psp.merchant.view"))
+        mvc.perform(delete("/roles/BACKOFFICE_SUPPORT_AGENT/permissions/psp.merchant.view"))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(roleService);
@@ -199,12 +199,12 @@ class RoleManagementControllerTest {
     @DisplayName("DELETE /roles/{code}/permissions/{permissionCode} with psp.role.manage -> delegates to RoleService.revokePermission")
     void revokeDelegates() throws Exception {
         authenticateWith(Permissions.ROLE_MANAGE);
-        when(roleService.revokePermission("PSP_SUPPORT_AGENT", "psp.merchant.view", ACTOR)).thenReturn(ROLE);
+        when(roleService.revokePermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", ACTOR)).thenReturn(ROLE);
 
-        mvc.perform(delete("/roles/PSP_SUPPORT_AGENT/permissions/psp.merchant.view"))
+        mvc.perform(delete("/roles/BACKOFFICE_SUPPORT_AGENT/permissions/psp.merchant.view"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.code").value("PSP_SUPPORT_AGENT"));
+                .andExpect(jsonPath("$.data.code").value("BACKOFFICE_SUPPORT_AGENT"));
 
-        verify(roleService).revokePermission("PSP_SUPPORT_AGENT", "psp.merchant.view", ACTOR);
+        verify(roleService).revokePermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", ACTOR);
     }
 }

@@ -13,7 +13,7 @@ import lombok.extern.jackson.Jacksonized;
 @Jacksonized
 public class CreateRoleRequest {
     @NotBlank
-    @Pattern(regexp = "[A-Z][A-Z0-9_]{0,39}", message = "Use upper-snake-case, up to 40 characters, e.g. PSP_SUPPORT_AGENT.")
+    @Pattern(regexp = "[A-Z][A-Z0-9_]{0,39}", message = "Use upper-snake-case, up to 40 characters, e.g. BACKOFFICE_SUPPORT_AGENT.")
     String code;
     @NotBlank
     @Size(max = 120)
