@@ -83,3 +83,4 @@ place these sets are enforced; validate against the spec's exact list, not again
 | `REFERENCE_DELIVERY_REQUESTED` | Identity catalogue row delivery |
 | `MERCHANT_SYNC_REQUESTED` | Merchant resync |
 | `ROLE_CREATED` | Roles & permissions editor — role creation |
+| `ROLE_UPDATED` | Roles & permissions editor — role name/description edit |
