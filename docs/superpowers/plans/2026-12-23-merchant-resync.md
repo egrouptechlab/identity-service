@@ -15,15 +15,15 @@
 - No automatic retry, outbox, or queue for merchant sync — this is additive to the existing fire-and-forget push, not a replacement.
 - No persisted sync-attempt history on identity; the resync outcome is shown for the requesting visit only, never claimed as current state later.
 - The audit row for a resync request commits before any of the three network calls starts.
-- `psp.merchant.sync` is its own permission, not a reuse of `psp.merchant.edit`.
-- `PSP_SUPER_ADMIN`, `PSP_CBO`, and `PSP_ONBOARDING` all hold `psp.merchant.sync` on both identity's seed data and the portal's role catalog.
+- `backoffice.merchant.sync` is its own permission, not a reuse of `backoffice.merchant.edit`.
+- `PSP_SUPER_ADMIN`, `PSP_CBO`, and `PSP_ONBOARDING` all hold `backoffice.merchant.sync` on both identity's seed data and the portal's role catalog.
 - Reuse `MerchantSyncService`, `MerchantMapper`, and `MerchantLookup` rather than duplicating the three-way `PaymentServiceClient.put` dispatch or the merchant-not-found lookup.
 - Commits and PRs never mention Claude or Anthropic.
 
 ## Review Focus
 
 - `resync()` must read the merchant and its country/currency outside an explicit transaction (an `@EntityGraph` fetch-join), not inside one — wrapping the whole method in `@Transactional` would delay the audit commit until after the network calls, and dropping the fetch-join throws `LazyInitializationException` against a real Hibernate session. No automated test in this codebase exercises a real session for the identical trick on `CountryRepository`, so this needs a manual smoke check against the running app, not just the mocked unit tests in Task 1/2.
-- A caller holding only `psp.merchant.edit` (not `psp.merchant.sync`) must get 403 from identity's `POST /merchants/{id}/resync`. No controller-level test exists for any merchant route in this codebase (permission checks are proven by eye, not MockMvc), so the `@PreAuthorize` string on the new route needs a manual read, not just a passing build.
+- A caller holding only `backoffice.merchant.edit` (not `backoffice.merchant.sync`) must get 403 from identity's `POST /merchants/{id}/resync`. No controller-level test exists for any merchant route in this codebase (permission checks are proven by eye, not MockMvc), so the `@PreAuthorize` string on the new route needs a manual read, not just a passing build.
 - One or two services failing while the rest succeed must show three distinct outcomes, never collapsed into a single pass/fail — Task 2's main test asserts a mixed collection/payout/finance result.
 - Resyncing a deleted or nonexistent merchant id must 404, not silently succeed or throw an unmapped exception — Task 2's not-found test.
 - After a resync, the Collection/Payout tab's "missing" badge (driven by a separate live query to each service) can still say "missing" for a moment even though the resync banner says "Delivered" — expected, since the service may take time to index it, but the two panels sitting side by side needs a manual look since no component test covers this screen.
@@ -272,7 +272,7 @@ git commit -m "feat(merchant): add an on-demand, audited resync to Collection, P
 
 **Interfaces:**
 - Consumes: `MerchantSyncService.resync(long, AccessSession): MerchantSyncResult` (Task 2)
-- Produces: `Permissions.MERCHANT_SYNC = "psp.merchant.sync"`, `Permissions.CAN_SYNC_MERCHANT`, route `POST /merchants/{id}/resync`
+- Produces: `Permissions.MERCHANT_SYNC = "backoffice.merchant.sync"`, `Permissions.CAN_SYNC_MERCHANT`, route `POST /merchants/{id}/resync`
 
 No merchant route in this codebase has a controller-level test (permission checks are proven by the service-layer tests plus a careful read of the `@PreAuthorize` string); this task's verification is a successful build plus rerunning the tests from Tasks 1–2 to confirm nothing broke.
 
@@ -281,7 +281,7 @@ No merchant route in this codebase has a controller-level test (permission check
 In `Permissions.java`, add next to `KYB_APPROVE`/`CAN_APPROVE_KYB`:
 
 ```java
-public static final String MERCHANT_SYNC = "psp.merchant.sync";
+public static final String MERCHANT_SYNC = "backoffice.merchant.sync";
 public static final String CAN_SYNC_MERCHANT = "hasAuthority('" + MERCHANT_SYNC + "')";
 ```
 
@@ -307,17 +307,17 @@ Expected: BUILD SUCCESSFUL, all PASS
 
 - [ ] **Step 4: Document the permission and grant it**
 
-`.claude/skills/psp-platform/references/domain.md`: add a `psp.merchant.sync` row to the permission table, next to `psp.merchant.edit`/`psp.kyb.approve`, with roles "Onboarding officer and approver, CBO".
+`.claude/skills/psp-platform/references/domain.md`: add a `backoffice.merchant.sync` row to the permission table, next to `backoffice.merchant.edit`/`backoffice.kyb.approve`, with roles "Onboarding officer and approver, CBO".
 
 `database/seed.sql`:
-- after line 57 (`(N'psp.kyb.approve', N'Approve or reject KYB'),`), add `(N'psp.merchant.sync', N'Resend a merchant to the services'),`
-- after line 144 (`(N'PSP_SUPER_ADMIN', N'psp.kyb.approve'),`), add `(N'PSP_SUPER_ADMIN', N'psp.merchant.sync'),`
-- after line 203 (`(N'PSP_CBO', N'psp.kyb.approve'),`), add `(N'PSP_CBO', N'psp.merchant.sync'),`
-- after line 245 (`(N'PSP_ONBOARDING', N'psp.kyb.review'),`), add `(N'PSP_ONBOARDING', N'psp.merchant.sync'),`
+- after line 57 (`(N'backoffice.kyb.approve', N'Approve or reject KYB'),`), add `(N'backoffice.merchant.sync', N'Resend a merchant to the services'),`
+- after line 144 (`(N'PSP_SUPER_ADMIN', N'backoffice.kyb.approve'),`), add `(N'PSP_SUPER_ADMIN', N'backoffice.merchant.sync'),`
+- after line 203 (`(N'PSP_CBO', N'backoffice.kyb.approve'),`), add `(N'PSP_CBO', N'backoffice.merchant.sync'),`
+- after line 245 (`(N'PSP_ONBOARDING', N'backoffice.kyb.review'),`), add `(N'PSP_ONBOARDING', N'backoffice.merchant.sync'),`
 
 `database/prod_seed_mssql.sql`: the same four insertions, at its own matching lines (72, 159, 218, 260).
 
-`docs/onboarding-delivery-status.md`: after the paragraph ending "...the merchant's next change sends it again." (around line 104), add a short paragraph noting that `POST /merchants/{id}/resync` (`psp.merchant.sync`) now lets the back office force that same send on demand and returns each service's outcome in the response, without changing when the automatic send fires.
+`docs/onboarding-delivery-status.md`: after the paragraph ending "...the merchant's next change sends it again." (around line 104), add a short paragraph noting that `POST /merchants/{id}/resync` (`backoffice.merchant.sync`) now lets the back office force that same send on demand and returns each service's outcome in the response, without changing when the automatic send fires.
 
 - [ ] **Step 5: Add the route to the Postman collection**
 
@@ -332,7 +332,7 @@ git add src/main/java/com/stride/identity/platform/accesscontrol/Permissions.jav
         database/seed.sql database/prod_seed_mssql.sql \
         docs/onboarding-delivery-status.md \
         postman/stride-identity-service.postman_collection.json
-git commit -m "feat(merchant): expose resync as POST /merchants/{id}/resync behind psp.merchant.sync"
+git commit -m "feat(merchant): expose resync as POST /merchants/{id}/resync behind backoffice.merchant.sync"
 ```
 
 ---
@@ -371,7 +371,7 @@ const key = "4f9a2a5e-5d0e-4c52-9b1a-6a7e1d2c3b40";
 
 beforeEach(() => {
   vi.stubEnv("IDENTITY_API_BASE_URL", "http://identity.test/api/v1");
-  mocks.grants = [{ permissionCode: "psp.merchant.sync" }];
+  mocks.grants = [{ permissionCode: "backoffice.merchant.sync" }];
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -379,8 +379,8 @@ afterEach(() => {
 });
 
 describe("resyncMerchantAction", () => {
-  it("needs identity's psp.merchant.sync before calling identity", async () => {
-    mocks.grants = [{ permissionCode: "psp.merchant.edit" }];
+  it("needs identity's backoffice.merchant.sync before calling identity", async () => {
+    mocks.grants = [{ permissionCode: "backoffice.merchant.edit" }];
     expect(
       await resyncMerchantAction({ merchantId: 101, idempotencyKey: key })
     ).toMatchObject({ success: false, resultCode: 403 });
@@ -431,8 +431,8 @@ Expected: FAIL — `./resync-actions` module doesn't exist yet.
 - [ ] **Step 3: Add the permission**
 
 In `src/lib/auth/catalog.ts`:
-- Add `merchantSync: "psp.merchant.sync",` to `PERMISSIONS`, next to `merchantEdit`.
-- Add `"psp.merchant.sync": "Resend a merchant to the services",` to the descriptions map, next to `"psp.merchant.edit"`.
+- Add `merchantSync: "backoffice.merchant.sync",` to `PERMISSIONS`, next to `merchantEdit`.
+- Add `"backoffice.merchant.sync": "Resend a merchant to the services",` to the descriptions map, next to `"backoffice.merchant.edit"`.
 - Add `P.merchantSync` to the `businessOps` array (covers `PSP_CBO` and, via its `...businessOps` spread, `PSP_SUPER_ADMIN`).
 - Add `P.merchantSync` to `PSP_ONBOARDING`'s `permissions` list (currently `[...views, P.merchantEdit, P.kybReview]`), since that role doesn't use `businessOps`.
 
@@ -479,7 +479,7 @@ Create `src/features/merchants/resync-actions.ts`:
 /**
  * On-demand resync of one merchant to Collection, Payout and Finance. identity re-sends its own
  * copy and reports what each service said; the portal only starts the call and shows that visit's
- * outcome, the same way reference delivery works. Needs identity's `psp.merchant.sync`; identity
+ * outcome, the same way reference delivery works. Needs identity's `backoffice.merchant.sync`; identity
  * checks it again and records the request in its audit log.
  */
 import { z } from "zod";
@@ -538,7 +538,7 @@ Expected: PASS — including "give the Super admin every staff permission and no
 ```bash
 git add src/lib/auth/catalog.ts src/features/merchants/api.ts src/features/merchants/service-links.ts \
         src/features/merchants/resync-actions.ts src/features/merchants/resync-actions.test.ts
-git commit -m "feat(merchants): add resyncMerchantAction behind psp.merchant.sync"
+git commit -m "feat(merchants): add resyncMerchantAction behind backoffice.merchant.sync"
 ```
 
 ---
@@ -618,7 +618,7 @@ Expected: no errors
 
 - [ ] **Step 5: Manual smoke check**
 
-Start the app, open a merchant in identity mode, click Resync, and confirm: the three outcomes appear, a caller without `psp.merchant.sync` doesn't see the button, and the Collection/Payout tabs' copy no longer blames the platform team. This covers the Review Focus items that have no automated test (the EntityGraph fetch-join against a real session, the `@PreAuthorize` string, and the two panels' copy sitting side by side).
+Start the app, open a merchant in identity mode, click Resync, and confirm: the three outcomes appear, a caller without `backoffice.merchant.sync` doesn't see the button, and the Collection/Payout tabs' copy no longer blames the platform team. This covers the Review Focus items that have no automated test (the EntityGraph fetch-join against a real session, the `@PreAuthorize` string, and the two panels' copy sitting side by side).
 
 - [ ] **Step 6: Commit**
 

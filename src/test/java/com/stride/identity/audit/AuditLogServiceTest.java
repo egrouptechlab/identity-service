@@ -180,7 +180,7 @@ class AuditLogServiceTest {
     }
 
     @Test
-    @DisplayName("every audit route requires psp.audit.view")
+    @DisplayName("every audit route requires backoffice.audit.view")
     void everyRouteRequiresAuditView() {
         List<Method> routes = Arrays.stream(AuditLogController.class.getDeclaredMethods())
                 .filter(method -> method.isAnnotationPresent(GetMapping.class)).toList();
@@ -188,6 +188,6 @@ class AuditLogServiceTest {
         assertThat(routes).hasSize(3);
         assertThat(routes).allSatisfy(route -> assertThat(route.getAnnotation(PreAuthorize.class).value())
                 .isEqualTo(Permissions.CAN_VIEW_AUDIT));
-        assertThat(Permissions.CAN_VIEW_AUDIT).isEqualTo("hasAuthority('psp.audit.view')");
+        assertThat(Permissions.CAN_VIEW_AUDIT).isEqualTo("hasAuthority('backoffice.audit.view')");
     }
 }

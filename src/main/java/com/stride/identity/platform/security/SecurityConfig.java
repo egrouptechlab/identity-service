@@ -69,7 +69,7 @@ public class SecurityConfig {
         return buildChain(httpSecurity, IDENTITY_ROUTES, PUBLIC_IDENTITY_ROUTES, headerAuthFilter, objectMapper);
     }
 
-    /** {@code /users/**}: back-office user management; every route needs a session and {@code psp.staff.manage}. */
+    /** {@code /users/**}: back-office user management; every route needs a session and {@code backoffice.staff.manage}. */
     @Bean
     @Order(3)
     public SecurityFilterChain userFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter, ObjectMapper objectMapper) throws Exception {
@@ -82,7 +82,7 @@ public class SecurityConfig {
         return buildChain(httpSecurity, ROLE_ROUTES, new String[0], headerAuthFilter, objectMapper);
     }
 
-    /** {@code /audit-logs/**}: the read-only audit log; every route needs a session and {@code psp.audit.view}. */
+    /** {@code /audit-logs/**}: the read-only audit log; every route needs a session and {@code backoffice.audit.view}. */
     @Bean
     @Order(5)
     public SecurityFilterChain auditFilterChain(HttpSecurity httpSecurity, HeaderAuthFilter headerAuthFilter, ObjectMapper objectMapper) throws Exception {

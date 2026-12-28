@@ -40,7 +40,7 @@ public class Role extends StatusEntity<ActiveStatus> {
     @JoinTable(name = "role_permission", joinColumns = @JoinColumn(name = "role_id"), inverseJoinColumns = @JoinColumn(name = "permission_id"))
     private Set<Permission> permissions;
 
-    /** The codes of every permission this role grants, e.g. {@code psp.merchant.view}. */
+    /** The codes of every permission this role grants, e.g. {@code backoffice.merchant.view}. */
     public Set<String> permissionCodes() {
         return permissions.stream().map(Permission::getCode).collect(Collectors.toUnmodifiableSet());
     }

@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Creates and edits platform roles, and grants/revokes their permissions, for the roles and
- * permissions editor. Every route requires {@code psp.role.manage}; the read-only catalogue used
+ * permissions editor. Every route requires {@code backoffice.role.manage}; the read-only catalogue used
  * by user management lives separately in {@link com.stride.identity.user.controller.RoleCatalogueController}.
  */
 @RestController

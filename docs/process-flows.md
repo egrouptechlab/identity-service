@@ -214,7 +214,7 @@ Two different resolvers read the same underlying data (`ActiveRoleAssignments` �
 
 | Resolver | Used for | Reports |
 |---|---|---|
-| `RoleAssignmentAuthorityResolver` | `@PreAuthorize` on every `/merchants/**` and `/identity/**` route | permission **codes** (`psp.merchant.edit`, …) as Spring Security authorities |
+| `RoleAssignmentAuthorityResolver` | `@PreAuthorize` on every `/merchants/**` and `/identity/**` route | permission **codes** (`backoffice.merchant.edit`, …) as Spring Security authorities |
 | `SessionGrantsResolver` | `/identity/auth/validate` | role **codes** and role **grants** (`{role, organisation_id}`), for the calling service to read from the headers |
 
 ```mermaid
@@ -396,7 +396,7 @@ Implementation notes that matter if you touch this method:
   (`Organisation`) row both flip to `ACTIVE`.
 - **Approval is what sends the merchant anywhere.** Capture and pre-approval edits send nothing
   (§5.1); `sendAfterCommit` here is the merchant's first automatic send to Collection, Payout and
-  Finance. A manual resync (`psp.merchant.sync`, `POST /merchants/{id}/resync`) follows the same
+  Finance. A manual resync (`backoffice.merchant.sync`, `POST /merchants/{id}/resync`) follows the same
   rule and is refused with 422 `MERCHANT_NOT_ACTIVE` before approval.
 
 ### 5.4 Derived status — `MerchantStatusCalculator`
@@ -443,7 +443,7 @@ email; a conflicting phone match is rejected. One person may be linked to severa
 
 ```mermaid
 sequenceDiagram
-    participant Staff as Staff caller (psp.merchant.edit)
+    participant Staff as Staff caller (backoffice.merchant.edit)
     participant MerchantUserService
     participant MerchantUserCredentialsNotifier
     participant AccountSessionControl

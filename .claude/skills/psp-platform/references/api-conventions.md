@@ -48,7 +48,7 @@ Do not use explicit repository row locks.
 
 ## Permissions
 
-`@PreAuthorize("hasAuthority('psp.merchant.edit')")` on merchant routes that require that code.
+`@PreAuthorize("hasAuthority('backoffice.merchant.edit')")` on merchant routes that require that code.
 The codes are platform-wide (`permission`/`role`/`role_permission` in the identity database); this
 service checks them, it doesn't define which role holds which — that's a platform/role-management
 concern, raise it rather than deciding it here.

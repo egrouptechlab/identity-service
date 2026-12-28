@@ -608,7 +608,7 @@ git commit -m "add a Portal access column and grant/block action to the merchant
 - [ ] **Step 5: Block that same user's portal access from the admin side; confirm their live
   session is ended (next request redirects to sign-in).**
 - [ ] **Step 6: Attempt to grant/block portal access for a user shared with another merchant (if
-  the sandbox has one) from a merchant admin login lacking `psp.merchant.edit`; confirm it is
+  the sandbox has one) from a merchant admin login lacking `backoffice.merchant.edit`; confirm it is
   refused with the expected message.**
 - [ ] **Step 7: Attempt to block one's own portal access as the merchant admin themself; confirm
   it is refused rather than signing the actor out.**

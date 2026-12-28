@@ -112,7 +112,7 @@ public class MerchantUserController {
         return ApiResponses.ok(merchantUserService.setPortalAccess(merchantId, linkId, body, actor, mayChangeSharedAccount(authentication)));
     }
 
-    /** Only back-office users with {@code psp.merchant.edit} may change the sign-in of an account shared with other merchants. */
+    /** Only back-office users with {@code backoffice.merchant.edit} may change the sign-in of an account shared with other merchants. */
     private static boolean mayChangeSharedAccount(Authentication authentication) {
         return Permissions.granted(authentication, Permissions.MERCHANT_EDIT);
     }

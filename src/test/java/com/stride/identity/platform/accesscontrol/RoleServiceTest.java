@@ -233,7 +233,7 @@ class RoleServiceTest {
         Role role = existingRole("BACKOFFICE_SUPER_ADMIN", NOW.minusSeconds(60));
         when(roles.findByCodeAndDeletedFalse("BACKOFFICE_SUPER_ADMIN")).thenReturn(Optional.of(role));
 
-        assertThatThrownBy(() -> roleService.grantPermission("BACKOFFICE_SUPER_ADMIN", "psp.merchant.view", admin))
+        assertThatThrownBy(() -> roleService.grantPermission("BACKOFFICE_SUPER_ADMIN", "backoffice.merchant.view", admin))
                 .isInstanceOf(ForbiddenException.class);
 
         verify(rolePermissions, times(0)).save(any(RolePermission.class));
@@ -242,13 +242,13 @@ class RoleServiceTest {
     @Test
     void grantPermissionInsertsANewActiveRowWhenTheRoleDoesNotHaveItAtAll() {
         Role role = existingRole("BACKOFFICE_SUPPORT_AGENT", NOW.minusSeconds(60));
-        Permission permission = permission(7L, "psp.merchant.view");
+        Permission permission = permission(7L, "backoffice.merchant.view");
         when(roles.findByCodeAndDeletedFalse("BACKOFFICE_SUPPORT_AGENT")).thenReturn(Optional.of(role));
-        when(permissions.findByCode("psp.merchant.view")).thenReturn(Optional.of(permission));
+        when(permissions.findByCode("backoffice.merchant.view")).thenReturn(Optional.of(permission));
         when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L)).thenReturn(Optional.empty());
         when(rolePermissions.save(any(RolePermission.class))).thenAnswer(call -> call.getArgument(0));
 
-        RoleCatalogueResponse result = roleService.grantPermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", admin);
+        RoleCatalogueResponse result = roleService.grantPermission("BACKOFFICE_SUPPORT_AGENT", "backoffice.merchant.view", admin);
 
         ArgumentCaptor<RolePermission> captor = ArgumentCaptor.forClass(RolePermission.class);
         verify(rolePermissions, times(1)).save(captor.capture());
@@ -256,7 +256,7 @@ class RoleServiceTest {
         assertThat(saved.getRoleId()).isEqualTo(role.getId());
         assertThat(saved.getPermissionId()).isEqualTo(7L);
         assertThat(saved.isDeleted()).isFalse();
-        assertThat(result.getPermissions()).contains("psp.merchant.view");
+        assertThat(result.getPermissions()).contains("backoffice.merchant.view");
 
         ArgumentCaptor<AuditEntry> entry = ArgumentCaptor.forClass(AuditEntry.class);
         verify(audit).record(entry.capture());
@@ -268,14 +268,14 @@ class RoleServiceTest {
     @Test
     void grantPermissionUndeletesAnExistingSoftDeletedRowInsteadOfInsertingASecondOne() {
         Role role = existingRole("BACKOFFICE_SUPPORT_AGENT", NOW.minusSeconds(60));
-        Permission permission = permission(7L, "psp.merchant.view");
+        Permission permission = permission(7L, "backoffice.merchant.view");
         RolePermission existingRow = rolePermissionRow(99L, role.getId(), 7L, true);
         when(roles.findByCodeAndDeletedFalse("BACKOFFICE_SUPPORT_AGENT")).thenReturn(Optional.of(role));
-        when(permissions.findByCode("psp.merchant.view")).thenReturn(Optional.of(permission));
+        when(permissions.findByCode("backoffice.merchant.view")).thenReturn(Optional.of(permission));
         when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L)).thenReturn(Optional.of(existingRow));
         when(rolePermissions.save(any(RolePermission.class))).thenAnswer(call -> call.getArgument(0));
 
-        roleService.grantPermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", admin);
+        roleService.grantPermission("BACKOFFICE_SUPPORT_AGENT", "backoffice.merchant.view", admin);
 
         ArgumentCaptor<RolePermission> captor = ArgumentCaptor.forClass(RolePermission.class);
         verify(rolePermissions, times(1)).save(captor.capture());
@@ -288,13 +288,13 @@ class RoleServiceTest {
     @Test
     void grantPermissionRefusesAnAlreadyActivelyGrantedPermission() {
         Role role = existingRole("BACKOFFICE_SUPPORT_AGENT", NOW.minusSeconds(60));
-        Permission permission = permission(7L, "psp.merchant.view");
+        Permission permission = permission(7L, "backoffice.merchant.view");
         RolePermission existingRow = rolePermissionRow(99L, role.getId(), 7L, false);
         when(roles.findByCodeAndDeletedFalse("BACKOFFICE_SUPPORT_AGENT")).thenReturn(Optional.of(role));
-        when(permissions.findByCode("psp.merchant.view")).thenReturn(Optional.of(permission));
+        when(permissions.findByCode("backoffice.merchant.view")).thenReturn(Optional.of(permission));
         when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L)).thenReturn(Optional.of(existingRow));
 
-        assertThatThrownBy(() -> roleService.grantPermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", admin))
+        assertThatThrownBy(() -> roleService.grantPermission("BACKOFFICE_SUPPORT_AGENT", "backoffice.merchant.view", admin))
                 .isInstanceOf(ValidationException.class)
                 .hasMessageContaining("already has this permission");
 
@@ -308,7 +308,7 @@ class RoleServiceTest {
         Role role = existingRole("BACKOFFICE_SUPER_ADMIN", NOW.minusSeconds(60));
         when(roles.findByCodeAndDeletedFalse("BACKOFFICE_SUPER_ADMIN")).thenReturn(Optional.of(role));
 
-        assertThatThrownBy(() -> roleService.revokePermission("BACKOFFICE_SUPER_ADMIN", "psp.merchant.view", admin))
+        assertThatThrownBy(() -> roleService.revokePermission("BACKOFFICE_SUPER_ADMIN", "backoffice.merchant.view", admin))
                 .isInstanceOf(ForbiddenException.class);
 
         verify(rolePermissions, times(0)).save(any(RolePermission.class));
@@ -317,12 +317,12 @@ class RoleServiceTest {
     @Test
     void revokePermissionRefusesWhenThereIsNoGrantRowAtAll() {
         Role role = existingRole("BACKOFFICE_SUPPORT_AGENT", NOW.minusSeconds(60));
-        Permission permission = permission(7L, "psp.merchant.view");
+        Permission permission = permission(7L, "backoffice.merchant.view");
         when(roles.findByCodeAndDeletedFalse("BACKOFFICE_SUPPORT_AGENT")).thenReturn(Optional.of(role));
-        when(permissions.findByCode("psp.merchant.view")).thenReturn(Optional.of(permission));
+        when(permissions.findByCode("backoffice.merchant.view")).thenReturn(Optional.of(permission));
         when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> roleService.revokePermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", admin))
+        assertThatThrownBy(() -> roleService.revokePermission("BACKOFFICE_SUPPORT_AGENT", "backoffice.merchant.view", admin))
                 .isInstanceOf(NotFoundException.class);
 
         verify(rolePermissions, times(0)).save(any(RolePermission.class));
@@ -331,21 +331,21 @@ class RoleServiceTest {
     @Test
     void revokePermissionRefusesWhenTheOnlyRowIsAlreadySoftDeleted() {
         Role role = existingRole("BACKOFFICE_SUPPORT_AGENT", NOW.minusSeconds(60));
-        Permission permission = permission(7L, "psp.merchant.view");
+        Permission permission = permission(7L, "backoffice.merchant.view");
         RolePermission existingRow = rolePermissionRow(99L, role.getId(), 7L, true);
         when(roles.findByCodeAndDeletedFalse("BACKOFFICE_SUPPORT_AGENT")).thenReturn(Optional.of(role));
-        when(permissions.findByCode("psp.merchant.view")).thenReturn(Optional.of(permission));
+        when(permissions.findByCode("backoffice.merchant.view")).thenReturn(Optional.of(permission));
         when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L)).thenReturn(Optional.of(existingRow));
 
-        assertThatThrownBy(() -> roleService.revokePermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", admin))
+        assertThatThrownBy(() -> roleService.revokePermission("BACKOFFICE_SUPPORT_AGENT", "backoffice.merchant.view", admin))
                 .isInstanceOf(NotFoundException.class);
 
         verify(rolePermissions, times(0)).save(any(RolePermission.class));
     }
 
-    // --- revokePermission of psp.role.manage: the last-holder guardrail ---
+    // --- revokePermission of backoffice.role.manage: the last-holder guardrail ---
 
-    /** Stubs {@code role} actively holding {@code psp.role.manage} as row 99, and returns that row. */
+    /** Stubs {@code role} actively holding {@code backoffice.role.manage} as row 99, and returns that row. */
     private RolePermission roleManageGrantOf(Role role) {
         Permission permission = permission(7L, Permissions.ROLE_MANAGE);
         role.setPermissions(new HashSet<>(Set.of(permission)));
@@ -357,7 +357,7 @@ class RoleServiceTest {
         return existingRow;
     }
 
-    /** After the tentative revoke, the only remaining live assignment granting {@code psp.role.manage}. */
+    /** After the tentative revoke, the only remaining live assignment granting {@code backoffice.role.manage}. */
     private void remainingHolder(long userAccountId, Long organisationId) {
         Role otherRole = existingRole("BACKOFFICE_OPS_LEAD", NOW.minusSeconds(60));
         otherRole.setId(43L);
@@ -492,18 +492,18 @@ class RoleServiceTest {
     @Test
     void revokingADifferentPermissionNeverChecksTheRoleManageGuardrailEvenIfItWouldBeTheLastHolderOfThatPermission() {
         Role role = existingRole("BACKOFFICE_SUPPORT_AGENT", NOW.minusSeconds(60));
-        Permission permission = permission(7L, "psp.merchant.view");
+        Permission permission = permission(7L, "backoffice.merchant.view");
         role.setPermissions(new HashSet<>(Set.of(permission)));
         RolePermission existingRow = rolePermissionRow(99L, role.getId(), 7L, false);
         when(roles.findByCodeAndDeletedFalse("BACKOFFICE_SUPPORT_AGENT")).thenReturn(Optional.of(role));
-        when(permissions.findByCode("psp.merchant.view")).thenReturn(Optional.of(permission));
+        when(permissions.findByCode("backoffice.merchant.view")).thenReturn(Optional.of(permission));
         when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L)).thenReturn(Optional.of(existingRow));
         when(rolePermissions.save(any(RolePermission.class))).thenAnswer(call -> call.getArgument(0));
 
-        RoleCatalogueResponse result = roleService.revokePermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", admin);
+        RoleCatalogueResponse result = roleService.revokePermission("BACKOFFICE_SUPPORT_AGENT", "backoffice.merchant.view", admin);
 
         assertThat(existingRow.isDeleted()).isTrue();
-        assertThat(result.getPermissions()).doesNotContain("psp.merchant.view");
+        assertThat(result.getPermissions()).doesNotContain("backoffice.merchant.view");
         verify(assignments, times(0)).findActiveUserAssignmentsGranting(any());
 
         ArgumentCaptor<AuditEntry> entry = ArgumentCaptor.forClass(AuditEntry.class);
@@ -576,11 +576,11 @@ class RoleServiceTest {
     void grantPermissionStampsANewRowWithTheServiceClock() {
         Role role = existingRole("BACKOFFICE_SUPPORT_AGENT", NOW.minusSeconds(60));
         when(roles.findByCodeAndDeletedFalse("BACKOFFICE_SUPPORT_AGENT")).thenReturn(Optional.of(role));
-        when(permissions.findByCode("psp.merchant.view")).thenReturn(Optional.of(permission(7L, "psp.merchant.view")));
+        when(permissions.findByCode("backoffice.merchant.view")).thenReturn(Optional.of(permission(7L, "backoffice.merchant.view")));
         when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L)).thenReturn(Optional.empty());
         when(rolePermissions.save(any(RolePermission.class))).thenAnswer(call -> call.getArgument(0));
 
-        roleService.grantPermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", admin);
+        roleService.grantPermission("BACKOFFICE_SUPPORT_AGENT", "backoffice.merchant.view", admin);
 
         ArgumentCaptor<RolePermission> captor = ArgumentCaptor.forClass(RolePermission.class);
         verify(rolePermissions).save(captor.capture());
@@ -594,11 +594,11 @@ class RoleServiceTest {
         RolePermission existingRow = rolePermissionRow(99L, role.getId(), 7L, true);
         Instant createdAt = existingRow.getCreatedAt();
         when(roles.findByCodeAndDeletedFalse("BACKOFFICE_SUPPORT_AGENT")).thenReturn(Optional.of(role));
-        when(permissions.findByCode("psp.merchant.view")).thenReturn(Optional.of(permission(7L, "psp.merchant.view")));
+        when(permissions.findByCode("backoffice.merchant.view")).thenReturn(Optional.of(permission(7L, "backoffice.merchant.view")));
         when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L)).thenReturn(Optional.of(existingRow));
         when(rolePermissions.save(any(RolePermission.class))).thenAnswer(call -> call.getArgument(0));
 
-        roleService.grantPermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", admin);
+        roleService.grantPermission("BACKOFFICE_SUPPORT_AGENT", "backoffice.merchant.view", admin);
 
         assertThat(existingRow.getUpdatedAt()).isEqualTo(NOW);
         assertThat(existingRow.getCreatedAt()).isEqualTo(createdAt);
@@ -607,14 +607,14 @@ class RoleServiceTest {
     @Test
     void revokePermissionMovesUpdatedAtOnTheSoftDeletedRow() {
         Role role = existingRole("BACKOFFICE_SUPPORT_AGENT", NOW.minusSeconds(60));
-        Permission permission = permission(7L, "psp.merchant.view");
+        Permission permission = permission(7L, "backoffice.merchant.view");
         RolePermission existingRow = rolePermissionRow(99L, role.getId(), 7L, false);
         when(roles.findByCodeAndDeletedFalse("BACKOFFICE_SUPPORT_AGENT")).thenReturn(Optional.of(role));
-        when(permissions.findByCode("psp.merchant.view")).thenReturn(Optional.of(permission));
+        when(permissions.findByCode("backoffice.merchant.view")).thenReturn(Optional.of(permission));
         when(rolePermissions.findByRoleIdAndPermissionId(role.getId(), 7L)).thenReturn(Optional.of(existingRow));
         when(rolePermissions.save(any(RolePermission.class))).thenAnswer(call -> call.getArgument(0));
 
-        roleService.revokePermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", admin);
+        roleService.revokePermission("BACKOFFICE_SUPPORT_AGENT", "backoffice.merchant.view", admin);
 
         assertThat(existingRow.isDeleted()).isTrue();
         assertThat(existingRow.getUpdatedAt()).isEqualTo(NOW);

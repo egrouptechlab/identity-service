@@ -316,7 +316,7 @@ class UserServiceTest {
         when(lockout.isLocked(8L)).thenReturn(true);
         Role role = mock(Role.class);
         when(role.getCode()).thenReturn("STAFF_ADMIN");
-        when(role.permissionCodes()).thenReturn(Set.of("psp.audit.view"));
+        when(role.permissionCodes()).thenReturn(Set.of("backoffice.audit.view"));
         RoleAssignment assignment = new RoleAssignment();
         assignment.setUserAccountId(8L);
         assignment.setRole(role);
@@ -335,7 +335,7 @@ class UserServiceTest {
             assertThat(row.getUsername()).isEqualTo("ann.locked");
             assertThat(row.isLocked()).isTrue();
             assertThat(row.isPasswordChangeRequired()).isTrue();
-            assertThat(row.getPermissions()).containsExactly("psp.audit.view");
+            assertThat(row.getPermissions()).containsExactly("backoffice.audit.view");
             assertThat(row.getPhoneNumberMasked()).isEqualTo("254700***005");
             assertThat(row.getCreatedBy()).isEqualTo(UserResponse.Actor.builder().id(1L).name("Root Admin")
                     .at(Instant.parse("2026-12-01T08:00:00Z")).build());

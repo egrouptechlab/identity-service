@@ -33,7 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Back-office user management: the paged directory, account details, roles, status and channel
- * access. Every route requires {@code psp.staff.manage}; the service refuses changes to the
+ * access. Every route requires {@code backoffice.staff.manage}; the service refuses changes to the
  * caller's own access.
  */
 @RestController

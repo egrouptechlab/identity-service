@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.SQLRestriction;
 
 /**
- * `identity.sql`'s `permission` table, e.g. {@code psp.merchant.view}. A deleted or non-ACTIVE
+ * `identity.sql`'s `permission` table, e.g. {@code backoffice.merchant.view}. A deleted or non-ACTIVE
  * permission is filtered out at the SQL level, so no role can grant it.
  */
 @Entity

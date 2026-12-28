@@ -27,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
  * The roles and permissions editor's writes: creates back-office roles, edits a role's
  * name/description, and grants or revokes its permissions. A locked role (see
  * {@link EditableRoles#isLocked(String)}, which includes every MERCHANT-audience role) is refused
- * on every write, and revoking the last usable grant of {@code psp.role.manage} is refused so
+ * on every write, and revoking the last usable grant of {@code backoffice.role.manage} is refused so
  * nobody is left able to manage access. Every write is audited in the same transaction, mirroring
  * {@code UserService}'s pattern.
  */

@@ -34,7 +34,7 @@ requirement. Collection and Payout setup belong to their own services.
 ## ONB-05 KYB decision
 
 - [ ] Only while KYB status is `PENDING`
-- [ ] The caller who wrote `MERCHANT_CREATED` for this merchant gets 403 `KYB_MAKER_CHECKER`, even holding `psp.kyb.approve`
+- [ ] The caller who wrote `MERCHANT_CREATED` for this merchant gets 403 `KYB_MAKER_CHECKER`, even holding `backoffice.kyb.approve`
 - [ ] Approval blocked (422 `KYB_BLOCKED`, every blocker listed) while any document is `UPLOADED` or any subject's latest check is `FAIL`/`REVIEW`/`ERROR`
 - [ ] A rejection requires a reason
 - [ ] Approval sets KYB **and** `organisation.status` to `ACTIVE` in the same transaction
@@ -75,8 +75,8 @@ requirement. Collection and Payout setup belong to their own services.
 
 ## Permissions and separation of duties (cross-cutting)
 
-- [ ] `psp.merchant.view` gates every onboarding `GET`
-- [ ] `psp.merchant.edit` gates capture, edit, documents, users, API keys, collection/payout setup
-- [ ] `psp.kyb.review` gates document review and checks; `psp.kyb.approve` gates the KYB decision
-- [ ] `psp.feature.manage` gates feature enable/suspend/reactivate
-- [ ] `psp.fee.manage` (collection) / `psp.payout.fee_manage` / `psp.payout.enable` gate their routes exactly
+- [ ] `backoffice.merchant.view` gates every onboarding `GET`
+- [ ] `backoffice.merchant.edit` gates capture, edit, documents, users, API keys, collection/payout setup
+- [ ] `backoffice.kyb.review` gates document review and checks; `backoffice.kyb.approve` gates the KYB decision
+- [ ] `backoffice.feature.manage` gates feature enable/suspend/reactivate
+- [ ] `backoffice.fee.manage` (collection) / `backoffice.payout.fee_manage` / `backoffice.payout.enable` gate their routes exactly

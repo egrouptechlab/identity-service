@@ -12,17 +12,17 @@ import org.springframework.security.core.Authentication;
 @UtilityClass
 public class Permissions {
 
-    public static final String MERCHANT_VIEW = "psp.merchant.view";
-    public static final String MERCHANT_EDIT = "psp.merchant.edit";
-    public static final String KYB_REVIEW = "psp.kyb.review";
-    public static final String KYB_APPROVE = "psp.kyb.approve";
-    public static final String MERCHANT_SYNC = "psp.merchant.sync";
+    public static final String MERCHANT_VIEW = "backoffice.merchant.view";
+    public static final String MERCHANT_EDIT = "backoffice.merchant.edit";
+    public static final String KYB_REVIEW = "backoffice.kyb.review";
+    public static final String KYB_APPROVE = "backoffice.kyb.approve";
+    public static final String MERCHANT_SYNC = "backoffice.merchant.sync";
     public static final String REFERENCE_SYNC = "REFERENCE_SYNC";
     /** Manage back-office users. The stored code keeps its original {@code staff} name. */
-    public static final String USERS_MANAGE = "psp.staff.manage";
+    public static final String USERS_MANAGE = "backoffice.staff.manage";
     public static final String MERCHANT_USER_MANAGE = "merchant.user.manage";
-    public static final String AUDIT_VIEW = "psp.audit.view";
-    public static final String ROLE_MANAGE = "psp.role.manage";
+    public static final String AUDIT_VIEW = "backoffice.audit.view";
+    public static final String ROLE_MANAGE = "backoffice.role.manage";
 
     public static final String CAN_VIEW_MERCHANT = "hasAuthority('" + MERCHANT_VIEW + "')";
     public static final String CAN_EDIT_MERCHANT = "hasAuthority('" + MERCHANT_EDIT + "')";

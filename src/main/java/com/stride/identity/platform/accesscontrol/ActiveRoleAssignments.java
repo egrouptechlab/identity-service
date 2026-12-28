@@ -42,7 +42,7 @@ public class ActiveRoleAssignments {
      * assignment to a live role that grants it, held by an account that passes rules 1 and 3 above.
      * A merchant-scoped assignment never counts — it applies only on that merchant's own routes.
      * The roles and permissions editor checks this before letting the last holder of
-     * {@code psp.role.manage} go.
+     * {@code backoffice.role.manage} go.
      */
     public boolean existsActiveHumanHolder(String permissionCode) {
         return roleAssignmentRepository.findActiveUserAssignmentsGranting(permissionCode).stream()

@@ -115,9 +115,9 @@ permissions for its own onboarding routes. See `references/api-conventions.md` �
 what's confirmed and what's still open (token validation story for other services, scopes an API
 client's token carries) — don't design those from guesswork.
 
-Secrets: every hash this service produces (`password_hash`, `pin_hash`, `client_secret_hash`,
-`client_key_hash`) uses **bcrypt** (decided 2026-11-18) — not argon2id as the spec document still
-says in places. See `references/api-conventions.md` → Secrets and passwords.
+Secrets: every hash this service produces (`password_hash`, `pin_hash`, `client_secret_hash`)
+uses **bcrypt** (decided 2026-11-18) — not argon2id as the spec document still says in places. See
+`references/api-conventions.md` → Secrets and passwords.
 
 ## Request flow
 

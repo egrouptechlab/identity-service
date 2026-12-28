@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The read-only audit trail: a filtered page of entries, one entry, and the filter options. Every
- * route requires {@code psp.audit.view}; there is no write route.
+ * route requires {@code backoffice.audit.view}; there is no write route.
  */
 @RestController
 @RequestMapping("/audit-logs")

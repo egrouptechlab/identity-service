@@ -95,7 +95,7 @@ class RoleManagementControllerTest {
     // --- POST /roles -> createRole ---
 
     @Test
-    @DisplayName("POST /roles without psp.role.manage -> 403, service never called")
+    @DisplayName("POST /roles without backoffice.role.manage -> 403, service never called")
     void createRequiresPermission() throws Exception {
         authenticateWithout();
 
@@ -107,7 +107,7 @@ class RoleManagementControllerTest {
     }
 
     @Test
-    @DisplayName("POST /roles with psp.role.manage -> delegates to RoleService.createRole")
+    @DisplayName("POST /roles with backoffice.role.manage -> delegates to RoleService.createRole")
     void createDelegates() throws Exception {
         authenticateWith(Permissions.ROLE_MANAGE);
         when(roleService.createRole(any(CreateRoleRequest.class), eq(ACTOR))).thenReturn(ROLE);
@@ -126,7 +126,7 @@ class RoleManagementControllerTest {
     // --- PATCH /roles/{code} -> updateRole ---
 
     @Test
-    @DisplayName("PATCH /roles/{code} without psp.role.manage -> 403, service never called")
+    @DisplayName("PATCH /roles/{code} without backoffice.role.manage -> 403, service never called")
     void updateRequiresPermission() throws Exception {
         authenticateWithout();
 
@@ -138,7 +138,7 @@ class RoleManagementControllerTest {
     }
 
     @Test
-    @DisplayName("PATCH /roles/{code} with psp.role.manage -> delegates to RoleService.updateRole")
+    @DisplayName("PATCH /roles/{code} with backoffice.role.manage -> delegates to RoleService.updateRole")
     void updateDelegates() throws Exception {
         authenticateWith(Permissions.ROLE_MANAGE);
         when(roleService.updateRole(eq("BACKOFFICE_SUPPORT_AGENT"), any(UpdateRoleRequest.class), eq(ACTOR))).thenReturn(ROLE);
@@ -157,54 +157,54 @@ class RoleManagementControllerTest {
     // --- POST /roles/{code}/permissions -> grantPermission ---
 
     @Test
-    @DisplayName("POST /roles/{code}/permissions without psp.role.manage -> 403, service never called")
+    @DisplayName("POST /roles/{code}/permissions without backoffice.role.manage -> 403, service never called")
     void grantRequiresPermission() throws Exception {
         authenticateWithout();
 
         mvc.perform(post("/roles/BACKOFFICE_SUPPORT_AGENT/permissions").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"permissionCode\":\"psp.merchant.view\"}"))
+                .content("{\"permissionCode\":\"backoffice.merchant.view\"}"))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(roleService);
     }
 
     @Test
-    @DisplayName("POST /roles/{code}/permissions with psp.role.manage -> delegates to RoleService.grantPermission, 201")
+    @DisplayName("POST /roles/{code}/permissions with backoffice.role.manage -> delegates to RoleService.grantPermission, 201")
     void grantDelegates() throws Exception {
         authenticateWith(Permissions.ROLE_MANAGE);
-        when(roleService.grantPermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", ACTOR)).thenReturn(ROLE);
+        when(roleService.grantPermission("BACKOFFICE_SUPPORT_AGENT", "backoffice.merchant.view", ACTOR)).thenReturn(ROLE);
 
         mvc.perform(post("/roles/BACKOFFICE_SUPPORT_AGENT/permissions").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"permissionCode\":\"psp.merchant.view\"}"))
+                .content("{\"permissionCode\":\"backoffice.merchant.view\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.code").value("BACKOFFICE_SUPPORT_AGENT"));
 
-        verify(roleService).grantPermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", ACTOR);
+        verify(roleService).grantPermission("BACKOFFICE_SUPPORT_AGENT", "backoffice.merchant.view", ACTOR);
     }
 
     // --- DELETE /roles/{code}/permissions/{permissionCode} -> revokePermission ---
 
     @Test
-    @DisplayName("DELETE /roles/{code}/permissions/{permissionCode} without psp.role.manage -> 403, service never called")
+    @DisplayName("DELETE /roles/{code}/permissions/{permissionCode} without backoffice.role.manage -> 403, service never called")
     void revokeRequiresPermission() throws Exception {
         authenticateWithout();
 
-        mvc.perform(delete("/roles/BACKOFFICE_SUPPORT_AGENT/permissions/psp.merchant.view"))
+        mvc.perform(delete("/roles/BACKOFFICE_SUPPORT_AGENT/permissions/backoffice.merchant.view"))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(roleService);
     }
 
     @Test
-    @DisplayName("DELETE /roles/{code}/permissions/{permissionCode} with psp.role.manage -> delegates to RoleService.revokePermission")
+    @DisplayName("DELETE /roles/{code}/permissions/{permissionCode} with backoffice.role.manage -> delegates to RoleService.revokePermission")
     void revokeDelegates() throws Exception {
         authenticateWith(Permissions.ROLE_MANAGE);
-        when(roleService.revokePermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", ACTOR)).thenReturn(ROLE);
+        when(roleService.revokePermission("BACKOFFICE_SUPPORT_AGENT", "backoffice.merchant.view", ACTOR)).thenReturn(ROLE);
 
-        mvc.perform(delete("/roles/BACKOFFICE_SUPPORT_AGENT/permissions/psp.merchant.view"))
+        mvc.perform(delete("/roles/BACKOFFICE_SUPPORT_AGENT/permissions/backoffice.merchant.view"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.code").value("BACKOFFICE_SUPPORT_AGENT"));
 
-        verify(roleService).revokePermission("BACKOFFICE_SUPPORT_AGENT", "psp.merchant.view", ACTOR);
+        verify(roleService).revokePermission("BACKOFFICE_SUPPORT_AGENT", "backoffice.merchant.view", ACTOR);
     }
 }

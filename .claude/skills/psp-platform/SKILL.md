@@ -61,7 +61,7 @@ and permission checks. This service **is** the one thing in the whole platform t
 2. **Masked and secret data never leaves this service unmasked.** No response, log, test fixture or
    audit payload carries `*_hash`, `*_enc`, a password, or a client secret outside the one-time
    creation/rotation response (ONB-10). Phone/account numbers in `kyc_document`/`person` are
-   returned in full only where the spec says so (staff with `psp.merchant.view`) — never logged.
+   returned in full only where the spec says so (staff with `backoffice.merchant.view`) — never logged.
    Password and API-client secret hashes use bcrypt, including a merchant user's generated
    password; lookup hashes for opaque tokens and one-time verification codes use SHA-256 —
    `references/api-conventions.md` → Secrets and passwords.
@@ -69,7 +69,7 @@ and permission checks. This service **is** the one thing in the whole platform t
    it depends on) matches the controller's required permission code; a missing or wrong code is a
    CRITICAL review finding, not a UI concern to fix later — there is no UI here.
 4. **Maker ≠ checker.** The caller who wrote `MERCHANT_CREATED` for a merchant can never approve its
-   KYB, even holding `psp.kyb.approve` (403 `KYB_MAKER_CHECKER`). Check this before running the
+   KYB, even holding `backoffice.kyb.approve` (403 `KYB_MAKER_CHECKER`). Check this before running the
    approval's business-rule checks, not after.
 5. **Transactional writes with version checks.** Writes take no `Idempotency-Key` or client-supplied
    `updated_at` version. Mutable rows that can receive concurrent writes use JPA `@Version`; a stale

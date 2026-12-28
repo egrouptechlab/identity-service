@@ -26,14 +26,14 @@ grants access only while it is `ACTIVE`.
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `permission` | `id`, `code` (unique), `name`, `description` | `psp.*` codes (`psp.merchant.view`, `psp.kyb.approve`, …) |
+| `permission` | `id`, `code` (unique), `name`, `description` | `psp.*` codes (`backoffice.merchant.view`, `backoffice.kyb.approve`, …) |
 | `role` | `id`, `code` (unique), `name`, `description` | Platform roles; `role_permission` joins to `permission` |
 | `role_assignment` | `id`, `role_id`, `user_account_id?`, `api_client_id?`, `organisation_id?` | The manual SQL Server patch adds `organisation_id` for merchant-scoped grants. |
 | `user_account` | `id`, `user_type`, `person_id`, `username?`, `password_hash?`, `pin_hash?`, `password_change_required`, `mfa_enabled`, `mfa_secret?`, `status` (default `PENDING`) | Unique `(user_type, person_id)`, unique `username` |
 | `customer_profile` | `user_account_id` (PK/FK), `registered_at` | Marks a shared customer identity on a new or existing account; product-specific KYC is separate. |
 | `customer_email_verification` | `user_account_id` (unique), `token_hash`, `expires_at`, `consumed_at?`, `last_issued_at?`, `version_number` | One current code per pending customer; resend replaces the hash. |
 | `organisation_user` | `id`, `organisation_id`, `user_account_id`, `job_title?`, `status` | Merchant user creation sets this link, and the new `user_account`, to `ACTIVE` immediately; the account's `password_change_required` starts `true`. |
-| `api_client` | `id`, `client_type`, `organisation_id?`, `name`, `environment` (default `LIVE`), `client_key` (unique, public; `client_id` before `database/identity_client_key_rename.sql`), `client_secret_hash?`, `client_key_hash?`, `access_token_ttl_seconds` (default `3600`), `status` (default `ACTIVE`) | The manual SQL Server patch removes the legacy `allowed_ips` column; the gateway owns IP allowlists. The patch also adds `previous_secret_hash`, `previous_secret_expires_at`, and `last_used_at`. |
+| `api_client` | `id`, `client_type`, `organisation_id?`, `name`, `environment` (default `LIVE`), `client_key` (unique, public; `client_id` before `database/identity_client_key_rename.sql`), `client_secret_hash?`, `access_token_ttl_seconds` (default `3600`), `status` (default `ACTIVE`) | The manual SQL Server patch removes the legacy `allowed_ips` and `client_key_hash` columns (the gateway owns IP allowlists; a client was never looked up by a hash of its key). The patch also adds `previous_secret_hash`, `previous_secret_expires_at`, and `last_used_at`. |
 
 ## Reference tables
 

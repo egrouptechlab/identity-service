@@ -21,17 +21,17 @@ repo, only through whatever call or outbox event reaches those services.
 
 | Code | Allows | Held by |
 |---|---|---|
-| `psp.merchant.view` | Every onboarding `GET` | Onboarding officer and approver, collections supervisor, payout approver, auditor |
-| `psp.merchant.edit` | Capture, edit, documents, users, API keys, collection and payout setup | Onboarding officer and approver |
-| `psp.kyb.review` | Document review, checks | Onboarding officer and approver |
-| `psp.kyb.approve` | KYB decision | Onboarding approver |
-| `psp.merchant.sync` | Resend a merchant to the services on demand | Onboarding officer and approver |
-| `psp.feature.manage` | Enable, suspend, reactivate features | Onboarding approver |
-| `psp.fee.manage` | Collection fee plan windows | Collections supervisor |
-| `psp.payout.fee_manage` | Payout fee plan windows | Payout approver |
-| `psp.payout.enable` | Payouts on/off | Payout approver |
-| `psp.staff.manage` | Back-office users, roles and back-office access (`/users`) | Staff administrator (`STAFF_ADMIN`) |
-| `psp.audit.view` | The read-only audit log (`/audit-logs`) | Staff administrator (`STAFF_ADMIN`); the portal also gives it to the CEO role |
+| `backoffice.merchant.view` | Every onboarding `GET` | Onboarding officer and approver, collections supervisor, payout approver, auditor |
+| `backoffice.merchant.edit` | Capture, edit, documents, users, API keys, collection and payout setup | Onboarding officer and approver |
+| `backoffice.kyb.review` | Document review, checks | Onboarding officer and approver |
+| `backoffice.kyb.approve` | KYB decision | Onboarding approver |
+| `backoffice.merchant.sync` | Resend a merchant to the services on demand | Onboarding officer and approver |
+| `backoffice.feature.manage` | Enable, suspend, reactivate features | Onboarding approver |
+| `backoffice.fee.manage` | Collection fee plan windows | Collections supervisor |
+| `backoffice.payout.fee_manage` | Payout fee plan windows | Payout approver |
+| `backoffice.payout.enable` | Payouts on/off | Payout approver |
+| `backoffice.staff.manage` | Back-office users, roles and back-office access (`/users`) | Staff administrator (`STAFF_ADMIN`) |
+| `backoffice.audit.view` | The read-only audit log (`/audit-logs`) | Staff administrator (`STAFF_ADMIN`); the portal also gives it to the CEO role |
 
 These codes are platform-wide rows in `permission`/`role`/`role_permission` (`identity.sql`); which
 *role* holds which code is a platform decision, not this service's to make — if an issue implies

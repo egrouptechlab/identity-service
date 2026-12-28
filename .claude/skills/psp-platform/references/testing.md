@@ -31,7 +31,7 @@ self-attach. CI: `./gradlew --no-daemon test`.
 - Permission both ways: the holder can call the route; a caller without the code gets 403
   `FORBIDDEN` before any repository call.
 - Maker-checker (`KYB_MAKER_CHECKER`): the service that wrote `MERCHANT_CREATED` is refused even
-  holding `psp.kyb.approve`.
+  holding `backoffice.kyb.approve`.
 - Money: a fractional/comma/scientific-notation string is rejected (this should come from Jackson's
   strict deserialization — write one test confirming it fires for a new endpoint, don't re-derive
   the check in a custom validator).

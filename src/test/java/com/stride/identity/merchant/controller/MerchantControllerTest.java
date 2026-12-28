@@ -15,6 +15,6 @@ class MerchantControllerTest {
         Method resync = MerchantController.class.getDeclaredMethod("resync", long.class, AccessSession.class);
 
         assertThat(resync.getAnnotation(PreAuthorize.class).value()).isEqualTo(Permissions.CAN_SYNC_MERCHANT);
-        assertThat(Permissions.CAN_SYNC_MERCHANT).isEqualTo("hasAuthority('psp.merchant.sync')");
+        assertThat(Permissions.CAN_SYNC_MERCHANT).isEqualTo("hasAuthority('backoffice.merchant.sync')");
     }
 }

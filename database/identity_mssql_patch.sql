@@ -129,6 +129,51 @@ BEGIN TRY
         ALTER TABLE dbo.api_client DROP COLUMN allowed_ips;
     END
 
+    -- client_key_hash was never used: a client is looked up by its public client_key, never by a
+    -- hash of it, and client_secret_hash already covers the secret. Drop whatever index, check and
+    -- default constraints still reference it, then the column itself.
+    IF COL_LENGTH(N'dbo.api_client', N'client_key_hash') IS NOT NULL
+    BEGIN
+        DECLARE @client_key_hash_index sysname;
+        SELECT TOP 1 @client_key_hash_index = i.name
+        FROM sys.indexes i
+        JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+        JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+        WHERE i.object_id = OBJECT_ID(N'dbo.api_client') AND c.name = N'client_key_hash';
+        IF @client_key_hash_index IS NOT NULL
+        BEGIN
+            DECLARE @drop_client_key_hash_index_sql nvarchar(max) =
+                N'DROP INDEX ' + QUOTENAME(@client_key_hash_index) + N' ON dbo.api_client';
+            EXEC(@drop_client_key_hash_index_sql);
+        END
+
+        DECLARE @client_key_hash_check sysname;
+        SELECT @client_key_hash_check = cc.name
+        FROM sys.check_constraints cc
+        JOIN sys.columns c ON c.object_id = cc.parent_object_id AND c.column_id = cc.parent_column_id
+        WHERE cc.parent_object_id = OBJECT_ID(N'dbo.api_client') AND c.name = N'client_key_hash';
+        IF @client_key_hash_check IS NOT NULL
+        BEGIN
+            DECLARE @drop_client_key_hash_check_sql nvarchar(max) =
+                N'ALTER TABLE dbo.api_client DROP CONSTRAINT ' + QUOTENAME(@client_key_hash_check);
+            EXEC(@drop_client_key_hash_check_sql);
+        END
+
+        DECLARE @client_key_hash_default sysname;
+        SELECT @client_key_hash_default = dc.name
+        FROM sys.default_constraints dc
+        JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+        WHERE dc.parent_object_id = OBJECT_ID(N'dbo.api_client') AND c.name = N'client_key_hash';
+        IF @client_key_hash_default IS NOT NULL
+        BEGIN
+            DECLARE @drop_client_key_hash_default_sql nvarchar(max) =
+                N'ALTER TABLE dbo.api_client DROP CONSTRAINT ' + QUOTENAME(@client_key_hash_default);
+            EXEC(@drop_client_key_hash_default_sql);
+        END
+
+        ALTER TABLE dbo.api_client DROP COLUMN client_key_hash;
+    END
+
     IF COL_LENGTH(N'dbo.kyc_check', N'note') IS NULL
         ALTER TABLE dbo.kyc_check ADD note nvarchar(255) NULL;
     IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.kyc_check') AND name = N'check_type' AND is_nullable = 0)
@@ -164,30 +209,30 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.permission WHERE code = N'REFERENCE_SYNC')
         INSERT INTO dbo.permission(code, name, description)
         VALUES (N'REFERENCE_SYNC', N'Synchronize reference data', N'Deliver Identity country and currency copies to peer services.');
-    IF NOT EXISTS (SELECT 1 FROM dbo.permission WHERE code = N'psp.staff.manage')
+    IF NOT EXISTS (SELECT 1 FROM dbo.permission WHERE code = N'backoffice.staff.manage')
         INSERT INTO dbo.permission(code, name, description)
-        VALUES (N'psp.staff.manage', N'Manage users', N'Create and administer back office users.');
+        VALUES (N'backoffice.staff.manage', N'Manage users', N'Create and administer back office users.');
     IF NOT EXISTS (SELECT 1 FROM dbo.permission WHERE code = N'merchant.user.manage')
         INSERT INTO dbo.permission(code, name, description)
         VALUES (N'merchant.user.manage', N'Manage merchant users', N'Administer users of the assigned merchant.');
     IF NOT EXISTS (SELECT 1 FROM dbo.role WHERE code = N'STAFF_ADMIN')
         INSERT INTO dbo.role(code, name, description)
         VALUES (N'STAFF_ADMIN', N'User administrator', N'Administers back office users and their roles.');
-    -- Display names say "users", never "staff"; codes (STAFF_ADMIN, psp.staff.manage) are unchanged.
+    -- Display names say "users", never "staff"; codes (STAFF_ADMIN, backoffice.staff.manage) are unchanged.
     UPDATE dbo.role SET name = N'User administrator', description = N'Administers back office users and their roles.'
     WHERE code = N'STAFF_ADMIN' AND name <> N'User administrator';
     UPDATE dbo.permission SET name = N'Manage users'
-    WHERE code = N'psp.staff.manage' AND name <> N'Manage users';
+    WHERE code = N'backoffice.staff.manage' AND name <> N'Manage users';
     UPDATE rp SET is_deleted = 0 FROM dbo.role_permission rp
     JOIN dbo.role r ON r.id = rp.role_id JOIN dbo.permission p ON p.id = rp.permission_id
-    WHERE r.code = N'STAFF_ADMIN' AND p.code = N'psp.staff.manage' AND rp.is_deleted = 1;
+    WHERE r.code = N'STAFF_ADMIN' AND p.code = N'backoffice.staff.manage' AND rp.is_deleted = 1;
     IF NOT EXISTS (SELECT 1 FROM dbo.role_permission rp
                    JOIN dbo.role r ON r.id = rp.role_id
                    JOIN dbo.permission p ON p.id = rp.permission_id
-                   WHERE r.code = N'STAFF_ADMIN' AND p.code = N'psp.staff.manage' AND rp.is_deleted = 0)
+                   WHERE r.code = N'STAFF_ADMIN' AND p.code = N'backoffice.staff.manage' AND rp.is_deleted = 0)
         INSERT INTO dbo.role_permission(role_id, permission_id, is_deleted)
         SELECT r.id, p.id, 0 FROM dbo.role r CROSS JOIN dbo.permission p
-        WHERE r.code = N'STAFF_ADMIN' AND p.code = N'psp.staff.manage';
+        WHERE r.code = N'STAFF_ADMIN' AND p.code = N'backoffice.staff.manage';
     UPDATE rp SET is_deleted = 0 FROM dbo.role_permission rp
     JOIN dbo.role r ON r.id = rp.role_id JOIN dbo.permission p ON p.id = rp.permission_id
     WHERE r.code = N'STAFF_ADMIN' AND p.code = N'REFERENCE_SYNC' AND rp.is_deleted = 1;
@@ -198,20 +243,20 @@ BEGIN TRY
         INSERT INTO dbo.role_permission(role_id, permission_id, is_deleted)
         SELECT r.id, p.id, 0 FROM dbo.role r CROSS JOIN dbo.permission p
         WHERE r.code = N'STAFF_ADMIN' AND p.code = N'REFERENCE_SYNC';
-    -- psp.audit.view: read-only audit log (GET /audit-logs). The portal's Admin role holds it.
-    IF NOT EXISTS (SELECT 1 FROM dbo.permission WHERE code = N'psp.audit.view')
+    -- backoffice.audit.view: read-only audit log (GET /audit-logs). The portal's Admin role holds it.
+    IF NOT EXISTS (SELECT 1 FROM dbo.permission WHERE code = N'backoffice.audit.view')
         INSERT INTO dbo.permission(code, name, description)
-        VALUES (N'psp.audit.view', N'View the audit log', N'Read the audit trail of changes made through the back office.');
+        VALUES (N'backoffice.audit.view', N'View the audit log', N'Read the audit trail of changes made through the back office.');
     UPDATE rp SET is_deleted = 0 FROM dbo.role_permission rp
     JOIN dbo.role r ON r.id = rp.role_id JOIN dbo.permission p ON p.id = rp.permission_id
-    WHERE r.code = N'STAFF_ADMIN' AND p.code = N'psp.audit.view' AND rp.is_deleted = 1;
+    WHERE r.code = N'STAFF_ADMIN' AND p.code = N'backoffice.audit.view' AND rp.is_deleted = 1;
     IF NOT EXISTS (SELECT 1 FROM dbo.role_permission rp
                    JOIN dbo.role r ON r.id = rp.role_id
                    JOIN dbo.permission p ON p.id = rp.permission_id
-                   WHERE r.code = N'STAFF_ADMIN' AND p.code = N'psp.audit.view' AND rp.is_deleted = 0)
+                   WHERE r.code = N'STAFF_ADMIN' AND p.code = N'backoffice.audit.view' AND rp.is_deleted = 0)
         INSERT INTO dbo.role_permission(role_id, permission_id, is_deleted)
         SELECT r.id, p.id, 0 FROM dbo.role r CROSS JOIN dbo.permission p
-        WHERE r.code = N'STAFF_ADMIN' AND p.code = N'psp.audit.view';
+        WHERE r.code = N'STAFF_ADMIN' AND p.code = N'backoffice.audit.view';
 
     -- Role code prefix PSP_ renamed to BACKOFFICE_: "PSP" is the whole platform, not just these
     -- back-office roles. A plain UPDATE is naturally idempotent (it matches nothing once a row is
@@ -226,52 +271,52 @@ BEGIN TRY
     UPDATE dbo.role SET code = N'BACKOFFICE_COLLECTIONS' WHERE code = N'PSP_COLLECTIONS';
     UPDATE dbo.role SET code = N'BACKOFFICE_ONBOARDING' WHERE code = N'PSP_ONBOARDING';
 
-    -- psp.merchant.sync: force an on-demand resync of one merchant to Collection, Payout and
+    -- backoffice.merchant.sync: force an on-demand resync of one merchant to Collection, Payout and
     -- Finance (POST /merchants/{id}/resync). BACKOFFICE_SUPER_ADMIN, BACKOFFICE_CBO and BACKOFFICE_ONBOARDING hold it,
     -- but unlike STAFF_ADMIN this patch file never creates those roles, so each grant is guarded
     -- on the role actually existing.
-    IF NOT EXISTS (SELECT 1 FROM dbo.permission WHERE code = N'psp.merchant.sync')
+    IF NOT EXISTS (SELECT 1 FROM dbo.permission WHERE code = N'backoffice.merchant.sync')
         INSERT INTO dbo.permission(code, name, description)
-        VALUES (N'psp.merchant.sync', N'Resend a merchant to the services',
+        VALUES (N'backoffice.merchant.sync', N'Resend a merchant to the services',
                 N'Force an on-demand resend of one merchant to Collection, Payout and Finance.');
     IF EXISTS (SELECT 1 FROM dbo.role WHERE code = N'BACKOFFICE_SUPER_ADMIN')
     BEGIN
         UPDATE rp SET is_deleted = 0 FROM dbo.role_permission rp
         JOIN dbo.role r ON r.id = rp.role_id JOIN dbo.permission p ON p.id = rp.permission_id
-        WHERE r.code = N'BACKOFFICE_SUPER_ADMIN' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 1;
+        WHERE r.code = N'BACKOFFICE_SUPER_ADMIN' AND p.code = N'backoffice.merchant.sync' AND rp.is_deleted = 1;
         IF NOT EXISTS (SELECT 1 FROM dbo.role_permission rp
                        JOIN dbo.role r ON r.id = rp.role_id
                        JOIN dbo.permission p ON p.id = rp.permission_id
-                       WHERE r.code = N'BACKOFFICE_SUPER_ADMIN' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 0)
+                       WHERE r.code = N'BACKOFFICE_SUPER_ADMIN' AND p.code = N'backoffice.merchant.sync' AND rp.is_deleted = 0)
             INSERT INTO dbo.role_permission(role_id, permission_id, is_deleted)
             SELECT r.id, p.id, 0 FROM dbo.role r CROSS JOIN dbo.permission p
-            WHERE r.code = N'BACKOFFICE_SUPER_ADMIN' AND p.code = N'psp.merchant.sync';
+            WHERE r.code = N'BACKOFFICE_SUPER_ADMIN' AND p.code = N'backoffice.merchant.sync';
     END
     IF EXISTS (SELECT 1 FROM dbo.role WHERE code = N'BACKOFFICE_CBO')
     BEGIN
         UPDATE rp SET is_deleted = 0 FROM dbo.role_permission rp
         JOIN dbo.role r ON r.id = rp.role_id JOIN dbo.permission p ON p.id = rp.permission_id
-        WHERE r.code = N'BACKOFFICE_CBO' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 1;
+        WHERE r.code = N'BACKOFFICE_CBO' AND p.code = N'backoffice.merchant.sync' AND rp.is_deleted = 1;
         IF NOT EXISTS (SELECT 1 FROM dbo.role_permission rp
                        JOIN dbo.role r ON r.id = rp.role_id
                        JOIN dbo.permission p ON p.id = rp.permission_id
-                       WHERE r.code = N'BACKOFFICE_CBO' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 0)
+                       WHERE r.code = N'BACKOFFICE_CBO' AND p.code = N'backoffice.merchant.sync' AND rp.is_deleted = 0)
             INSERT INTO dbo.role_permission(role_id, permission_id, is_deleted)
             SELECT r.id, p.id, 0 FROM dbo.role r CROSS JOIN dbo.permission p
-            WHERE r.code = N'BACKOFFICE_CBO' AND p.code = N'psp.merchant.sync';
+            WHERE r.code = N'BACKOFFICE_CBO' AND p.code = N'backoffice.merchant.sync';
     END
     IF EXISTS (SELECT 1 FROM dbo.role WHERE code = N'BACKOFFICE_ONBOARDING')
     BEGIN
         UPDATE rp SET is_deleted = 0 FROM dbo.role_permission rp
         JOIN dbo.role r ON r.id = rp.role_id JOIN dbo.permission p ON p.id = rp.permission_id
-        WHERE r.code = N'BACKOFFICE_ONBOARDING' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 1;
+        WHERE r.code = N'BACKOFFICE_ONBOARDING' AND p.code = N'backoffice.merchant.sync' AND rp.is_deleted = 1;
         IF NOT EXISTS (SELECT 1 FROM dbo.role_permission rp
                        JOIN dbo.role r ON r.id = rp.role_id
                        JOIN dbo.permission p ON p.id = rp.permission_id
-                       WHERE r.code = N'BACKOFFICE_ONBOARDING' AND p.code = N'psp.merchant.sync' AND rp.is_deleted = 0)
+                       WHERE r.code = N'BACKOFFICE_ONBOARDING' AND p.code = N'backoffice.merchant.sync' AND rp.is_deleted = 0)
             INSERT INTO dbo.role_permission(role_id, permission_id, is_deleted)
             SELECT r.id, p.id, 0 FROM dbo.role r CROSS JOIN dbo.permission p
-            WHERE r.code = N'BACKOFFICE_ONBOARDING' AND p.code = N'psp.merchant.sync';
+            WHERE r.code = N'BACKOFFICE_ONBOARDING' AND p.code = N'backoffice.merchant.sync';
     END
 
     IF NOT EXISTS (SELECT 1 FROM dbo.product WHERE code = N'psp')

@@ -38,7 +38,7 @@ and API-client lists also carry `roles`. Each audit log row names its actor (`us
 `apiClientName`, and `actorType` `USER`, `API_CLIENT` or `SYSTEM`) and merchant
 (`organisationName`), and carries `oldValues`/`newValues` as stored. Its `totals` are `all`,
 `today` and `last7Days` (Africa/Nairobi days). `GET /audit-logs/{id}` returns one row and
-`GET /audit-logs/options` the action and entity-type values. Audit routes need `psp.audit.view`,
+`GET /audit-logs/options` the action and entity-type values. Audit routes need `backoffice.audit.view`,
 which the SQL patch grants to `STAFF_ADMIN`. Sign-in attempts are not audited, so there is no
 failed-login total.
 
@@ -58,13 +58,13 @@ should drop the role filter and its sort control.
 ### Dashboard user management
 
 Identity serves merchant users at `/merchants/{merchantId}/users` and back-office users at `/users`
-(formerly `/staff`; the stored values `user_type = 'STAFF'`, `psp.staff.manage`, `STAFF_*` audit
+(formerly `/staff`; the stored values `user_type = 'STAFF'`, `backoffice.staff.manage`, `STAFF_*` audit
 actions and the `STAFF` role audience are unchanged).
 `GET /roles` returns the role catalogue with `STAFF` or `MERCHANT` audience and permission codes.
-`/users` routes require `psp.staff.manage`; merchant user writes accept either the back-office
-`psp.merchant.edit` permission or the merchant-scoped `merchant.user.manage` permission. Resending
+`/users` routes require `backoffice.staff.manage`; merchant user writes accept either the back-office
+`backoffice.merchant.edit` permission or the merchant-scoped `merchant.user.manage` permission. Resending
 credentials, unlocking or forcing a password change on an account that also belongs to another
-merchant needs `psp.merchant.edit`: a merchant's own admin gets 403.
+merchant needs `backoffice.merchant.edit`: a merchant's own admin gets 403.
 The manual SQL Server patch seeds `STAFF_ADMIN` and `MERCHANT_ADMIN` grants, but an initial staff
 administrator still needs a global `STAFF_ADMIN` role assignment in the target database.
 
@@ -104,7 +104,7 @@ A service with a blank URL or token is skipped (`NOT_CONFIGURED`). A refused or 
 the user's request and is not retried: it is logged as `[MerchantSync][Send] merchant not sent to
 every service` with each service's result, and the merchant's next change sends it again.
 
-Back-office staff with `psp.merchant.sync` can force the same send on demand with
+Back-office staff with `backoffice.merchant.sync` can force the same send on demand with
 `POST /merchants/{id}/resync`, refused with 422 `MERCHANT_NOT_ACTIVE` while the merchant is still
 `PENDING` — the same rule the automatic send follows. The response carries each service's outcome,
 so a refused call can be seen without reading the log. This does not change when the automatic send
@@ -113,8 +113,8 @@ its own `[MerchantSync][Resync]` line with the same organisation id, identity st
 results, so operators watching for `[MerchantSync][Send]` failures know where to look for a manual
 resync's outcome too.
 
-A database that was already seeded before `psp.merchant.sync` existed has no way to grant it until
-`database/identity_mssql_patch.sql` is re-run; that file's `psp.merchant.sync` block is idempotent
+A database that was already seeded before `backoffice.merchant.sync` existed has no way to grant it until
+`database/identity_mssql_patch.sql` is re-run; that file's `backoffice.merchant.sync` block is idempotent
 and safe to apply to a running environment.
 
 Deliver the merchant's currency and country (Administration → Reference data) before capturing it;

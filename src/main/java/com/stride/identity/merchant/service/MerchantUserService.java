@@ -213,7 +213,7 @@ public class MerchantUserService {
      * Makes the user change their password at next sign-in and ends their sessions.
      *
      * @param mayChangeSharedAccount whether the caller may change an account that also belongs to
-     *        other merchants (back-office users with {@code psp.merchant.edit})
+     *        other merchants (back-office users with {@code backoffice.merchant.edit})
      */
     @Transactional
     public MerchantUserResponse requirePasswordChange(long merchantId, long linkId, AccessSession actor, boolean mayChangeSharedAccount) {
@@ -304,7 +304,7 @@ public class MerchantUserService {
 
     /**
      * The link's account, when this caller may change its sign-in state. An account that also
-     * belongs to other merchants is changed only by back-office users with {@code psp.merchant.edit}: a merchant's own admin must
+     * belongs to other merchants is changed only by back-office users with {@code backoffice.merchant.edit}: a merchant's own admin must
      * not reset or lock out a person's access to another merchant.
      */
     private UserAccount requireAccountChangeableHere(OrganisationUser link, boolean mayChangeSharedAccount) {

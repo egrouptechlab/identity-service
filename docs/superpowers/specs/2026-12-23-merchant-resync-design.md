@@ -121,21 +121,21 @@ public class MerchantSyncResult {
 Catalogue comment on the enum requires it be added to `references/domain.md`'s audit event
 catalogue first — do that as part of this change.
 
-**`Permissions`**: add `MERCHANT_SYNC = "psp.merchant.sync"` / `CAN_SYNC_MERCHANT`, mirroring
+**`Permissions`**: add `MERCHANT_SYNC = "backoffice.merchant.sync"` / `CAN_SYNC_MERCHANT`, mirroring
 `REFERENCE_SYNC`'s own dedicated permission rather than overloading `MERCHANT_EDIT` — resync isn't
 editing the merchant, and a reviewer/approver without edit rights may still be the one troubleshooting
 a sync gap.
 
 **Role grants (decided, not left open):** `PSP_SUPER_ADMIN`, `PSP_CBO`, and `PSP_ONBOARDING` all
-get `psp.merchant.sync` — the roles that already hold `psp.merchant.edit`/`psp.kyb.review`/
-`psp.kyb.approve` today, i.e. everyone already trusted to act on a merchant's onboarding. Unlike
+get `backoffice.merchant.sync` — the roles that already hold `backoffice.merchant.edit`/`backoffice.kyb.review`/
+`backoffice.kyb.approve` today, i.e. everyone already trusted to act on a merchant's onboarding. Unlike
 `REFERENCE_SYNC` (Super Admin only, in `database/seed.sql`/`prod_seed_mssql.sql`), this one starts
 broader on purpose, since the people most likely to be staring at a stuck merchant are CBO/
 Onboarding staff, not a Super Admin. Concretely:
 
 - `database/seed.sql` and `database/prod_seed_mssql.sql`: add the permission row (next to the
   `REFERENCE_SYNC` row, ~line 88/103) and three grant rows — `PSP_SUPER_ADMIN`, `PSP_CBO`,
-  `PSP_ONBOARDING` — next to their existing `psp.merchant.edit`/`psp.kyb.*` grants.
+  `PSP_ONBOARDING` — next to their existing `backoffice.merchant.edit`/`psp.kyb.*` grants.
 - Portal `src/lib/auth/catalog.ts`: add `P.merchantSync` to the `businessOps` array (`catalog.ts:79-87`)
   — that alone covers `PSP_CBO` and `PSP_SUPER_ADMIN`, since both spread `...businessOps` — and add
   it explicitly to `PSP_ONBOARDING`'s permission list (`catalog.ts:190`, currently
@@ -159,8 +159,8 @@ to the constructor like the other services there.
 
 ### Portal (`payments-admin-dashboard`)
 
-**`src/lib/auth/catalog.ts`**: add `merchantSync: "psp.merchant.sync"` to `PERMISSIONS` and
-`"psp.merchant.sync": "Resend a merchant to the services"` to the descriptions map.
+**`src/lib/auth/catalog.ts`**: add `merchantSync: "backoffice.merchant.sync"` to `PERMISSIONS` and
+`"backoffice.merchant.sync": "Resend a merchant to the services"` to the descriptions map.
 
 **`src/features/merchants/api.ts`**: add a `resync(merchantId, idempotencyKey)` method, same shape
 as `createReferenceApi.deliver` — `POST /merchants/:id/resync`, response
@@ -203,12 +203,12 @@ Becomes something like:
 > if this doesn't change after a moment, try Resync above, or ask the platform team if it still
 > doesn't."
 
-**`ProfileAccess`**: add `resync: boolean`, computed from `psp.merchant.sync` wherever the other
+**`ProfileAccess`**: add `resync: boolean`, computed from `backoffice.merchant.sync` wherever the other
 `can.*` flags are computed (`src/app/(portal)/onboarding/merchants/[id]/page.tsx`).
 
 ### Docs and other artefacts (ripple map)
 
-- `references/domain.md`: add `psp.merchant.sync` to the permission table and
+- `references/domain.md`: add `backoffice.merchant.sync` to the permission table and
   `MERCHANT_SYNC_REQUESTED` to the audit catalogue.
 - `database/seed.sql`, `database/prod_seed_mssql.sql`: the new permission row and its three role
   grants (see Role grants, above).
