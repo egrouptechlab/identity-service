@@ -12,6 +12,7 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -19,6 +20,7 @@ import java.util.stream.Collectors;
 @Entity
 @Table(name = "role")
 @Getter
+@Setter
 @NoArgsConstructor
 public class Role extends StatusEntity<ActiveStatus> {
     @Column(name = "code", nullable = false)

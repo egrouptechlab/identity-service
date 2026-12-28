@@ -12,8 +12,9 @@ public class AuditEntityType {
     public static final String USER_ACCOUNT = "user_account";
     public static final String CURRENCY = "currency";
     public static final String COUNTRY = "country";
+    public static final String ROLE = "role";
 
     /** Every value above, sorted, for the audit log's entity-type filter. */
-    public static final List<String> ALL = List.of(COUNTRY, CURRENCY, ORGANISATION, ORGANISATION_USER, USER_ACCOUNT);
+    public static final List<String> ALL = List.of(COUNTRY, CURRENCY, ORGANISATION, ORGANISATION_USER, ROLE, USER_ACCOUNT);
 
 }

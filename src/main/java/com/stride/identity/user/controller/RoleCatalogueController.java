@@ -1,9 +1,9 @@
 package com.stride.identity.user.controller;
 
 import com.stride.identity.platform.accesscontrol.Permissions;
+import com.stride.identity.platform.accesscontrol.RoleCatalogueResponse;
 import com.stride.identity.shared.dto.ApiResponse;
 import com.stride.identity.shared.web.ApiResponses;
-import com.stride.identity.user.dto.RoleCatalogueResponse;
 import com.stride.identity.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

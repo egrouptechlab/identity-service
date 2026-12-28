@@ -8,4 +8,7 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
     Optional<Role> findByCodeAndDeletedFalse(String code);
     List<Role> findByCodeInAndDeletedFalse(List<String> codes);
     List<Role> findByDeletedFalse();
+
+    /** Whether any row has this code, active or soft-deleted — used to refuse creating a duplicate. */
+    boolean existsByCode(String code);
 }

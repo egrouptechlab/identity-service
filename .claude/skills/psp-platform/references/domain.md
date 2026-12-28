@@ -82,3 +82,4 @@ place these sets are enforced; validate against the spec's exact list, not again
 | `API_CLIENT_CREATED`, `API_CLIENT_CHANGED`, `API_CLIENT_SECRET_ROTATED`, `API_CLIENT_SUSPENDED`, `API_CLIENT_REACTIVATED`, `API_CLIENT_REVOKED` | API keys |
 | `REFERENCE_DELIVERY_REQUESTED` | Identity catalogue row delivery |
 | `MERCHANT_SYNC_REQUESTED` | Merchant resync |
+| `ROLE_CREATED` | Roles & permissions editor — role creation |

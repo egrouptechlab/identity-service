@@ -1,4 +1,4 @@
-package com.stride.identity.user.dto;
+package com.stride.identity.platform.accesscontrol;
 
 import java.time.Instant;
 import java.util.List;
